@@ -1,0 +1,338 @@
+import { existsSync } from "node:fs"
+import { readFile, stat } from "node:fs/promises"
+import { isAbsolute, join, resolve } from "node:path"
+import {
+	type BuildProgress,
+	type ProjectDetail,
+	type ProjectFile,
+	type ProjectKind,
+	type ProjectSummary,
+	type ProjectUse,
+	type UnityProject,
+} from "../../../shared/types"
+import { UserError } from "../errors"
+import { sha256 } from "../hash"
+import type { Library } from "../library"
+import { isDrivePath } from "../paths"
+import { isLocked } from "../placement"
+import { NO_PROGRESS, ProgressLog } from "../progress"
+import { readObject } from "./files"
+import { Installer } from "./installer"
+import { ItemBuilder } from "./items"
+import type { Scan } from "./judge"
+import { Remover } from "./remover"
+import { Scanner } from "./scanner"
+import { Watcher } from "./watcher"
+
+export interface Editors {
+	find: () => Promise<Map<string, string>>
+	launch: (exe: string, args: string[]) => void
+}
+const NO_EDITORS: Editors = { find: async () => new Map(), launch: () => {} }
+
+interface Place {
+	id: string
+	name: string
+	path: string
+	manual: boolean
+	alcom: boolean
+	running: boolean
+}
+
+async function kindOf(path: string): Promise<ProjectKind> {
+	const manifest = await readObject(join(path, "Packages", "vpm-manifest.json"))
+	const names = new Set(["locked", "dependencies"].flatMap((key) => Object.keys(manifest?.[key] ?? {})))
+	return names.has("com.vrchat.avatars") ? "avatar" : names.has("com.vrchat.worlds") ? "world" : null
+}
+
+const projectKey = (path: string) =>
+	resolve(path)
+		.replace(/[\\/]+$/, "")
+		.toLowerCase()
+export const projectId = (path: string) => sha256(projectKey(path)).slice(0, 16)
+
+export class Projects {
+	readonly installer: Installer
+	readonly remover: Remover
+	private readonly scanner: Scanner
+	private readonly builder: ItemBuilder
+	private readonly jobs = new Map<string, { progress: ProgressLog; done: Promise<unknown> }>()
+	private readonly errors = new Map<string, string>()
+	private queue: Promise<unknown> = Promise.resolve()
+	private running: UnityProject[] = []
+	readonly watcher = new Watcher((id) => this.start(id).catch(() => {}))
+
+	constructor(
+		private readonly lib: Library,
+		private readonly alcomDir: string,
+		private readonly findRunning: () => Promise<UnityProject[] | null>,
+		private readonly editors: Editors = NO_EDITORS,
+	) {
+		this.scanner = new Scanner(lib)
+		this.builder = new ItemBuilder(lib)
+		this.installer = new Installer(lib, this)
+		this.remover = new Remover(lib, this)
+	}
+
+	get busy(): boolean {
+		return this.jobs.size > 0
+	}
+
+	async refreshRunning(): Promise<UnityProject[] | null> {
+		const found = await this.findRunning()
+		this.running = found?.filter((p) => isAbsolute(p.path)) ?? []
+		return found
+	}
+
+	private async places(): Promise<{ places: Place[]; error: string | null }> {
+		const places = new Map<string, Place>()
+		const add = (path: string, change: Partial<Place>) => {
+			const id = projectId(path)
+			places.set(id, {
+				id,
+				name: resolve(path).split(/[\\/]/).pop()!,
+				path: resolve(path),
+				manual: false,
+				alcom: false,
+				running: false,
+				...places.get(id),
+				...change,
+			})
+		}
+		const file = join(this.alcomDir, "settings.json")
+		const listed = (await readObject(file))?.userProjects
+		if (Array.isArray(listed)) {
+			for (const path of listed) if (typeof path === "string" && isAbsolute(path)) add(path, { alcom: true })
+		}
+		for (const { path } of this.lib.all("SELECT path FROM projects WHERE manual = 1")) add(path, { manual: true })
+		for (const { path } of this.running) add(path, { running: true })
+		const error = Array.isArray(listed)
+			? null
+			: existsSync(file)
+				? "VCC・ALCOM のプロジェクト一覧の読み取りに失敗しました。"
+				: "VCC・ALCOM のプロジェクト一覧が見つかりません。"
+		return {
+			places: [...places.values()].sort((a, b) => a.name.localeCompare(b.name, "ja", { numeric: true })),
+			error,
+		}
+	}
+
+	async find(id: string): Promise<Place> {
+		const place = (await this.places()).places.find((p) => p.id === id)
+		if (!place) throw new UserError("プロジェクトが見つかりません。", 404)
+		return place
+	}
+
+	private scannedAt(id: string): string | null {
+		return this.lib.one("SELECT scanned_at FROM projects WHERE id = ? AND scan IS NOT NULL", id)?.scanned_at ?? null
+	}
+
+	private saved(id: string): { scan: Scan; scannedAt: string } | null {
+		const row = this.lib.one("SELECT scan, scanned_at FROM projects WHERE id = ? AND scan IS NOT NULL", id)
+		return row ? { scan: JSON.parse(row.scan), scannedAt: row.scanned_at } : null
+	}
+
+	private counts(): Map<string, number> {
+		return new Map(
+			this.lib
+				.all(`SELECT i.project_id, COUNT(*) n FROM project_items i WHERE
+        EXISTS (SELECT 1 FROM packages p JOIN products d ON d.id = p.product_id WHERE d.deleted_at IS NULL
+          AND (i.place = 'assets' AND p.id = i.package_id OR i.place = 'packages' AND p.vpm_name = i.package_id))
+        OR EXISTS (SELECT 1 FROM indexes x JOIN products d ON d.id = x.product_id WHERE x.package_id = i.package_id AND d.deleted_at IS NULL)
+        GROUP BY i.project_id`)
+				.map((row) => [row.project_id as string, row.n as number]),
+		)
+	}
+
+	private async summary(place: Place, counts = this.counts()): Promise<ProjectSummary> {
+		const version = await readFile(join(place.path, "ProjectSettings", "ProjectVersion.txt"), "utf8").catch(
+			() => "",
+		)
+		const scannedAt = this.scannedAt(place.id)
+		return {
+			...place,
+			unity: version.match(/^m_EditorVersion:\s*(\S+)/m)?.[1] ?? "",
+			kind: await kindOf(place.path),
+			missing: !existsSync(join(place.path, "Assets")),
+			scannedAt,
+			count: scannedAt ? (counts.get(place.id) ?? 0) : null,
+		}
+	}
+
+	async list(): Promise<{ projects: ProjectSummary[]; error: string | null }> {
+		const { places, error } = await this.places()
+		const counts = this.counts()
+		return { projects: await Promise.all(places.map((p) => this.summary(p, counts))), error }
+	}
+
+	async add(path: string): Promise<string> {
+		const root = resolve(path)
+		if (!isDrivePath(path)) throw new UserError("ドライブ名から始まる場所を入力してください。")
+		const folders = await Promise.all(
+			["Assets", "ProjectSettings"].map((name) => stat(join(root, name)).catch(() => null)),
+		)
+		if (!folders.every((f) => f?.isDirectory()))
+			throw new UserError(
+				"Unity のプロジェクトではありません。「Assets」と「ProjectSettings」のあるフォルダを指定してください。",
+			)
+		const id = projectId(root)
+		this.lib.run(
+			"INSERT INTO projects (id, path, manual) VALUES (?, ?, 1) ON CONFLICT(id) DO UPDATE SET manual = 1",
+			id,
+			root,
+		)
+		return id
+	}
+
+	remove(id: string): void {
+		if (!this.lib.run("UPDATE projects SET manual = 0 WHERE id = ? AND manual = 1", id))
+			throw new UserError("手動で追加したプロジェクトのみ、一覧からの除外が可能です。", 409)
+		this.unwatch(id)
+	}
+
+	async detail(id: string): Promise<ProjectDetail> {
+		const place = await this.find(id)
+		const saved = this.saved(id)
+		const items = saved ? this.builder.items(saved.scan) : []
+		const known = new Set(
+			saved?.scan.packages
+				.filter(
+					({ name }) =>
+						this.builder.packageRow("p.vpm_name = ?", name) ||
+						this.lib.one("SELECT 1 FROM indexes WHERE package_id = ?", name),
+				)
+				.map((p) => p.name),
+		)
+		return {
+			project: await this.summary(place),
+			items,
+			packages: saved?.scan.packages.filter((p) => !known.has(p.name)) ?? [],
+			unknown: saved?.scan.unknown ?? [],
+			placed: saved?.scan.placed ?? [],
+			shared: saved?.scan.shared ?? 0,
+			error: this.errors.get(id) ?? null,
+			scanning: this.jobs.has(id),
+		}
+	}
+
+	files(id: string, packageId: string): ProjectFile[] {
+		return this.lib.all(
+			"SELECT path, guid, size, state FROM project_assets WHERE project_id = ? AND package_id = ? ORDER BY path",
+			id,
+			packageId,
+		) as ProjectFile[]
+	}
+
+	async uses(productId: string): Promise<ProjectUse[]> {
+		const ids = new Set(
+			this.lib
+				.all(
+					`SELECT DISTINCT project_id FROM project_items WHERE package_id IN (
+          SELECT id FROM packages WHERE ?1 IN (product_id, migrated_to) UNION SELECT vpm_name FROM packages WHERE ?1 IN (product_id, migrated_to)
+          UNION SELECT package_id FROM indexes WHERE product_id = ?1)`,
+					productId,
+				)
+				.map((row) => row.project_id as string),
+		)
+		if (!ids.size) return []
+		const { places } = await this.places()
+		const found = await Promise.all(
+			places
+				.filter((place) => ids.has(place.id))
+				.map(async (place) => {
+					const saved = this.saved(place.id)
+					const items = saved ? this.builder.items(saved.scan).filter((i) => i.productId === productId) : []
+					if (!saved || !items.length) return []
+					const kind = await kindOf(place.path)
+					return items.map((i) => ({
+						id: place.id,
+						name: place.name,
+						kind,
+						packageName: i.packageName,
+						versions: i.versions,
+						place: i.place,
+						state: i.state,
+						migrated: i.migrated,
+						scannedAt: saved.scannedAt,
+					}))
+				}),
+		)
+		return found.flat()
+	}
+
+	progress(id: string, after: number): BuildProgress {
+		return this.jobs.get(id)?.progress.read(after) ?? NO_PROGRESS
+	}
+
+	async run<T>(id: string, work: (place: Place, progress: ProgressLog) => Promise<T>): Promise<T> {
+		const place = await this.find(id)
+		while (this.jobs.has(id)) await this.jobs.get(id)!.done.catch(() => {})
+		const progress = new ProgressLog()
+		const job = { progress, done: Promise.resolve() as Promise<unknown> }
+		const done = this.queue
+			.then(() => work(place, progress))
+			.finally(() => {
+				if (this.jobs.get(id) === job) this.jobs.delete(id)
+			})
+		job.done = done
+		this.jobs.set(id, job)
+		this.queue = done.catch(() => {})
+		return done
+	}
+
+	async start(id: string): Promise<void> {
+		await this.find(id)
+		if (this.jobs.has(id)) return
+		this.errors.delete(id)
+		await this.run(id, (place, progress) => this.scanner.scan(place, progress)).catch((error) => {
+			this.errors.set(id, error instanceof UserError ? error.message : "照合に失敗しました。")
+			if (!(error instanceof UserError)) throw error
+		})
+	}
+
+	async watch(id: string): Promise<{ scanning: boolean; scannedAt: string | null }> {
+		const place = await this.find(id)
+		this.watcher.keep(id, join(place.path, "Assets"))
+		return { scanning: this.jobs.has(id), scannedAt: this.scannedAt(id) }
+	}
+
+	unwatch(id?: string): void {
+		this.watcher.stop(id)
+	}
+
+	async state(id: string): Promise<"closed" | "open" | "crowded"> {
+		const found = await this.refreshRunning()
+		const place = await this.find(id)
+		if (!found || found.some((p) => !isAbsolute(p.path)))
+			throw new UserError(
+				"起動中の Unity のプロジェクトを特定できないため、導入は不可能です。Unity を終了してから再度実行してください。",
+				409,
+			)
+		if (place.running) return found.length > 1 ? "crowded" : "open"
+		if (await isLocked(place.path))
+			throw new UserError("プロジェクトは使用中です。Unity を終了してから再度実行してください。", 409)
+		return "closed"
+	}
+
+	async openUnity(id: string): Promise<{ version: string }> {
+		await this.refreshRunning()
+		const place = await this.find(id)
+		const { unity: version, missing } = await this.summary(place, new Map())
+		if (missing) throw new UserError("プロジェクトが見つかりません。", 404)
+		if (place.running) throw new UserError("このプロジェクトはすでに Unity で開いています。", 409)
+		if (!version) throw new UserError("プロジェクトの Unity のバージョンを読み取れません。", 409)
+		const exe = (await this.editors.find()).get(version)
+		if (!exe)
+			throw new UserError(
+				`Unity ${version} が見つかりません。Unity Hub でインストールしてから再度実行してください。`,
+				404,
+			)
+		this.editors.launch(exe, ["-projectPath", place.path])
+		return { version }
+	}
+
+	async closed(id: string): Promise<void> {
+		if ((await this.state(id)) !== "closed")
+			throw new UserError("プロジェクトが Unity で開かれています。終了してから再度実行してください。", 409)
+	}
+}

@@ -1,0 +1,150 @@
+import type { ProductSummary } from "~~/shared/types"
+
+export type Facet = "avatars" | "tags" | "shops" | "states"
+export type Mode = "any" | "all"
+export const FACETS: Record<Facet, string> = {
+	avatars: "対応アバター",
+	tags: "タグ",
+	shops: "ショップ",
+	states: "状態",
+}
+export const FACET_ICONS: Record<Facet, string> = {
+	avatars: "i-lucide-user-round",
+	tags: "i-lucide-tag",
+	shops: "i-lucide-store",
+	states: "i-lucide-circle-dot",
+}
+export const facetNames = Object.keys(FACETS) as Facet[]
+export const SCOPES = {
+	all: "すべて",
+	name: "商品名",
+	shop: "ショップ",
+	avatar: "対応アバター",
+	tag: "タグ",
+	file: "ファイル名",
+	note: "メモ",
+}
+export const PERIODS: Record<number, string> = {
+	0: "期間指定なし",
+	7: "7日以内",
+	30: "30日以内",
+	90: "90日以内",
+	365: "1年以内",
+}
+
+const empty = () => ({ avatars: [], tags: [], shops: [], states: [] })
+const filters = reactive<Record<Facet, string[]>>(empty())
+const modes = reactive<Record<Facet, Mode>>({ avatars: "any", tags: "all", shops: "any", states: "all" })
+const category = ref<string | null>(null)
+const period = ref(0)
+const scope = ref<keyof typeof SCOPES>("all")
+const query = ref("")
+
+const words = computed(() =>
+	foldText(query.value)
+		.split(/\s+/)
+		.filter(Boolean)
+		.map((word) =>
+			word.length > 1 && word.startsWith("-") ? { text: word.slice(1), not: true } : { text: word, not: false },
+		)
+		.filter((word) => word.text !== "-"),
+)
+
+const { state, listed } = useSync()
+const categories = computed(() => state.value?.categories ?? [])
+const avatars = computed(() => state.value?.avatars ?? [])
+const indexes = computed(() => state.value?.indexes ?? [])
+const categoryNames = computed(() => new Map(categories.value.map((c) => [c.id, c.name])))
+const avatarAliases = computed(() => new Map(avatars.value.map((a) => [a.name, a.aliases])))
+
+const indexStates = computed(() => {
+	const states = new Map<string, string>()
+	for (const { productId, releases } of indexes.value) {
+		states.set(productId, releases[0]?.ready ? "最新" : releases.some((r) => r.ready) ? "更新あり" : "未取得")
+	}
+	return states
+})
+
+const texts = computed(
+	() =>
+		new Map(
+			listed.value.map((p) => {
+				const fields = {
+					name: [p.name],
+					shop: [p.shop],
+					avatar: p.avatars.flatMap((a) => [a, ...(avatarAliases.value.get(a) ?? [])]),
+					tag: [...p.tags, ...p.sourceTags, categoryNames.value.get(p.categoryId ?? "") ?? ""],
+					file: p.files,
+					note: [p.note],
+				}
+				return [
+					p,
+					foldText((scope.value === "all" ? Object.values(fields).flat() : fields[scope.value]).join("\n")),
+				]
+			}),
+		),
+)
+
+function values(p: ProductSummary, facet: Facet): string[] {
+	if (facet === "avatars") return p.avatars
+	if (facet === "tags") return p.tags
+	if (facet === "shops") return p.shop ? [p.shop] : []
+	const index = indexStates.value.get(p.id)
+	return [
+		...(index ? [index] : []),
+		...(p.hasError ? ["Packages 導入不可"] : []),
+		p.published ? "Packages 導入が有効" : "Packages 導入が無効",
+		...(p.hasDraft ? ["下書きあり"] : []),
+		p.kind === "indexed" ? "インデックス管理" : "手動管理",
+		p.adult ? "R-18" : "全年齢",
+		...(p.thumbnail ? [] : ["画像なし"]),
+		...(p.note ? ["メモあり"] : []),
+		...(p.kind === "manual" && (!p.checkedAt || Date.now() - Date.parse(p.checkedAt) > 30 * 86_400_000)
+			? ["30日以上未確認"]
+			: []),
+	]
+}
+
+function passes(p: ProductSummary, facet: Facet): boolean {
+	const chosen = filters[facet]
+	if (!chosen.length) return true
+	const own = values(p, facet)
+	const test = (value: string) => (value ? own.includes(value) : !own.length)
+	return modes[facet] === "all" ? chosen.every(test) : chosen.some(test)
+}
+
+function matches(p: ProductSummary, except?: Facet | "category"): boolean {
+	if (except !== "category" && category.value !== null && (p.categoryId ?? "") !== category.value) return false
+	if (period.value && Date.now() - Date.parse(p.createdAt) > period.value * 86_400_000) return false
+	if (facetNames.some((facet) => facet !== except && !passes(p, facet))) return false
+	if (!words.value.length) return true
+	const text = texts.value.get(p)!
+	return words.value.every((word) => text.includes(word.text) !== word.not)
+}
+
+export function useFilters() {
+	return {
+		filters,
+		modes,
+		category,
+		period,
+		scope,
+		query,
+		values,
+		matches,
+		indexStates,
+		categoryNames,
+		avatarAliases,
+		toggle(facet: Facet, value: string) {
+			const on = filters[facet].includes(value)
+			const rest = modes[facet] === "all" ? filters[facet].filter((v) => !v === !value) : filters[facet]
+			filters[facet] = on ? filters[facet].filter((v) => v !== value) : [...rest, value]
+		},
+		clear() {
+			Object.assign(filters, empty())
+			category.value = null
+			period.value = 0
+			query.value = ""
+		},
+	}
+}

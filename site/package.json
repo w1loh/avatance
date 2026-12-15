@@ -1,0 +1,20 @@
+{
+	"name": "@avatance/site",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"site:dev": "vitepress dev docs",
+		"site:build": "vitepress build docs",
+		"site:preview": "vitepress preview docs"
+	},
+	"dependencies": {
+		"@fontsource-variable/m-plus-2": "5.3.2",
+		"@fontsource/poppins": "5.3.1"
+	},
+	"devDependencies": {
+		"gsap": "3.15.1",
+		"pele": "1.13.0",
+		"vitepress": "^1.6.4",
+		"vue": "^3.5.47"
+	}
+}

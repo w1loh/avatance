@@ -1,0 +1,60 @@
+<script setup lang="ts">
+import type { FileNode } from "~/composables/useFileTree"
+
+const props = defineProps<{ node: FileNode }>()
+const { toast } = useNotice()
+const text = ref<string | null>(null)
+const broken = ref(false)
+
+const info = computed(() =>
+	props.node.source === undefined
+		? undefined
+		: props.node.file.inspection.unityPackages.find((p) => p.path === props.node.source),
+)
+const unused = computed(
+	() => !!info.value && !!props.node.file.entries && !props.node.file.entries.includes(info.value.path),
+)
+const summary = computed(() =>
+	[
+		props.node.size === null ? "" : formatSize(props.node.size),
+		props.node.nested ? `${props.node.nested.length}項目` : "",
+		info.value ? `素材 ${info.value.assets}件` : "",
+		info.value?.hasScripts ? "プログラムを含む" : "",
+	]
+		.filter(Boolean)
+		.join("、"),
+)
+const image = computed(() => {
+	const { node } = props
+	return node.pack === null && !node.nested && /\.(png|jpe?g|webp|gif|bmp)$/i.test(node.name)
+		? `/api/files/${node.file.hash}/raw?view=1&path=${encodeURIComponent(node.path)}`
+		: ""
+})
+const isDoc = computed(() => props.node.pack === null && props.node.file.inspection.docs.includes(props.node.path))
+
+onMounted(async () => {
+	if (!isDoc.value || /\.pdf$/i.test(props.node.path)) return
+	try {
+		const { node } = props
+		text.value = (await api("GET", `/files/${node.file.hash}/doc?path=${encodeURIComponent(node.path)}`)).text
+	} catch (error) {
+		toast((error as Error).message, true)
+	}
+})
+</script>
+
+<template>
+	<div class="preview" aria-label="プレビュー">
+		<strong class="file-name">{{ node.name }}</strong>
+		<p class="note">{{ summary }}</p>
+		<p v-if="unused" class="note">このリリースでは使用していません。</p>
+		<p v-if="node.file.inspection.error && isRootNode(node)" class="problem">
+			{{ node.file.inspection.error }}
+		</p>
+		<img v-if="image && !broken" :src="image" :alt="node.name" @error="broken = true" />
+		<pre v-else-if="text !== null">{{ text }}</pre>
+		<div v-else class="blank">
+			<UIcon :name="node.icon" /><span v-if="!isExpandable(node)">プレビュー非対応</span>
+		</div>
+	</div>
+</template>

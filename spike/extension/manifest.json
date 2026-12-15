@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "段階0の検証（ダウンロードの受け渡し）",
+  "version": "0.0.1",
+  "description": "BOOTH の商品ファイルのダウンロード完了を、この PC 内の検証用サーバーに伝えます。",
+  "minimum_chrome_version": "116",
+  "permissions": ["downloads"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "段階0の検証" }
+}

@@ -1,0 +1,37 @@
+{
+	"name": "avatance",
+	"version": "0.1.0",
+	"private": true,
+	"description": "VRChat 素材の管理アプリ（BOOTH・ALCOM 非公式）",
+	"license": "MIT",
+	"author": "w1loh",
+	"type": "module",
+	"scripts": {
+		"dev": "pnpm --filter @avatance/desktop dev",
+		"dev:extension": "pnpm --filter @avatance/extension dev",
+		"build": "pnpm -r build",
+		"lint": "oxlint",
+		"lint:fix": "oxlint --fix",
+		"format": "oxfmt",
+		"format:check": "oxfmt --check",
+		"site:dev": "pnpm --filter @avatance/site site:dev",
+		"site:build": "pnpm --filter @avatance/site site:build",
+		"site:preview": "pnpm --filter @avatance/site site:preview",
+		"version": "node scripts/version.mjs",
+		"test": "vitest run",
+		"typecheck": "pnpm -r typecheck"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.12",
+		"jsdom": "^31.3.0",
+		"oxfmt": "^0.83.0",
+		"oxlint": "^1.98.0",
+		"oxlint-tsgolint": "^7.0.2009",
+		"typescript": "6.0.3",
+		"vitest": "^5.1.2"
+	},
+	"engines": {
+		"node": ">=24"
+	},
+	"packageManager": "pnpm@12.29.0"
+}

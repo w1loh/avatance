@@ -1,0 +1,46 @@
+{
+  "title": ".avatance",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "avatance"
+    },
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "packageId": {
+      "type": "string",
+      "maxLength": 214,
+      "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9_-]+)+$"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "indexUrl": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "publicKey": {
+      "type": "string",
+      "maxLength": 8000,
+      "pattern": "^ml-dsa-65:[A-Za-z0-9+/]+={0,2}$"
+    }
+  },
+  "required": [
+    "type",
+    "schemaVersion",
+    "packageId",
+    "name",
+    "author",
+    "indexUrl",
+    "publicKey"
+  ]
+}

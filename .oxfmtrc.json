@@ -1,0 +1,13 @@
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"useTabs": true,
+	"tabWidth": 4,
+	"singleQuote": false,
+	"semi": false,
+	"printWidth": 120,
+	"endOfLine": "lf",
+	"sortImports": { "newlinesBetween": false },
+	"sortTailwindcss": { "stylesheet": "./apps/desktop/app/assets/main.css" },
+	"overrides": [{ "files": ["**/*.{yml,yaml}"], "options": { "useTabs": false, "tabWidth": 2 } }],
+	"ignorePatterns": ["**/*.md", "pnpm-lock.yaml", "spike", "site/docs/public", "apps/desktop/src-tauri/gen"]
+}

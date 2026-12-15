@@ -1,0 +1,21 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["typescript", "unicorn", "oxc", "import", "vue", "vitest", "promise"],
+	"categories": { "correctness": "error" },
+	"options": { "typeAware": true },
+	"rules": {
+		"no-control-regex": "off",
+		"typescript/unbound-method": "off",
+		"vitest/require-mock-type-parameters": "off",
+		"vitest/require-to-throw-message": "off",
+		"vitest/valid-expect": ["error", { "maxArgs": 2 }]
+	},
+	"overrides": [
+		{ "files": ["**/test/**"], "rules": { "typescript/require-array-sort-compare": "off" } },
+		{
+			"files": ["apps/desktop/src-tauri/shell/**"],
+			"rules": { "no-unused-vars": ["error", { "varsIgnorePattern": "^enter$" }] }
+		}
+	],
+	"ignorePatterns": ["spike"]
+}

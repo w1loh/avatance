@@ -1,0 +1,499 @@
+import type { Placement } from "@avatance/shared"
+import type { VpmManifest } from "../server/lib/inspect"
+
+export const FIRST_VERSION = "1.0.0"
+export const MAIN_PACKAGE = "本体"
+export const packageLabel = (name: string): string => (name === MAIN_PACKAGE ? "" : name)
+export interface UnityPackageInfo {
+	path: string
+	assets: number
+	hasScripts: boolean
+}
+
+export interface UnityProject {
+	name: string
+	path: string
+}
+
+export type ProjectKind = "avatar" | "world" | null
+export interface ProjectSummary {
+	id: string
+	name: string
+	path: string
+	unity: string
+	kind: ProjectKind
+	running: boolean
+	manual: boolean
+	alcom: boolean
+	missing: boolean
+	scannedAt: string | null
+	count: number | null
+}
+export interface ProjectItem {
+	packageId: string
+	productId: string
+	name: string
+	packageName: string
+	place: "assets" | "packages"
+	state: "installed" | "partial"
+	versions: string[]
+	releaseIds: string[]
+	newer: string | null
+	present: number
+	total: number
+	changed: number
+	mixed: number
+	mismatch: number
+	size: number
+	entries: string[]
+	folders: string[]
+	duplicate: boolean
+	migrated: boolean
+	unowned: boolean
+	placement: Placement | null
+	needs: { name: string; label: string; range: string; version: string | null }[]
+}
+export interface ProjectFile {
+	path: string
+	guid: string
+	size: number
+	state: "same" | "changed" | "mixed" | "missing"
+}
+export interface ProjectReference {
+	path: string
+	count: number
+}
+export interface RemoveResult {
+	removed: number
+	backup: string
+}
+export interface ProjectDetail {
+	project: ProjectSummary
+	items: ProjectItem[]
+	packages: { name: string; displayName: string; version: string }[]
+	unknown: { name: string; files: number }[]
+	placed: { folder: string; files: number }[]
+	shared: number
+	error: string | null
+	scanning: boolean
+}
+export interface InstallItem {
+	path: string
+	kind: "add" | "same" | "old" | "edited" | "managed" | "folder" | "conflict"
+}
+export interface InstallPlan {
+	id: string
+	items: InstallItem[]
+	leftover: string[]
+	size: number
+	hasScripts: boolean
+}
+export interface InstallResult {
+	added: number
+	replaced: number
+	backup: string | null
+}
+export interface ProjectUse {
+	id: string
+	name: string
+	kind: ProjectKind
+	packageName: string
+	versions: string[]
+	place: "assets" | "packages"
+	state: "installed" | "partial"
+	migrated: boolean
+	scannedAt: string
+}
+
+export interface Inspection {
+	type: "zip" | "unitypackage" | "other"
+	unityPackages: UnityPackageInfo[]
+	vpm: VpmManifest | null
+	docs: string[]
+	suggestedKind: "unity" | "archive"
+	error: string | null
+}
+
+export interface SourceFile {
+	hash: string
+	name: string
+	size: number
+	boothItemId: string | null
+	ignored: boolean
+	createdAt: string
+	inspection: Inspection
+}
+
+export interface Suggestion {
+	productId: string | null
+	packageId: string | null
+	name: string
+	label: string
+	version: string
+	avatars: string[]
+	packageName: string
+}
+export type InboxFile = SourceFile & { suggestion: Suggestion }
+
+export interface ReleaseFile {
+	hash: string
+	kind: "unity" | "archive"
+	entries: string[] | null
+	name: string
+	size: number
+	inspection: Inspection
+}
+
+export interface Release {
+	id: string
+	packageId: string
+	label: string
+	version: string
+	state: "draft" | "finalized"
+	revision: number
+	deps: Record<string, string>
+	builtSha256: string | null
+	builtError: string | null
+	createdAt: string
+	finalizedAt: string | null
+	deletedAt: string | null
+	files: ReleaseFile[]
+}
+
+export interface Package {
+	id: string
+	productId: string
+	name: string
+	vpmName: string
+	published: boolean
+	shared: boolean
+	migratedTo: string | null
+	avatars: string[]
+	releases: Release[]
+}
+
+export const CHECK_LIMIT = 10
+export const OPENABLE =
+	/\.(txt|md|pdf|rtf|docx|xlsx|json|csv|png|jpe?g|webp|gif|bmp|tga|psd|clip|exr|hdr|tiff?|fbx|obj|blend|vrm|spp|mp4|mov|webm|mp3|wav|ogg|cs|shader|hlsl|cginc|zip)$/i
+export const IMPORTABLE =
+	/\.(png|jpe?g|tga|psd|psb|tiff?|bmp|gif|exr|hdr|fbx|obj|blend|wav|mp3|ogg|aiff?|mp4|mov|webm|ttf|otf|mat|prefab|anim|controller|overridecontroller|mask|asset|shader|cginc|hlsl)$/i
+
+export interface Product {
+	id: string
+	kind: "manual" | "indexed"
+	name: string
+	shop: string
+	url: string
+	boothItemId: string | null
+	folderId: string | null
+	note: string
+	adult: boolean
+	thumbnail: string | null
+	published: boolean
+	checkedAt: string | null
+	createdAt: string
+	deletedAt: string | null
+	tags: string[]
+	categoryId: string | null
+	sourceTags: string[]
+}
+
+export interface ProductSummary extends Product {
+	pending: boolean
+	avatars: string[]
+	latestLabel: string | null
+	latestAt: string | null
+	files: string[]
+	packageCount: number
+	hasDraft: boolean
+	hasError: boolean
+}
+
+export const AVATAR_CATEGORY = "0000000000000001"
+export const GENERIC_AVATAR = "汎用"
+export const FAVORITES = "0000000000000001"
+export const LABEL_ICONS = {
+	folder: "フォルダ",
+	tag: "タグ",
+	star: "星",
+	heart: "ハート",
+	bookmark: "しおり",
+	flag: "旗",
+	pin: "ピン",
+	crown: "王冠",
+	gem: "宝石",
+	sparkles: "きらめき",
+	gift: "贈り物",
+	"shopping-bag": "買い物袋",
+	package: "箱",
+	archive: "保管箱",
+	clock: "時計",
+	"circle-check": "完了",
+	"user-round": "人物",
+	"users-round": "複数の人物",
+	cat: "猫",
+	dog: "犬",
+	rabbit: "兎",
+	bird: "鳥",
+	fish: "魚",
+	"paw-print": "足跡",
+	shirt: "衣服",
+	scissors: "はさみ",
+	glasses: "眼鏡",
+	footprints: "靴跡",
+	palette: "パレット",
+	image: "画像",
+	camera: "カメラ",
+	music: "音符",
+	sun: "太陽",
+	moon: "月",
+	snowflake: "雪",
+	leaf: "葉",
+	"flower-2": "花",
+	cherry: "桜桃",
+	mountain: "山",
+	house: "家",
+	"gamepad-2": "ゲーム",
+	wrench: "工具",
+	code: "コード",
+	zap: "稲妻",
+	flame: "炎",
+	globe: "地球",
+	lock: "鍵",
+	eye: "目",
+} as const
+export interface Definition {
+	id: string
+	name: string
+	icon?: string
+}
+export interface Avatar extends Definition {
+	aliases: string[]
+	productId: string | null
+}
+
+export interface Folder {
+	id: string
+	name: string
+	parentId: string | null
+	icon: string
+}
+
+export interface IndexFile {
+	url: string
+	fileId: string
+	sha256: string
+	name?: string
+}
+export interface IndexRelease {
+	version: string
+	manifest: VpmManifest
+	files: IndexFile[]
+	blocked: string | null
+	removed: boolean
+	ready: boolean
+	alcom: boolean
+	placement: Placement | null
+	contents: ReleaseFile[]
+}
+export interface IndexSource {
+	packageId: string
+	productId: string
+	url: string
+	name: string
+	author: string
+	fingerprint: string
+	fetchedAt: string
+	error: string | null
+	releases: IndexRelease[]
+}
+export interface Offer {
+	packageId: string
+	name: string
+	author: string
+	url: string
+	host: string
+	fingerprint: string
+	item: { name: string; shop: string } | null
+	before: { url: string; fingerprint: string } | null
+	conflict: string | null
+}
+export interface OfferCheck {
+	name: string
+	author: string
+	versions: number
+	latest: string | null
+	sources: MigrationSource[]
+}
+export interface MigrationSource {
+	packageId: string
+	name: string
+	packageName: string
+	shop: string
+	reason: "id" | "file" | "item" | null
+}
+
+export interface NameConflict {
+	productId: string
+	name: string
+	vpmName: string
+	version: string
+	repository: { key: string; name: string; version: string }
+	confirmed: boolean
+}
+
+export interface SellerProfile {
+	name: string
+	author: string
+	prefix: string
+	url: string
+	output: string
+}
+export interface SellerKey {
+	id: string
+	name: string
+	fingerprint: string
+	uses: number
+	backedUpAt: string | null
+	createdAt: string
+}
+export interface SellerFile {
+	sha256: string
+	name: string
+	url: string
+	saved: boolean
+}
+export interface SellerVersion {
+	id: string
+	version: string
+	description: string
+	deps: Record<string, string>
+	files: SellerFile[]
+	state: "draft" | "published" | "withdrawn"
+	checking: boolean
+	problems: string[]
+	unlinked: string | null
+	placement: Placement | null
+	createdAt: string
+	publishedAt: string | null
+}
+export type SellerState = "draft" | "ready" | "card" | "exported"
+export interface SellerVariant {
+	id: string
+	itemId: string
+	name: string
+	slug: string
+	packageId: string
+	url: string
+	customUrl: string | null
+	keyId: string | null
+	usedKeyId: string | null
+	avatars: string[]
+	state: SellerState
+	problems: string[]
+	exportedAt: string | null
+	cardSaved: boolean
+	moved: string[]
+	versions: SellerVersion[]
+}
+export interface SellerItem {
+	id: string
+	name: string
+	slug: string
+	keyId: string | null
+	boothItemId: string | null
+	category: string
+	tags: string[]
+	adult: boolean
+	thumbnail: string | null
+	variants: SellerVariant[]
+}
+export interface SellerData {
+	profile: SellerProfile | null
+	page: boolean
+	shopKeyId: string | null
+	keys: SellerKey[]
+	items: SellerItem[]
+	pending: number
+}
+export interface ExportResult {
+	variants: { id: string; name: string; change: "first" | "update" | "replace" }[]
+	folder: string | null
+	pageKept: boolean
+	moved: number
+}
+export interface PublicCheck {
+	result: "same" | "old" | "different" | "missing" | "error"
+	message: string
+}
+export interface Waiting {
+	key: string
+	packageId: string
+	name: string
+	version: string
+	total: number
+	received: number
+	current: string | null
+	error: string | null
+}
+export interface BuildProgress {
+	label: string
+	percent: number
+	seq: number
+	lines: string[]
+}
+export interface Settings {
+	moveDownloads: boolean
+	blurAdult: boolean
+	remindDays: number
+	seller: boolean
+}
+
+export const AUTHOR_LINKS = {
+	site: "https://dev.w1loh.com",
+	mail: "mailto:dev@w1loh.com",
+	mixi2: "https://mixi.social/@w1loh",
+}
+
+export interface LicenseList {
+	components: { name: string; version: string; license: string; url: string; text: number }[]
+	texts: string[]
+}
+
+export interface AlcomOverview {
+	fetchedAt: string | null
+	shops: {
+		shop: string
+		products: number
+		id: string | null
+		enabled: boolean
+		registered: boolean
+		fetchedAt: string | null
+	}[]
+	packages: { id: string; displayName: string; version: string; source: string; pending: boolean }[]
+}
+
+export const DOMAINS = ["library", "indexes", "projects", "seller", "settings"] as const
+export type Domain = (typeof DOMAINS)[number]
+export type Revisions = Record<Domain, number>
+
+export interface Pulse {
+	revisions: Revisions
+	waiting: Waiting[]
+}
+
+export interface AppState {
+	revisions: Revisions
+	products: ProductSummary[]
+	folders: Folder[]
+	categories: Definition[]
+	tags: Definition[]
+	inbox: InboxFile[]
+	avatars: Avatar[]
+	indexes: IndexSource[]
+	offers: Offer[]
+	waiting: Waiting[]
+	settings: Settings
+	conflicts: NameConflict[]
+	extension: { pairedAt: string } | null
+}

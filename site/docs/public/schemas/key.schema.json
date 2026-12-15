@@ -1,0 +1,78 @@
+{
+  "title": ".avatance-key",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "avatance-key"
+    },
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "publicKey": {
+      "type": "string",
+      "maxLength": 8000
+    },
+    "kdf": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "const": "scrypt"
+        },
+        "N": {
+          "type": "number",
+          "const": 131072
+        },
+        "r": {
+          "type": "number",
+          "const": 8
+        },
+        "p": {
+          "type": "number",
+          "const": 1
+        },
+        "salt": {
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "name",
+        "N",
+        "r",
+        "p",
+        "salt"
+      ]
+    },
+    "iv": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "tag": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "data": {
+      "type": "string",
+      "maxLength": 10000
+    }
+  },
+  "required": [
+    "type",
+    "schemaVersion",
+    "name",
+    "publicKey",
+    "kdf",
+    "iv",
+    "tag",
+    "data"
+  ]
+}

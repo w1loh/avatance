@@ -1,0 +1,63 @@
+import type { Library } from "."
+import type { Definition } from "../../../shared/types"
+import { UserError } from "../errors"
+import { newId } from "../ids"
+import { CATEGORIES } from "../schema"
+
+export type DefinitionKind = "categories" | "tags"
+
+export class Labels {
+	constructor(private readonly lib: Library) {}
+
+	list(kind: DefinitionKind): Definition[] {
+		return this.lib.all(
+			`SELECT id, name${kind === "tags" ? ", icon" : ""} FROM ${kind} ORDER BY ${kind === "categories" ? "position, rowid" : "name"}`,
+		) as Definition[]
+	}
+
+	add(kind: DefinitionKind, name: string): string {
+		if (this.lib.one(`SELECT 1 FROM ${kind} WHERE name = ?`, name))
+			throw new UserError(`「${name}」はすでに存在します。`, 409)
+		if (kind === "tags") {
+			const id = newId()
+			this.lib.run("INSERT INTO tags (id, name) VALUES (?, ?)", id, name)
+			return id
+		}
+		const builtin = CATEGORIES.find(
+			(c) => c.name === name && !this.lib.one("SELECT 1 FROM categories WHERE id = ?", c.id),
+		)
+		const id = builtin?.id ?? newId()
+		this.lib.run(
+			"INSERT INTO categories (id, name, source, position) VALUES (?, ?, ?, ?)",
+			id,
+			name,
+			builtin?.source ?? null,
+			builtin?.position ?? 100,
+		)
+		return id
+	}
+
+	rename(kind: DefinitionKind, id: string, name: string, icon?: string): void {
+		if (this.lib.one(`SELECT 1 FROM ${kind} WHERE name = ? AND id <> ?`, name, id))
+			throw new UserError(`「${name}」はすでに存在します。`, 409)
+		if (!this.lib.run(`UPDATE ${kind} SET name = ? WHERE id = ?`, name, id))
+			throw new UserError("対象が見つかりません。", 404)
+		if (icon && kind === "tags") this.lib.run("UPDATE tags SET icon = ? WHERE id = ?", icon, id)
+	}
+
+	delete(kind: DefinitionKind, id: string): void {
+		this.lib.run(`DELETE FROM ${kind} WHERE id = ?`, id)
+	}
+
+	fromBooth(source: string): string | null {
+		return (
+			this.lib.one(
+				"SELECT id FROM categories WHERE source = ? OR name IN (?, ?) ORDER BY source IS ? DESC LIMIT 1",
+				source,
+				source,
+				source.replace(/^3D/, ""),
+				source,
+			)?.id ?? null
+		)
+	}
+}

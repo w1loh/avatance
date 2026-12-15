@@ -1,0 +1,71 @@
+import { PackageId, Sha256 } from "@avatance/shared"
+import { z } from "zod"
+import { Id } from "../lib/ids"
+import type { Route } from "../utils/route"
+
+const Picked = z.object({
+	hash: Sha256,
+	entry: z.string().max(4096),
+	guids: z
+		.array(z.string().regex(/^[0-9a-f]{32}$/))
+		.min(1)
+		.max(100_000)
+		.optional(),
+})
+const InstallInput = z.union([
+	Picked.extend({ releaseId: Id }),
+	Picked.extend({ packageId: PackageId, version: z.string().min(1).max(100) }),
+])
+
+export default (route: Route) => {
+	route("get", "/projects", async (event) => {
+		const { projects } = useApp()
+		if (getQuery(event).running) await projects.refreshRunning()
+		return projects.list()
+	})
+	route("post", "/projects", async (event) => ({
+		id: await useApp().projects.add(
+			z.object({ path: z.string().trim().min(1).max(1000) }).parse(await readJson(event)).path,
+		),
+	}))
+	route("get", "/projects/:id", (event) => useApp().projects.detail(param(event)))
+	route("delete", "/projects/:id", (event) => useApp().projects.remove(param(event)))
+	route("post", "/projects/:id/scan", async (event) => {
+		const { projects } = useApp()
+		const { id } = await projects.find(param(event))
+		projects.start(id).catch(logError)
+	})
+	route("get", "/projects/:id/files", (event) =>
+		useApp().projects.files(param(event), z.string().min(1).max(300).parse(getQuery(event).package)),
+	)
+	route("get", "/projects/:id/references", (event) =>
+		useApp().projects.remover.references(param(event), z.string().min(1).max(300).parse(getQuery(event).package)),
+	)
+	route("post", "/projects/:id/remove", async (event) => {
+		const { projects } = useApp()
+		const { package: packageId } = z.object({ package: z.string().min(1).max(300) }).parse(await readJson(event))
+		const result = await projects.remover.remove(param(event), packageId)
+		projects.start(param(event)).catch(logError)
+		return result
+	})
+	route("post", "/projects/:id/watch", (event) => useApp().projects.watch(param(event)))
+	route("post", "/projects/:id/unity", (event) => useApp().projects.openUnity(param(event)))
+	route("get", "/projects/:id/state", async (event) => ({ state: await useApp().projects.state(param(event)) }))
+	route("post", "/projects/:id/plan", async (event) =>
+		useApp().projects.installer.plan(
+			param(event),
+			z.object({ items: z.array(InstallInput).min(1).max(200) }).parse(await readJson(event)).items,
+		),
+	)
+	route("post", "/projects/:id/install", async (event) => {
+		const { projects } = useApp()
+		const { planId, replace } = z
+			.object({ planId: z.uuid(), replace: z.enum(["none", "old", "all"]) })
+			.parse(await readJson(event))
+		const result = await projects.installer.install(param(event), planId, replace)
+		projects.start(param(event)).catch(logError)
+		return result
+	})
+	route("post", "/projects/discard", () => useApp().projects.installer.discard())
+	route("get", "/projects/:id/progress", (event) => useApp().projects.progress(param(event), progressAfter(event)))
+}

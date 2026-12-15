@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="335 420 1050 1050">
+  <defs>
+    <path id="head" d="M580 660A45 45 0 0 1 625 615C628 560 640 515 660 495Q672 484 688 492C735 515 775 548 805 580A600 600 0 0 1 975 580C1005 548 1045 515 1092 492Q1108 484 1120 495C1140 515 1152 560 1155 615A45 45 0 0 1 1200 660V800A45 45 0 0 1 1155 845H625A45 45 0 0 1 580 800Z"/>
+    <path id="tray" d="M580 875L1080 875L1135 1001.5L525 1001.5Z"/>
+    <path id="front" transform="translate(830 300) scale(1.22) translate(-830 -300)" d="M625 875H1080V1105H625A45 45 0 0 1 580 1060V920A45 45 0 0 1 625 875Z"/>
+    <g id="base">
+      <rect x="580" y="1135" width="620" height="230" rx="45"/>
+      <path d="M640 1355V1398Q640 1410 652 1410H730Q738 1410 742 1402L762 1355Z"/>
+      <path d="M1140 1355V1398Q1140 1410 1128 1410H1050Q1042 1410 1038 1402L1018 1355Z"/>
+    </g>
+    <path id="chain" transform="translate(830 930) rotate(-55) scale(-14 14) translate(-12 -12)" d="m11 6l1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13m-5 5l-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11m3 4l6-6"/>
+  </defs>
+  <g fill="#fff" stroke="#fff" stroke-width="32" stroke-linejoin="round">
+    <use href="#head"/><use href="#tray"/><use href="#front"/><use href="#base"/>
+  </g>
+  <g fill="#111827">
+    <use href="#base"/>
+    <use href="#head"/>
+    <use href="#tray" stroke="#111827" stroke-width="10" stroke-linejoin="round"/>
+  </g>
+  <g fill="#fff">
+    <path d="M655 622C655 585 663 553 676 527C703 547 726 568 744 593C712 601 682 610 655 622Z"/>
+    <path d="M1125 622C1125 585 1117 553 1104 527C1077 547 1054 568 1036 593C1068 601 1098 610 1125 622Z"/>
+    <circle cx="685" cy="712" r="24"/><circle cx="845" cy="712" r="24"/><circle cx="1090" cy="730" r="33"/>
+    <circle cx="685" cy="1232" r="24"/><circle cx="845" cy="1232" r="24"/>
+    <path d="M600.981 907L1059.019 907L1100.106 1001.5L559.894 1001.5Z"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round">
+    <path d="M685 712V743A20 20 0 0 0 705 763H825A20 20 0 0 0 845 743V712"/>
+    <path d="M685 1232V1263A20 20 0 0 0 705 1283H825A20 20 0 0 0 845 1263V1232"/>
+  </g>
+  <use href="#chain" fill="none" stroke="#fff" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <use href="#chain" fill="none" stroke="#111827" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <use href="#front" fill="#111827" stroke="#fff" stroke-width="30" paint-order="stroke"/>
+  <g transform="translate(830 300) scale(1.22) translate(-830 -300)">
+    <circle cx="685" cy="972" r="24" fill="#fff"/><circle cx="845" cy="972" r="24" fill="#fff"/>
+    <path d="M685 972V1003A20 20 0 0 0 705 1023H825A20 20 0 0 0 845 1003V972" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/>
+  </g>
+</svg>

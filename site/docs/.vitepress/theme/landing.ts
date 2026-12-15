@@ -1,0 +1,158 @@
+import type sizes from "./shots.json"
+
+export interface ShotItem {
+	name: string
+	text: string
+	shot: keyof typeof sizes
+	alt: string
+}
+
+export const filters: ShotItem[] = [
+	{ name: "対応アバター", text: "着用可能なアバター", shot: "by-avatar", alt: "対応アバターで絞り込んだ商品の一覧" },
+	{ name: "ショップ", text: "購入先のショップ", shot: "by-shop", alt: "ショップで絞り込んだ商品の一覧" },
+	{
+		name: "種類（ジャンル）",
+		text: "衣装、髪型、小道具など",
+		shot: "by-category",
+		alt: "種類（ジャンル）で絞り込んだ商品の一覧",
+	},
+	{ name: "タグ", text: "自由に設定した語句", shot: "by-tag", alt: "タグで絞り込んだ商品の一覧" },
+	{ name: "状態", text: "Packages 導入の状況など", shot: "by-state", alt: "状態で絞り込んだ商品の一覧" },
+	{
+		name: "追加した期間",
+		text: "7日以内、30日以内など",
+		shot: "by-period",
+		alt: "追加した期間で絞り込んだ商品の一覧",
+	},
+]
+export const tasks: ShotItem[] = [
+	{
+		name: "一括登録",
+		text: "フォルダのドロップで商品名とバージョンを推定",
+		shot: "batch-full",
+		alt: "3件のファイルの商品とバージョンを確認する、一括登録の画面",
+	},
+	{
+		name: "分類の一括設定",
+		text: "選択した商品に対応アバターやタグを追加",
+		shot: "bulk-avatar",
+		alt: "4件の商品を選択し、対応アバターの入力欄を開いた画面",
+	},
+	{
+		name: "Packages 導入の一括設定",
+		text: "選択した商品の表示を VCC・ALCOM で有効化",
+		shot: "bulk-alcom",
+		alt: "4件の商品を選択し、「Packages」の項目を開いた画面",
+	},
+	{
+		name: "リスト表示",
+		text: "画像とリストを切り替え、列の幅をドラッグで調整",
+		shot: "list",
+		alt: "商品をリストで表示し、対応アバター、バージョン、追加日を比較する画面",
+	},
+]
+export const manages: ShotItem[] = [
+	{
+		name: "照合の結果",
+		text: "導入済みのバージョン、変更、不足、手持ちの新しいバージョン",
+		shot: "project",
+		alt: "プロジェクトに導入済みの商品、バージョン、状態の一覧",
+	},
+	{
+		name: "商品ごとの操作",
+		text: "更新、再導入、ファイルの一覧、導入方法の変更",
+		shot: "project-menu",
+		alt: "商品の行末の「…」を開いた画面",
+	},
+	{
+		name: "参照を確認して削除",
+		text: "参照しているシーンやマテリアルを表示し、元のファイルは保管",
+		shot: "project-remove",
+		alt: "商品を参照している2件のファイルを表示した削除の確認画面",
+	},
+	{
+		name: "導入方法の変更",
+		text: "Assets と Packages を切り替える手順を案内",
+		shot: "project-move",
+		alt: "Assets 導入から Packages 導入に移す手順の画面",
+	},
+]
+export const support: [string, string | true, string | true][] = [
+	["保管、分類、検索、旧バージョンの保持", true, true],
+	["Packages 導入（VCC・ALCOM）", true, true],
+	["Assets 導入", true, true],
+	["プロジェクトの照合、更新、削除", true, true],
+	["新しいバージョンの確認", "確認日を記録して手動", "自動で確認して通知"],
+	["ダウンロードしていないバージョンの判別", "対象外", true],
+]
+export const others = [
+	{
+		title: "アバター辞書",
+		text: "アバターの名前と別名を登録し、ファイル名や商品名から対応アバターを検出します。",
+		link: "/guide/organize#アバター辞書",
+		shot: "dictionary",
+		alt: "アバターの名前と別名を登録した辞書の画面",
+	},
+	{
+		title: "旧バージョンの保管",
+		text: "新しいバージョンの登録後も以前のバージョンを保管しています。VCC・ALCOM ではプロジェクトごとにバージョンを選択できます。",
+		link: "/guide/register",
+		shot: "panel-versions",
+		alt: "1つの商品に登録した3つのバージョン",
+	},
+	{
+		title: "ZIP の内容確認",
+		text: "ZIP を展開せずにファイル構成と同梱の説明書を表示します。",
+		link: "/guide/assets",
+		shot: "files-doc",
+		alt: "ZIP の構成を階層で表示し、説明書を開いた画面",
+	},
+	{
+		title: "更新の確認",
+		text: "最終確認日の古い順に商品を表示し、選択した商品ページをまとめて開きます。",
+		link: "/guide/update",
+		shot: "check-open",
+		alt: "更新の確認の画面",
+	},
+] as const
+export const problems = [
+	{
+		before: "購入した ZIP がダウンロードフォルダに残り、どの商品のファイルか判別できない",
+		after: "商品名、ショップ名、画像を付けて保管し、対応アバターやタグで検索",
+		link: "/guide/organize",
+	},
+	{
+		before: "unitypackage を手動で導入すると、導入したバージョンの確認と削除が困難",
+		after: "VPM のパッケージに変換し、バージョンの選択と削除を VCC・ALCOM で実行",
+		link: "/guide/packages",
+	},
+	{
+		before: "Assets に入れた素材のバージョンが分からず、不要になっても消すファイルを判別できない",
+		after: "プロジェクトを照合し、導入済みのバージョンの確認、更新、参照を確認した削除を実行",
+		link: "/guide/projects",
+	},
+	{
+		before: "購入した商品が増え、更新を確認していない期間が不明",
+		after: "最終確認日を商品ごとに記録し、古い順に表示",
+		link: "/guide/update",
+	},
+	{
+		before: "素材を更新した後、改変中のアバターに必要な旧バージョンが見つからない",
+		after: "新しいバージョンの登録後も旧バージョンを保管し、VCC・ALCOM で選択",
+		link: "/guide/register",
+	},
+]
+export const limits = [
+	{
+		title: "更新の自動確認",
+		text: "BOOTH の商品ページから新しいバージョンの有無を自動で判定する機能はありません。販売者が配布インデックスを公開している商品に限り、自動で確認しています。",
+	},
+	{
+		title: "プログラムを含む素材",
+		text: "Packages への配置に対応した素材のみ Packages 導入が可能です。非対応の素材は Assets 導入でプロジェクトの Assets に追加します。",
+	},
+	{
+		title: "一括ダウンロード",
+		text: "BOOTH の巡回と自動クリックは行っていません。ファイルの取得は BOOTH でのダウンロードと、VCC・ALCOM で更新を実行した場合に限ります。",
+	},
+]

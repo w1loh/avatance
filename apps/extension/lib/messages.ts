@@ -1,0 +1,27 @@
+import type { BoothDetails, BoothProduct, ItemState, LibraryRequest, LibraryResponse } from "@avatance/shared"
+
+export interface Status {
+	paired: boolean
+	connected: boolean
+	pending: number
+	message: string
+}
+export type Message =
+	| { type: "library"; data: LibraryRequest; images: Record<string, string> }
+	| { type: "item"; data: BoothProduct; image: string | null; details: BoothDetails; files: string[] }
+	| { type: "pair"; code: string }
+	| { type: "status" }
+
+export interface Replies {
+	library: LibraryResponse
+	item: ItemState | null
+	pair: Status
+	status: Status
+}
+export type Reply<T> = { ok: true; data: T } | { ok: false; message: string }
+
+export async function ask<M extends Message>(message: M): Promise<Replies[M["type"]]> {
+	const reply: Reply<Replies[M["type"]]> = await browser.runtime.sendMessage(message)
+	if (!reply.ok) throw new Error(reply.message)
+	return reply.data
+}

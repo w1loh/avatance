@@ -1,0 +1,24 @@
+import files from "../handlers/files"
+import indexes from "../handlers/indexes"
+import labels from "../handlers/labels"
+import products from "../handlers/products"
+import projects from "../handlers/projects"
+import releases from "../handlers/releases"
+import seller from "../handlers/seller"
+import system from "../handlers/system"
+import { UserError } from "../lib/errors"
+import type { Route } from "../utils/route"
+
+const router = createRouter()
+const route: Route = (method, path, run) => {
+	router[method](path, handle(run))
+}
+for (const register of [system, files, projects, products, labels, releases, indexes, seller]) register(route)
+router.use(
+	"/**",
+	handle(() => {
+		throw new UserError("見つかりません。", 404)
+	}),
+)
+
+export default useBase("/api", router.handler)
