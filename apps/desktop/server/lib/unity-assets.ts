@@ -1,13 +1,15 @@
+import { randomUUID } from "node:crypto"
 import { createReadStream } from "node:fs"
 import { copyFile, link, rm } from "node:fs/promises"
 import { join } from "node:path"
-import { IMPORTABLE, type SourceFile, type UnityPackageInfo } from "../../shared/types"
+import type { Readable } from "node:stream"
+import { IMPORTABLE, MODEL, type ModelLook, type SourceFile, type UnityPackageInfo } from "../../shared/types"
 import { ZipReader } from "./archive"
 import { UserError } from "./errors"
 import { extract, safeName } from "./extract"
 import type { Library } from "./library"
 import { assetPath, placeAsset } from "./placement"
-import { extractAsset, listPathnames, packAsset } from "./unitypackage"
+import { extractAsset, listPathnames, packAsset, readMaterials } from "./unitypackage"
 
 const UNSUPPORTED = "この形式のファイルは Unity への導入に非対応です。"
 
@@ -34,18 +36,130 @@ export async function unityFile(lib: Library, file: SourceFile, source: string):
 	return target
 }
 
-export async function assetPackage(lib: Library, file: SourceFile, path: string, source: string): Promise<string> {
+const packs = new Map<string, { dir: Promise<string>; ready: Promise<string>; users: number; timer?: NodeJS.Timeout }>()
+const PACK_KEPT_MS = 60_000
+
+async function withPack<T>(
+	lib: Library,
+	file: SourceFile,
+	source: string,
+	use: (read: () => Promise<Readable>) => Promise<T>,
+): Promise<T> {
 	unityPackageOf(file, source)
-	if (!IMPORTABLE.test(path)) throw new UserError(UNSUPPORTED)
-	const dir = await lib.store.tempDir()
 	const blob = lib.store.blobPath(file.hash)
-	const pack = source ? join(dir, "source") : blob
-	if (source) await extract(blob, source, pack)
-	const body = join(dir, "asset")
-	const target = join(dir, `${safeName(path)}.unitypackage`)
-	const { guid, meta } = await extractAsset(async () => createReadStream(pack), path, body)
-	await packAsset(body, target, path, guid, meta)
-	return target
+	if (!source) return use(async () => createReadStream(blob))
+	const key = `${blob}\0${source}`
+	let entry = packs.get(key)
+	if (!entry) {
+		const dir = lib.store.tempDir()
+		const ready = dir.then(async (d) => {
+			const pack = join(d, "source")
+			await extract(blob, source, pack)
+			return pack
+		})
+		entry = { dir, ready, users: 0 }
+		packs.set(key, entry)
+	}
+	const current = entry
+	current.users++
+	clearTimeout(current.timer)
+	try {
+		const pack = await current.ready.catch((error: unknown) => {
+			if (packs.get(key) === current) packs.delete(key)
+			throw error
+		})
+		return await use(async () => createReadStream(pack))
+	} finally {
+		if (--current.users === 0) {
+			const drop = async () => {
+				if (packs.get(key) === current) packs.delete(key)
+				await rm(await current.dir, { recursive: true, force: true }).catch(() => {})
+			}
+			if (packs.get(key) === current) current.timer = setTimeout(drop, PACK_KEPT_MS).unref()
+			else void drop()
+		}
+	}
+}
+
+async function inTempDir<T>(lib: Library, run: (dir: string) => Promise<T>): Promise<T> {
+	const dir = await lib.store.tempDir()
+	try {
+		return await run(dir)
+	} catch (error) {
+		await rm(dir, { recursive: true, force: true }).catch(() => {})
+		throw error
+	}
+}
+
+export async function assetPackage(lib: Library, file: SourceFile, path: string, source: string): Promise<string> {
+	if (!IMPORTABLE.test(path)) throw new UserError(UNSUPPORTED)
+	return withPack(lib, file, source, (read) =>
+		inTempDir(lib, async (dir) => {
+			const body = join(dir, "asset")
+			const target = join(dir, `${safeName(path)}.unitypackage`)
+			const { guid, meta } = await extractAsset(read, path, body)
+			await packAsset(body, target, path, guid, meta)
+			return target
+		}),
+	)
+}
+
+const UNVIEWABLE = "表示に対応していない形式です。"
+
+export async function modelFile(
+	lib: Library,
+	file: SourceFile,
+	path: string,
+	source: string | undefined,
+): Promise<{ dir: string; target: string }> {
+	if (!MODEL.test(path || file.name)) throw new UserError(UNVIEWABLE)
+	if (source === undefined)
+		return inTempDir(lib, async (dir) => {
+			const blob = lib.store.blobPath(file.hash)
+			const target = join(dir, "model")
+			if (path) await extract(blob, path, target)
+			else await link(blob, target).catch(() => copyFile(blob, target))
+			return { dir, target }
+		})
+	return withPack(lib, file, source, (read) =>
+		inTempDir(lib, async (dir) => {
+			const target = join(dir, "model")
+			await extractAsset(read, path, target)
+			return { dir, target }
+		}),
+	)
+}
+
+const looks = new Map<string, { dir: string; textures: string[] }>()
+const KEPT_LOOKS = 4
+
+export async function modelLook(
+	lib: Library,
+	file: SourceFile,
+	path: string,
+	source: string | undefined,
+): Promise<ModelLook> {
+	if (!MODEL.test(path || file.name)) throw new UserError(UNVIEWABLE)
+	if (source === undefined) return { id: null, materials: [] }
+	return withPack(lib, file, source, (read) =>
+		inTempDir(lib, async (dir) => {
+			const { materials, textures } = await readMaterials(read, dir)
+			const id = randomUUID()
+			looks.set(id, { dir, textures })
+			for (const [old, look] of looks) {
+				if (looks.size <= KEPT_LOOKS) break
+				looks.delete(old)
+				await rm(look.dir, { recursive: true, force: true }).catch(() => {})
+			}
+			return { id, materials }
+		}),
+	)
+}
+
+export function lookTexture(id: string, index: number): string {
+	const file = looks.get(id)?.textures[index]
+	if (!file) throw new UserError("ファイルが見つかりません。", 404)
+	return file
 }
 
 export interface Placing {

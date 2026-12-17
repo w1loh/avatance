@@ -9,6 +9,7 @@ import { gzipSync } from "node:zlib"
 import { pack } from "tar-stream"
 import { ZipFile } from "yazl"
 import { browser, sleep } from "./browser.mjs"
+import { figure, material } from "./model.mjs"
 import { makeProjects } from "./projects.mjs"
 import seller from "./seller.mjs"
 
@@ -90,9 +91,9 @@ const up = async (name, data) =>
 const mk = async (n, v, script) =>
 	zip({
 		[`${n}/${n}.unitypackage`]: await unityPackage({
-			[`Assets/${n}/Model.fbx`]: n + v,
+			[`Assets/${n}/Model.fbx`]: figure + `; ${n}${v}\n`,
 			[`Assets/${n}/Prefab/${n}.prefab`]: v,
-			[`Assets/${n}/Material/Main.mat`]: n + "m" + v,
+			[`Assets/${n}/Material/Main.mat`]: material(0.66, 0.74, 0.86) + `# ${n}${v}\n`,
 			...(script ? { "Assets/Tool/Editor/Setup.cs": "x" } : {}),
 		}),
 		[`${n}/Texture/Main.psd`]: "psd" + n,
@@ -303,6 +304,17 @@ try {
 	await b.sleep(700)
 	await shot("files")
 	await crop("files-doc", ".modal")
+	for (const name of [".unitypackage", "Assets", "セーラー服セット"]) {
+		await b.run(
+			`[...document.querySelectorAll('[role=treeitem][aria-expanded=false]')].find(e => e.textContent.trim().startsWith(${JSON.stringify(name)}) || e.textContent.includes(${JSON.stringify(name)}) && ${JSON.stringify(name)}.startsWith('.'))?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`,
+		)
+		await b.sleep(900)
+	}
+	await b.run(
+		`[...document.querySelectorAll('[role=treeitem]')].find(e => e.textContent.trim().startsWith('Model.fbx')).click()`,
+	)
+	await b.sleep(1500)
+	await crop("files-model", ".modal")
 	await closeModal()
 	await open("猫耳ヘッドホン")
 	await b.sleep(400)

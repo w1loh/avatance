@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MODEL } from "~~/shared/types"
 import type { FileNode } from "~/composables/useFileTree"
 
 const props = defineProps<{ node: FileNode }>()
@@ -30,6 +31,7 @@ const image = computed(() => {
 		? `/api/files/${node.file.hash}/raw?view=1&path=${encodeURIComponent(node.path)}`
 		: ""
 })
+const model = computed(() => !props.node.nested && MODEL.test(props.node.name))
 const isDoc = computed(() => props.node.pack === null && props.node.file.inspection.docs.includes(props.node.path))
 
 onMounted(async () => {
@@ -53,6 +55,7 @@ onMounted(async () => {
 		</p>
 		<img v-if="image && !broken" :src="image" :alt="node.name" @error="broken = true" />
 		<pre v-else-if="text !== null">{{ text }}</pre>
+		<ModelPreview v-else-if="model" :node="node" />
 		<div v-else class="blank">
 			<UIcon :name="node.icon" /><span v-if="!isExpandable(node)">プレビュー非対応</span>
 		</div>

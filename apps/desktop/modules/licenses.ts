@@ -54,6 +54,8 @@ export default defineNuxtModule({
 		}
 		nuxt.hook("vite:extendConfig", (config) => {
 			;(config.plugins as unknown[]).push(collect)
+			const worker = config.worker?.plugins
+			Object.assign(config, { worker: { ...config.worker, plugins: () => [...(worker?.() ?? []), collect] } })
 		})
 		nuxt.hook("nitro:init", (nitro) => {
 			nitro.hooks.hook("rollup:before", (_nitro, config) => {

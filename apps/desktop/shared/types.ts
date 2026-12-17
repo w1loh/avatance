@@ -175,6 +175,21 @@ export interface Package {
 export const CHECK_LIMIT = 10
 export const OPENABLE =
 	/\.(txt|md|pdf|rtf|docx|xlsx|json|csv|png|jpe?g|webp|gif|bmp|tga|psd|clip|exr|hdr|tiff?|fbx|obj|blend|vrm|spp|mp4|mov|webm|mp3|wav|ogg|cs|shader|hlsl|cginc|zip)$/i
+export const MODEL = /\.fbx$/i
+
+export interface LookMaterial {
+	name: string
+	color: [number, number, number, number]
+	alpha: boolean
+	cutoff: number
+	texture: number | null
+}
+
+export interface ModelLook {
+	id: string | null
+	materials: LookMaterial[]
+}
+
 export const IMPORTABLE =
 	/\.(png|jpe?g|tga|psd|psb|tiff?|bmp|gif|exr|hdr|fbx|obj|blend|wav|mp3|ogg|aiff?|mp4|mov|webm|ttf|otf|mat|prefab|anim|controller|overridecontroller|mask|asset|shader|cginc|hlsl)$/i
 
