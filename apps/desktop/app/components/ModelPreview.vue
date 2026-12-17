@@ -14,6 +14,7 @@ const mode = ref<ViewMode>("color")
 let view: ReturnType<typeof viewer> | undefined
 let start = { yaw: 0, pitch: 0, distance: 0, target: [0, 0, 0] }
 let frame = 0
+const orientation = ref({ yaw: 0, pitch: 0 })
 
 const worker = new Worker(new URL("../workers/model.ts", import.meta.url), { type: "module" })
 const query = new URLSearchParams({ path: props.node.path })
@@ -35,6 +36,8 @@ function paint() {
 		view.setInk([r! / 255, g! / 255, b! / 255])
 		view.setMode(mode.value)
 		view.draw()
+		const { yaw, pitch } = view.camera
+		if (orientation.value.yaw !== yaw || orientation.value.pitch !== pitch) orientation.value = { yaw, pitch }
 	})
 }
 
@@ -180,17 +183,20 @@ onBeforeUnmount(() => {
 			@dblclick="reset"
 			@keydown="key"
 		/>
-		<UButton
-			v-if="ready"
-			class="mode"
-			size="xs"
-			color="neutral"
-			variant="outline"
-			icon="i-lucide-grid-3x3"
-			:aria-pressed="mode === 'wire'"
-			@click="mode = mode === 'wire' ? 'color' : 'wire'"
-			>ワイヤーフレーム</UButton
-		>
+		<div v-if="ready" class="tools">
+			<UButton
+				size="xs"
+				color="neutral"
+				variant="outline"
+				icon="i-lucide-grid-3x3"
+				active-variant="soft"
+				:active="mode === 'wire'"
+				:aria-pressed="mode === 'wire'"
+				@click="mode = mode === 'wire' ? 'color' : 'wire'"
+				>ワイヤーフレーム</UButton
+			>
+		</div>
+		<ViewGizmo v-if="ready" v-bind="orientation" @look="look" />
 		<span v-if="ready && coloring" class="loading" role="status">{{ coloring }}</span>
 		<div v-if="!ready" class="state" :role="problem ? 'alert' : 'status'">
 			<UProgress v-if="!problem" :model-value="progress" size="xs" :aria-label="label" />

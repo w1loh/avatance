@@ -1569,11 +1569,55 @@
 					outline-offset: -2px;
 				}
 			}
-			.mode {
+			.tools {
+				position: absolute;
+				top: 8px;
+				left: 8px;
+				display: flex;
+				gap: 6px;
+				button:not([aria-pressed="true"]) {
+					background: var(--chrome);
+				}
+			}
+			.gizmo {
 				position: absolute;
 				top: 8px;
 				right: 8px;
-				background: var(--chrome);
+				width: 80px;
+				height: 80px;
+				display: grid;
+				place-items: center;
+				svg {
+					position: absolute;
+					inset: 0;
+					stroke: var(--muted);
+					stroke-width: 1.5;
+				}
+				button {
+					grid-area: 1 / 1;
+					width: 16px;
+					height: 16px;
+					border-radius: 50%;
+					border: 1.5px solid var(--muted);
+					background: var(--chrome);
+					color: var(--chrome);
+					font-size: 10px;
+					font-weight: 700;
+					line-height: 1;
+					cursor: pointer;
+					&.positive {
+						border-color: var(--text);
+						background: var(--text);
+					}
+					&:hover {
+						outline: 2px solid var(--text);
+						outline-offset: 1px;
+					}
+					&:focus-visible {
+						outline: 2px solid var(--text);
+						outline-offset: 1px;
+					}
+				}
 			}
 			.loading {
 				position: absolute;
