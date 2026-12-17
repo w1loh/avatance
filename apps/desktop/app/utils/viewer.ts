@@ -1,10 +1,11 @@
 import type { LookMaterial } from "~~/shared/types"
 import type { Model } from "./fbx"
-import { chain, depthOf, perspective, translation, turn, type Vec } from "./matrix"
+import { chain, depthOf, orthographic, perspective, translation, turn, type Vec } from "./matrix"
 import { programs, type Program } from "./shaders"
 
 export type Look = Omit<LookMaterial, "name">
 export type ViewMode = "color" | "wire"
+export type Projection = "iso" | "persp"
 
 const FOV = 0.7
 const GRAY: Look = { color: [0.8, 0.8, 0.79, 1], alpha: false, cutoff: 0.5, texture: null }
@@ -149,6 +150,7 @@ export function viewer(canvas: HTMLCanvasElement, model: Model) {
 	const camera = { yaw: 0, pitch: 0.12, distance: radius / Math.sin(FOV / 2), target: [0, 0, 0] as Vec }
 	let ink: Vec = [0, 0, 0]
 	let mode: ViewMode = "color"
+	let projection: Projection = "iso"
 
 	const draw = () => {
 		const { width, height } = canvas
@@ -171,7 +173,10 @@ export function viewer(canvas: HTMLCanvasElement, model: Model) {
 		const frame: Frame = {
 			gl,
 			view,
-			projection: perspective(FOV, width / height, Math.max(depth - radius, radius * 0.01), depth + radius),
+			projection:
+				projection === "iso"
+					? orthographic(distance * Math.tan(FOV / 2), width / height, depth - radius, depth + radius)
+					: perspective(FOV, width / height, Math.max(depth - radius, radius * 0.01), depth + radius),
 		}
 		if (mode === "wire") {
 			begin(frame, line)
@@ -196,6 +201,9 @@ export function viewer(canvas: HTMLCanvasElement, model: Model) {
 		},
 		setMode(next: ViewMode) {
 			mode = next
+		},
+		setProjection(next: Projection) {
+			projection = next
 		},
 		setLooks(looks: Map<string, Look>) {
 			for (const s of surfaces) s.look = looks.get(s.name) ?? null

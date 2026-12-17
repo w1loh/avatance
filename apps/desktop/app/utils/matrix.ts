@@ -64,6 +64,16 @@ export function perspective(fov: number, aspect: number, near: number, far: numb
 	return m
 }
 
+export function orthographic(half: number, aspect: number, near: number, far: number): Float32Array {
+	const m = new Float32Array(16)
+	m[0] = 1 / (half * aspect)
+	m[5] = 1 / half
+	m[10] = -2 / (far - near)
+	m[14] = -(far + near) / (far - near)
+	m[15] = 1
+	return m
+}
+
 export const transform = (m: Mat, x: number, y: number, z: number): Vec => [
 	m[0]! * x + m[4]! * y + m[8]! * z + m[12]!,
 	m[1]! * x + m[5]! * y + m[9]! * z + m[13]!,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FileNode } from "~/composables/useFileTree"
 import type { Model } from "~/utils/fbx"
-import { viewer, type ViewMode } from "~/utils/viewer"
+import { viewer, type Projection, type ViewMode } from "~/utils/viewer"
 import type { ModelMessage, ModelRequest } from "~/workers/model"
 
 const props = defineProps<{ node: FileNode }>()
@@ -11,6 +11,11 @@ const problem = ref("")
 const ready = ref(false)
 const coloring = ref<string | null>(null)
 const mode = ref<ViewMode>("color")
+const projection = ref<Projection>("iso")
+const PROJECTIONS = [
+	["iso", "平行投影"],
+	["persp", "透視投影"],
+] as const
 let view: ReturnType<typeof viewer> | undefined
 let start = { yaw: 0, pitch: 0, distance: 0, target: [0, 0, 0] }
 let frame = 0
@@ -35,6 +40,7 @@ function paint() {
 			.map(Number)
 		view.setInk([r! / 255, g! / 255, b! / 255])
 		view.setMode(mode.value)
+		view.setProjection(projection.value)
 		view.draw()
 		const { yaw, pitch } = view.camera
 		if (orientation.value.yaw !== yaw || orientation.value.pitch !== pitch) orientation.value = { yaw, pitch }
@@ -89,7 +95,7 @@ worker.onmessage = ({ data }: MessageEvent<ModelMessage>) => {
 }
 const request: ModelRequest = { model: `${base}?${query}`, look: `${base}/look?${query}` }
 worker.postMessage(request)
-watch(mode, paint)
+watch([mode, projection], paint)
 
 const resize = new ResizeObserver(([entry]) => {
 	const el = canvas.value
@@ -184,6 +190,20 @@ onBeforeUnmount(() => {
 			@keydown="key"
 		/>
 		<div v-if="ready" class="tools">
+			<div class="flex" role="group" aria-label="投影">
+				<UButton
+					v-for="[value, text] in PROJECTIONS"
+					:key="value"
+					size="xs"
+					color="neutral"
+					variant="outline"
+					active-variant="soft"
+					:active="projection === value"
+					:aria-pressed="projection === value"
+					@click="projection = value"
+					>{{ text }}</UButton
+				>
+			</div>
 			<UButton
 				size="xs"
 				color="neutral"
