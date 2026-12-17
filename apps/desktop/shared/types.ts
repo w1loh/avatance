@@ -466,7 +466,6 @@ export interface Settings {
 }
 
 export interface UpdateInfo {
-	current: string
 	latest: string | null
 	newer: boolean
 }

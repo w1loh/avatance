@@ -18,7 +18,7 @@ async function trash(ids: string[]) {
 	const { selected } = useNav()
 	if (!(await attempt(() => api("POST", "/products/bulk", { ids, trash: true }))).ok) return
 	if (ids.includes(selected.value ?? "")) selected.value = null
-	toast(`${ids.length}件をゴミ箱へ移動しました。`, false, () => restore(ids))
+	toast(`${ids.length}件をゴミ箱へ移動しました。`, false, { label: "元に戻す", run: () => restore(ids) })
 }
 
 async function removeEach(paths: string[], done: string): Promise<boolean> {

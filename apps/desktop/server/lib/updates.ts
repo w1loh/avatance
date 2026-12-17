@@ -8,7 +8,7 @@ const LATEST = "https://api.github.com/repos/w1loh/avatance/releases/latest"
 const PAGE = /^https:\/\/github\.com\/w1loh\/avatance\/releases\/tag\/v\d+\.\d+\.\d+$/
 const VERSION = /^\d+\.\d+\.\d+$/
 const KEEP_MS = 60 * 60 * 1000
-const UNPUBLISHED = Symbol("unpublished")
+const FORCE_KEEP_MS = 60 * 1000
 
 const Release = z.object({ tag_name: z.string(), html_url: z.string() })
 let cached: { at: number; info: UpdateInfo; url: string | null } | undefined
@@ -20,11 +20,13 @@ export function isNewer(latest: string, current: string): boolean {
 }
 
 async function latestRelease(): Promise<{ latest: string; url: string } | null> {
-	const body = await fetchJson(LATEST, "更新情報").catch((error: unknown) => {
-		if ((error as UserError).status === 404) return UNPUBLISHED
+	let body: unknown
+	try {
+		body = await fetchJson(LATEST, "更新情報")
+	} catch (error) {
+		if ((error as UserError).status === 404) return null
 		throw error
-	})
-	if (body === UNPUBLISHED) return null
+	}
 	const release = Release.safeParse(body)
 	const latest = release.data?.tag_name.replace(/^v/, "") ?? ""
 	if (!release.success || !VERSION.test(latest) || !PAGE.test(release.data.html_url))
@@ -33,13 +35,9 @@ async function latestRelease(): Promise<{ latest: string; url: string } | null> 
 }
 
 export async function checkUpdate(force = false): Promise<UpdateInfo> {
-	if (!force && cached && Date.now() - cached.at < KEEP_MS) return cached.info
+	if (cached && Date.now() - cached.at < (force ? FORCE_KEEP_MS : KEEP_MS)) return cached.info
 	const release = await latestRelease()
-	const info: UpdateInfo = {
-		current: version,
-		latest: release?.latest ?? null,
-		newer: !!release && isNewer(release.latest, version),
-	}
+	const info: UpdateInfo = { latest: release?.latest ?? null, newer: !!release && isNewer(release.latest, version) }
 	cached = { at: Date.now(), info, url: release?.url ?? null }
 	return info
 }
