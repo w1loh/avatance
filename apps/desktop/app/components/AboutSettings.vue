@@ -3,6 +3,8 @@ import type { LicenseList } from "~~/shared/types"
 import { version } from "../../package.json"
 
 const { attempt } = useNotice()
+defineProps<{ checkUpdates: boolean }>()
+const emit = defineEmits<{ save: [patch: { checkUpdates: boolean }] }>()
 const list = ref<LicenseList>({ components: [], texts: [] })
 const text = ref("")
 const loaded = ref<boolean | null>(null)
@@ -34,17 +36,26 @@ onMounted(() =>
 					<p class="note">バージョン {{ version }}</p>
 				</div>
 			</div>
-			<p>作者: w1loh</p>
-			<div class="author">
-				<UTooltip v-for="l in links" :key="l.to" :text="l.tip" :disabled="!l.tip" :delay-duration="2000"
-					><UButton :icon="l.icon" variant="link" @click="attempt(() => api('POST', '/author', { to: l.to }))"
-						>{{ l.label }}<small>{{ l.name }}</small></UButton
-					></UTooltip
-				>
+			<div class="profile">
+				<img src="/author.webp" alt="" width="44" height="44" />
+				<div>
+					<p>作者: w1loh</p>
+					<div class="author">
+						<UTooltip v-for="l in links" :key="l.to" :text="l.tip" :disabled="!l.tip" :delay-duration="2000"
+							><UButton
+								:icon="l.icon"
+								variant="link"
+								@click="attempt(() => api('POST', '/author', { to: l.to }))"
+								>{{ l.label }}<small>{{ l.name }}</small></UButton
+							></UTooltip
+						>
+					</div>
+				</div>
 			</div>
 			<p>ライセンス: MIT License</p>
 		</div>
 	</div>
+	<UpdatePref :enabled="checkUpdates" @toggle="emit('save', { checkUpdates: $event })" />
 	<div class="pref">
 		<h3>非公式のアプリ</h3>
 		<div>

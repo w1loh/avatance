@@ -2,20 +2,25 @@ import type { Outcome } from "~/types"
 
 let notices: ReturnType<typeof useToast> | undefined
 
-function toast(text: string, error = false, undo?: () => unknown) {
+interface ToastAction {
+	label: string
+	run: () => unknown
+}
+
+function toast(text: string, error = false, action?: ToastAction) {
 	if (!notices) return
 	const { id } = notices.add({
 		title: text,
 		icon: error ? "i-lucide-circle-alert" : "i-lucide-check",
 		color: error ? "error" : "neutral",
-		duration: error || undo ? 10_000 : 4000,
-		actions: undo && [
+		duration: error || action ? 10_000 : 4000,
+		actions: action && [
 			{
-				label: "元に戻す",
+				label: action.label,
 				color: "neutral",
 				variant: "link",
 				class: "text-inverted underline hover:text-inverted active:text-inverted",
-				onClick: () => undo(),
+				onClick: () => action.run(),
 			},
 		],
 		orientation: "horizontal",

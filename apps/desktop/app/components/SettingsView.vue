@@ -203,7 +203,11 @@ async function move() {
 					<DefinitionList kind="tags" label="タグ" />
 				</div>
 			</template>
-			<AboutSettings v-else-if="settingsTab === 'about'" />
+			<AboutSettings
+				v-else-if="settingsTab === 'about'"
+				:check-updates="state!.settings.checkUpdates"
+				@save="save"
+			/>
 			<template v-else>
 				<div class="pref">
 					<h3>

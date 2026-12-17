@@ -115,6 +115,7 @@ export const readSettings = ({ lib, seller }: App): Settings => ({
 	blurAdult: lib.setting("blurAdult") !== "0",
 	remindDays: Number(lib.setting("remindDays") ?? 30),
 	seller: seller.profile.enabled(),
+	checkUpdates: lib.setting("checkUpdates") !== "0",
 })
 
 export const changeCount = (lib: Library): number => lib.one("SELECT total_changes() n")!.n

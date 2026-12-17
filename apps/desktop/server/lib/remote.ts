@@ -4,6 +4,7 @@ import { UserError } from "./errors"
 import { IMAGE_LIMIT } from "./webp"
 
 const INDEX_LIMIT = 8 * 1024 * 1024
+const JSON_LIMIT = 1024 * 1024
 const MAX_REDIRECTS = 5
 
 const PRIVATE = [
@@ -83,3 +84,5 @@ async function fetchBytes(url: string, limit: number, label: string): Promise<Bu
 export const fetchText = async (url: string): Promise<string> =>
 	(await fetchBytes(url, INDEX_LIMIT, "配布インデックス")).toString("utf8")
 export const fetchImage = (url: string): Promise<Buffer> => fetchBytes(url, IMAGE_LIMIT, "画像")
+export const fetchJson = async (url: string, label: string): Promise<unknown> =>
+	JSON.parse((await fetchBytes(url, JSON_LIMIT, label)).toString("utf8"))

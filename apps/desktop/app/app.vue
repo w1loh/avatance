@@ -16,6 +16,12 @@ const docked = computed(
 		(view.value === "seller" && seller.tab.value === "items" && !!seller.data.value?.items.length) ||
 		(view.value === "projects" && !!projectId.value),
 )
+const update = useUpdate()
+watch(
+	() => state.value?.settings.checkUpdates,
+	(enabled) => enabled && update.startup(),
+	{ immediate: true },
+)
 const { stack, question } = useModals()
 const dragging = ref(false)
 let depth = 0
