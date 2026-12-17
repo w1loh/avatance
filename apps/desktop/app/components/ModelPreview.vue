@@ -12,7 +12,7 @@ const ready = ref(false)
 const coloring = ref<string | null>(null)
 const mode = ref<ViewMode>("color")
 let view: ReturnType<typeof viewer> | undefined
-let start = { yaw: 0, pitch: 0, distance: 0 }
+let start = { yaw: 0, pitch: 0, distance: 0, target: [0, 0, 0] }
 let frame = 0
 
 const worker = new Worker(new URL("../workers/model.ts", import.meta.url), { type: "module" })
@@ -100,6 +100,7 @@ onMounted(() => resize.observe(canvas.value!))
 const themes = new MutationObserver(paint)
 onMounted(() => themes.observe(document.documentElement, { attributeFilter: ["class"] }))
 
+const LIMIT = Math.PI / 2
 let drag: { x: number; y: number } | null = null
 function down(event: PointerEvent) {
 	if (!view) return
@@ -108,13 +109,23 @@ function down(event: PointerEvent) {
 }
 function move(event: PointerEvent) {
 	if (!drag || !view) return
-	turn((event.clientX - drag.x) * 0.01, (event.clientY - drag.y) * 0.01)
+	const [dx, dy] = [event.clientX - drag.x, event.clientY - drag.y]
 	drag = { x: event.clientX, y: event.clientY }
+	if (event.shiftKey) pan(dx, dy)
+	else turn(dx * 0.01, dy * 0.01)
 }
 function turn(yaw: number, pitch: number) {
 	if (!view) return
-	view.camera.yaw += yaw
-	view.camera.pitch = Math.min(1.5, Math.max(-1.5, view.camera.pitch + pitch))
+	look(view.camera.yaw + yaw, view.camera.pitch + pitch)
+}
+function look(yaw: number, pitch: number) {
+	if (!view) return
+	view.camera.yaw = yaw
+	view.camera.pitch = Math.min(LIMIT, Math.max(-LIMIT, pitch))
+	paint()
+}
+function pan(dx: number, dy: number) {
+	view?.pan(dx, dy)
 	paint()
 }
 function zoom(event: WheelEvent) {
@@ -127,19 +138,20 @@ function zoom(event: WheelEvent) {
 }
 function reset() {
 	if (!view) return
-	Object.assign(view.camera, start)
+	Object.assign(view.camera, { ...start, target: [...start.target] })
 	paint()
 }
+const ARROWS: Record<string, [number, number]> = {
+	ArrowLeft: [-1, 0],
+	ArrowRight: [1, 0],
+	ArrowUp: [0, -1],
+	ArrowDown: [0, 1],
+}
 function key(event: KeyboardEvent) {
-	const step = 0.15
-	const moves: Record<string, [number, number]> = {
-		ArrowLeft: [-step, 0],
-		ArrowRight: [step, 0],
-		ArrowUp: [0, -step],
-		ArrowDown: [0, step],
-	}
+	const arrow = ARROWS[event.key]
 	if (event.key === "Home") reset()
-	else if (moves[event.key]) turn(...moves[event.key]!)
+	else if (arrow && event.shiftKey) pan(arrow[0] * 20, arrow[1] * 20)
+	else if (arrow) turn(arrow[0] * 0.15, arrow[1] * 0.15)
 	else return
 	event.preventDefault()
 }
@@ -159,7 +171,7 @@ onBeforeUnmount(() => {
 			ref="canvas"
 			:tabindex="ready ? 0 : -1"
 			role="img"
-			:aria-label="`${node.name} の形状。ドラッグか矢印キーで回転、ホイールで拡大縮小、ダブルクリックか Home キーで元に戻します`"
+			:aria-label="`${node.name} の形状。ドラッグか矢印キーで回転、Shift を押しながらで移動、ホイールで拡大縮小、ダブルクリックか Home キーで元に戻します`"
 			@pointerdown="down"
 			@pointermove="move"
 			@pointerup="drag = null"

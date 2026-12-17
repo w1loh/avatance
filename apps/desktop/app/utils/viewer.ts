@@ -6,6 +6,7 @@ import { programs, type Program } from "./shaders"
 export type Look = Omit<LookMaterial, "name">
 export type ViewMode = "color" | "wire"
 
+const FOV = 0.7
 const GRAY: Look = { color: [0.8, 0.8, 0.79, 1], alpha: false, cutoff: 0.5, texture: null }
 
 interface Surface {
@@ -145,7 +146,7 @@ export function viewer(canvas: HTMLCanvasElement, model: Model) {
 	const textures: (WebGLTexture | null)[] = []
 	const center = model.min.map((v, i) => (v + model.max[i]!) / 2) as Vec
 	const radius = Math.max(Math.hypot(...model.max.map((v, i) => v - model.min[i]!)) / 2, 1e-6)
-	const camera = { yaw: 0, pitch: 0.12, distance: radius / Math.sin(0.35) }
+	const camera = { yaw: 0, pitch: 0.12, distance: radius / Math.sin(FOV / 2), target: [0, 0, 0] as Vec }
 	let ink: Vec = [0, 0, 0]
 	let mode: ViewMode = "color"
 
@@ -157,12 +158,20 @@ export function viewer(canvas: HTMLCanvasElement, model: Model) {
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 		gl.enable(gl.DEPTH_TEST)
 		gl.depthFunc(gl.LEQUAL)
-		const frame: Frame = {
-			gl: gl,
-			view: new Float32Array(
-				chain(translation([0, 0, -distance]), turn(pitch, 1, 2), turn(yaw, 2, 0), translation(center, -1)),
+		const [x, y, z] = camera.target
+		const view = new Float32Array(
+			chain(
+				translation([0, 0, -distance]),
+				turn(pitch, 1, 2),
+				turn(yaw, 2, 0),
+				translation([center[0] + x, center[1] + y, center[2] + z], -1),
 			),
-			projection: perspective(0.7, width / height, Math.max(distance - radius, radius * 0.01), distance + radius),
+		)
+		const depth = depthOf(view, center)
+		const frame: Frame = {
+			gl,
+			view,
+			projection: perspective(FOV, width / height, Math.max(depth - radius, radius * 0.01), depth + radius),
 		}
 		if (mode === "wire") {
 			begin(frame, line)
@@ -177,6 +186,11 @@ export function viewer(canvas: HTMLCanvasElement, model: Model) {
 	return {
 		camera,
 		draw,
+		pan(dx: number, dy: number) {
+			const scale = (2 * camera.distance * Math.tan(FOV / 2)) / Math.max(canvas.clientHeight, 1)
+			const r = chain(turn(camera.pitch, 1, 2), turn(camera.yaw, 2, 0))
+			for (let i = 0; i < 3; i++) camera.target[i]! += (-r[i * 4]! * dx + r[i * 4 + 1]! * dy) * scale
+		},
 		setInk(rgb: Vec) {
 			ink = rgb
 		},
