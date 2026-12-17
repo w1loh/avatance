@@ -9,6 +9,7 @@ const { installUnity, placeUnity } = useUnity()
 const { rows, open, loading, current, selected, toggle, move, start } = useFileTree(() => props.files)
 const list = useTemplateRef<HTMLElement>("list")
 const busy = ref("")
+const wide = ref(false)
 const uid = useId()
 const active = computed(() => {
 	const at = rows.value.findIndex((row) => row.node.key === current.value)
@@ -30,6 +31,14 @@ function activate(node: FileNode) {
 	if (isExpandable(node)) void toggle(node)
 	else if (isOpenable(node)) void act("open")
 }
+function restore(event: KeyboardEvent) {
+	if (!wide.value || isComposing(event)) return
+	event.stopPropagation()
+	wide.value = false
+}
+watch(wide, (now) => {
+	if (!now) nextTick(() => list.value?.focus())
+})
 function keydown(event: KeyboardEvent) {
 	const moved = move(event, (node) => isOpenable(node) && act("open"))
 	if (moved) nextTick(() => list.value?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" }))
@@ -39,8 +48,8 @@ onMounted(start)
 </script>
 
 <template>
-	<BaseModal :title="`ファイル構成 - ${title}`" width="max-w-300" @close="emit('close')">
-		<div class="explorer">
+	<BaseModal :title="`ファイル構成 - ${title}`" :width="wide ? 'max-w-none' : 'max-w-300'" @close="emit('close')">
+		<div class="explorer" :class="{ wide }" @keydown.esc="restore">
 			<div
 				ref="list"
 				class="tree"
@@ -83,8 +92,11 @@ onMounted(start)
 					}}</small>
 				</div>
 			</div>
-			<FilePreview v-if="selected" :key="selected.key" :node="selected" />
-			<FileActions v-if="selected" :node="selected" :folder="folder" :busy="busy" @act="act" />
+			<FilePreview v-if="selected" :key="selected.key" v-model:wide="wide" :node="selected">
+				<template #actions>
+					<FileActions :node="selected" :folder="folder" :busy="busy" @act="act" />
+				</template>
+			</FilePreview>
 		</div>
 	</BaseModal>
 </template>

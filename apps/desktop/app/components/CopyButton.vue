@@ -1,20 +1,16 @@
 <script setup lang="ts">
 const props = defineProps<{ text: string; label: string }>()
-const { toast } = useNotice()
+const copyText = useCopy()
 const copied = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 
 async function copy() {
-	try {
-		await navigator.clipboard.writeText(props.text)
-		copied.value = true
-		clearTimeout(timer)
-		timer = setTimeout(() => {
-			copied.value = false
-		}, 2000)
-	} catch {
-		toast("コピーできません。文字を選択してコピーしてください。", true)
-	}
+	if (!(await copyText(props.text))) return
+	copied.value = true
+	clearTimeout(timer)
+	timer = setTimeout(() => {
+		copied.value = false
+	}, 2000)
 }
 onBeforeUnmount(() => clearTimeout(timer))
 </script>

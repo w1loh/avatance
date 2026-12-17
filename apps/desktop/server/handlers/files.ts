@@ -1,12 +1,26 @@
 import { createReadStream } from "node:fs"
+import { rm, stat } from "node:fs/promises"
 import type { Readable } from "node:stream"
+import type { H3Event } from "h3"
 import { z } from "zod"
 import { OPENABLE } from "../../shared/types"
 import { ZipReader } from "../lib/archive"
 import { UserError } from "../lib/errors"
 import { copyOut, decodeText, safeName } from "../lib/extract"
-import { assetPackage, placeFile, unityEntries, unityFile } from "../lib/unity-assets"
+import {
+	assetPackage,
+	lookTexture,
+	modelFile,
+	modelLook,
+	placeFile,
+	unityEntries,
+	unityFile,
+} from "../lib/unity-assets"
 import type { Route } from "../utils/route"
+
+const MAX_VIEW = 64 * 1024 * 1024
+const MAX_MODEL = 256 * 1024 * 1024
+const TOO_LARGE = "ファイルが大きすぎます。"
 
 export default (route: Route) => {
 	route("post", "/files", async (event) => {
@@ -32,11 +46,9 @@ export default (route: Route) => {
 		const image = IMAGE_TYPES[name.slice(name.lastIndexOf(".") + 1).toLowerCase()]
 		if (view && !image) throw new UserError("表示に対応していない形式です。")
 		const reply = (size: number, stream: Readable) => {
-			if (view && size > 64 * 1024 * 1024) throw new UserError("ファイルが大きすぎます。")
-			if (view) setHeader(event, "content-type", image!)
-			else attachment(event, "application/octet-stream", name)
-			setHeader(event, "content-length", size)
-			return sendStream(event, stream)
+			if (view && size > MAX_VIEW) throw new UserError(TOO_LARGE)
+			if (!view) attachment(event, "application/octet-stream", name)
+			return sendSized(event, stream, size, view ? image : undefined)
 		}
 		const blob = lib.store.blobPath(file.hash)
 		if (!path) return reply(file.size, createReadStream(blob))
@@ -44,6 +56,36 @@ export default (route: Route) => {
 			const entry = zip.find(path)
 			return await reply(entry.size, await zip.stream(entry))
 		})
+	})
+	const modelQuery = (event: H3Event) => {
+		const { lib } = useApp()
+		const { path = "", package: source } = z
+			.object({ path: z.string().optional(), package: z.string().optional() })
+			.parse(getQuery(event))
+		return [lib, lib.files.get(param(event, "hash")), path, source] as const
+	}
+	route("get", "/files/:hash/model", async (event) => {
+		const { dir, target } = await modelFile(...modelQuery(event))
+		const clean = () => rm(dir, { recursive: true, force: true }).catch(() => {})
+		try {
+			const { size } = await stat(target)
+			if (size > MAX_MODEL) throw new UserError(TOO_LARGE)
+			const stream = createReadStream(target).on("close", () => void clean())
+			event.node.res.once("close", () => stream.destroy())
+			return sendSized(event, stream, size, "application/octet-stream")
+		} catch (error) {
+			await clean()
+			throw error
+		}
+	})
+	route("get", "/files/:hash/model/look", (event) => modelLook(...modelQuery(event)))
+	route("get", "/model/looks/:look/:index", async (event) => {
+		const file = lookTexture(
+			z.uuid().parse(getRouterParam(event, "look")),
+			z.coerce.number().int().min(0).max(63).parse(getRouterParam(event, "index")),
+		)
+		const { size } = await stat(file)
+		return sendSized(event, createReadStream(file), size, IMAGE_TYPES[file.slice(file.lastIndexOf(".") + 1)])
 	})
 	route("post", "/files/:hash/open", async (event) => {
 		const { path, action } = z

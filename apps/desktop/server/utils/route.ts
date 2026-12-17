@@ -1,3 +1,4 @@
+import type { Readable } from "node:stream"
 import { Sha256 } from "@avatance/shared"
 import type { H3Event } from "h3"
 import { z } from "zod"
@@ -29,3 +30,8 @@ export const attachment = (event: H3Event, type: string, name: string): void =>
 	})
 export const cacheForever = (event: H3Event, type: string): void =>
 	setHeaders(event, { "content-type": type, "cache-control": "private, max-age=31536000, immutable" })
+export const sendSized = (event: H3Event, stream: Readable, size: number, type?: string) => {
+	if (type) setHeader(event, "content-type", type)
+	setHeader(event, "content-length", size)
+	return sendStream(event, stream)
+}

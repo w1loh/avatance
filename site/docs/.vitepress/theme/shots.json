@@ -70,5 +70,6 @@
 	"seller-placement": [375, 194],
 	"project-menu": [1280, 800],
 	"project-remove": [1280, 800],
-	"project-move": [1280, 800]
+	"project-move": [1280, 800],
+	"files-model": [1200, 702]
 }
