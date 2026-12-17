@@ -7,6 +7,7 @@ import { AUTHOR_LINKS } from "../../shared/types"
 import { confirmConflict } from "../lib/conflicts"
 import { UserError } from "../lib/errors"
 import { Id } from "../lib/ids"
+import { checkUpdate, releaseUrl } from "../lib/updates"
 import type { Route } from "../utils/route"
 
 export default (route: Route) => {
@@ -20,6 +21,7 @@ export default (route: Route) => {
 				blurAdult: z.boolean(),
 				remindDays: z.int().min(0).max(3650),
 				seller: z.boolean(),
+				checkUpdates: z.boolean(),
 			})
 			.partial()
 			.parse(await readJson(event))
@@ -73,6 +75,8 @@ export default (route: Route) => {
 		openExternal(AUTHOR_LINKS[to])
 	})
 	route("post", "/library/open", () => openUrl(LIBRARY_URL))
+	route("get", "/update", (event) => checkUpdate(getQuery(event).force === "1"))
+	route("post", "/update/open", () => openUrl(releaseUrl()))
 	route("post", "/conflicts/confirm", async (event) => {
 		const { vpmName, key } = z
 			.object({ vpmName: z.string().max(214), key: z.string().max(4000) })

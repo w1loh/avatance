@@ -462,6 +462,13 @@ export interface Settings {
 	blurAdult: boolean
 	remindDays: number
 	seller: boolean
+	checkUpdates: boolean
+}
+
+export interface UpdateInfo {
+	current: string
+	latest: string | null
+	newer: boolean
 }
 
 export const AUTHOR_LINKS = {
