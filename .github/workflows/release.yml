@@ -30,7 +30,11 @@ jobs:
           $version = (Get-Content apps/desktop/package.json | ConvertFrom-Json).version
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "タグ $env:GITHUB_REF_NAME とバージョン $version が一致しません。" }
       - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm exec oxlint apps site/docs/.vitepress packages scripts
+      - run: pnpm exec oxfmt --check apps site
       - run: pnpm --filter @avatance/desktop package
+      - run: pnpm test
       - name: release
         shell: pwsh
         env:
