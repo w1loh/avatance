@@ -3,6 +3,7 @@ import { MODEL } from "~~/shared/types"
 import type { FileNode } from "~/composables/useFileTree"
 
 const props = defineProps<{ node: FileNode }>()
+const wide = defineModel<boolean>("wide", { default: false })
 const { toast } = useNotice()
 const text = ref<string | null>(null)
 const broken = ref(false)
@@ -32,6 +33,7 @@ const image = computed(() => {
 		: ""
 })
 const model = computed(() => !props.node.nested && MODEL.test(props.node.name))
+const previewable = computed(() => (!!image.value && !broken.value) || text.value !== null || model.value)
 const isDoc = computed(() => props.node.pack === null && props.node.file.inspection.docs.includes(props.node.path))
 
 onMounted(async () => {
@@ -47,7 +49,19 @@ onMounted(async () => {
 
 <template>
 	<div class="preview" aria-label="プレビュー">
-		<strong class="file-name">{{ node.name }}</strong>
+		<div class="preview-head">
+			<strong class="file-name">{{ node.name }}</strong>
+			<UButton
+				v-if="previewable || wide"
+				size="xs"
+				variant="ghost"
+				:icon="wide ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2'"
+				:aria-pressed="wide"
+				@click="wide = !wide"
+				>{{ wide ? "元のサイズ" : "最大化" }}</UButton
+			>
+			<slot name="actions" />
+		</div>
 		<p class="note">{{ summary }}</p>
 		<p v-if="unused" class="note">このリリースでは使用していません。</p>
 		<p v-if="node.file.inspection.error && isRootNode(node)" class="problem">

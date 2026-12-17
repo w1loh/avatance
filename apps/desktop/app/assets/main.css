@@ -1464,9 +1464,16 @@
 	}
 	.explorer {
 		display: grid;
-		grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) 228px;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 		gap: 16px;
 		height: min(640px, calc(100vh - 150px));
+		&.wide {
+			grid-template-columns: minmax(0, 1fr);
+			height: calc(100vh - 150px);
+			> .tree {
+				display: none;
+			}
+		}
 	}
 	.tree {
 		overflow: auto;
@@ -1528,6 +1535,19 @@
 		min-width: 0;
 		min-height: 0;
 		> * {
+			flex: none;
+		}
+	}
+	.preview-head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 28px;
+		.file-name {
+			flex: 1;
+			min-width: 0;
+		}
+		> :not(.file-name) {
 			flex: none;
 		}
 	}
@@ -1666,18 +1686,6 @@
 				opacity: 0.6;
 			}
 		}
-	}
-	.operations {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 6px;
-		align-content: start;
-		padding-left: 16px;
-		border-left: 1px solid var(--line);
-		overflow: auto;
-	}
-	.operations :is(button, a) {
-		width: 100%;
 	}
 	.fold {
 		min-width: 0;
