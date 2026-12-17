@@ -6,6 +6,7 @@ import type { FileAction, FileNode } from "~/composables/useFileTree"
 const props = defineProps<{ node: FileNode; folder: string; busy: string }>()
 const emit = defineEmits<{ act: [action: FileAction] }>()
 const { toast } = useNotice()
+const copyText = useCopy()
 
 const external = computed(() => props.node.pack === null)
 const info = computed(
@@ -24,12 +25,7 @@ function save() {
 	link.click()
 }
 async function copy() {
-	try {
-		await navigator.clipboard.writeText(props.node.path || props.node.name)
-		toast("コピーしました。")
-	} catch {
-		toast("コピーできません。文字を選択してコピーしてください。", true)
-	}
+	if (await copyText(props.node.path || props.node.name)) toast("コピーしました。")
 }
 
 const items = computed(() => {
@@ -38,7 +34,6 @@ const items = computed(() => {
 		label,
 		icon,
 		description,
-		loading: busy === act,
 		disabled: !!busy,
 		onSelect: () => emit("act", act),
 	})

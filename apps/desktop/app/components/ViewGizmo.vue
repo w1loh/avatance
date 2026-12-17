@@ -1,22 +1,26 @@
 <script setup lang="ts">
 import { chain, turn } from "~/utils/matrix"
+import { RIGHT_ANGLE } from "~/utils/viewer"
 
-const props = defineProps<{ yaw: number; pitch: number }>()
 const emit = defineEmits<{ look: [yaw: number, pitch: number] }>()
-
-const HALF = Math.PI / 2
+const angle = shallowRef({ yaw: 0, pitch: 0 })
+defineExpose({
+	orient(yaw: number, pitch: number) {
+		if (angle.value.yaw !== yaw || angle.value.pitch !== pitch) angle.value = { yaw, pitch }
+	},
+})
 const AXES = [
-	{ axis: 0, sign: 1, label: "X", name: "左側面", yaw: -HALF, pitch: 0 },
-	{ axis: 0, sign: -1, label: "", name: "右側面", yaw: HALF, pitch: 0 },
-	{ axis: 1, sign: 1, label: "Y", name: "上面", yaw: 0, pitch: HALF },
-	{ axis: 1, sign: -1, label: "", name: "下面", yaw: 0, pitch: -HALF },
+	{ axis: 0, sign: 1, label: "X", name: "左側面", yaw: -RIGHT_ANGLE, pitch: 0 },
+	{ axis: 0, sign: -1, label: "", name: "右側面", yaw: RIGHT_ANGLE, pitch: 0 },
+	{ axis: 1, sign: 1, label: "Y", name: "上面", yaw: 0, pitch: RIGHT_ANGLE },
+	{ axis: 1, sign: -1, label: "", name: "下面", yaw: 0, pitch: -RIGHT_ANGLE },
 	{ axis: 2, sign: 1, label: "Z", name: "正面", yaw: 0, pitch: 0 },
 	{ axis: 2, sign: -1, label: "", name: "背面", yaw: Math.PI, pitch: 0 },
 ] as const
 const RADIUS = 30
 
 const points = computed(() => {
-	const r = chain(turn(props.pitch, 1, 2), turn(props.yaw, 2, 0))
+	const r = chain(turn(angle.value.pitch, 1, 2), turn(angle.value.yaw, 2, 0))
 	return AXES.map((a) => ({
 		...a,
 		x: r[a.axis * 4]! * a.sign * RADIUS,

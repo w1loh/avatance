@@ -35,8 +35,10 @@ function restore(event: KeyboardEvent) {
 	if (!wide.value || isComposing(event)) return
 	event.stopPropagation()
 	wide.value = false
-	nextTick(() => list.value?.focus())
 }
+watch(wide, (now) => {
+	if (!now) nextTick(() => list.value?.focus())
+})
 function keydown(event: KeyboardEvent) {
 	const moved = move(event, (node) => isOpenable(node) && act("open"))
 	if (moved) nextTick(() => list.value?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" }))

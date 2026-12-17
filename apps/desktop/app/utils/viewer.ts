@@ -8,6 +8,7 @@ export type ViewMode = "color" | "wire"
 export type Projection = "iso" | "persp"
 
 const FOV = 0.7
+export const RIGHT_ANGLE = Math.PI / 2
 const GRAY: Look = { color: [0.8, 0.8, 0.79, 1], alpha: false, cutoff: 0.5, texture: null }
 
 interface Surface {
@@ -227,3 +228,5 @@ export function viewer(canvas: HTMLCanvasElement, model: Model) {
 		},
 	}
 }
+
+export type Viewer = ReturnType<typeof viewer>
