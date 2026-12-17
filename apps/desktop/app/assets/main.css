@@ -1130,6 +1130,19 @@
 			height: 44px;
 		}
 	}
+	.profile {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		img {
+			flex: none;
+			width: 44px;
+			height: 44px;
+			border-radius: 50%;
+			object-fit: cover;
+			background: var(--chrome);
+		}
+	}
 	.author {
 		display: flex;
 		flex-wrap: wrap;
