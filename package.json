@@ -1,6 +1,6 @@
 {
 	"name": "avatance",
-	"version": "0.2.2",
+	"version": "0.3.0",
 	"private": true,
 	"description": "VRChat 素材の管理アプリ（BOOTH・ALCOM 非公式）",
 	"license": "MIT",
