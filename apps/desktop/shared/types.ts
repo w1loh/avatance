@@ -468,6 +468,7 @@ export interface Settings {
 export interface UpdateInfo {
 	latest: string | null
 	newer: boolean
+	notes: string | null
 }
 
 export const AUTHOR_LINKS = {

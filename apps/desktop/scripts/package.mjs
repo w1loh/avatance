@@ -43,7 +43,8 @@ const remap = [
 	[process.env.RUSTUP_HOME ?? join(homedir(), ".rustup"), "rustup"],
 	[homedir(), "home"],
 ]
-execSync("pnpm exec tauri build", {
+const signed = process.env.TAURI_SIGNING_PRIVATE_KEY ? " --config src-tauri/tauri.updater.json" : ""
+execSync(`pnpm exec tauri build${signed}`, {
 	cwd: root,
 	stdio: "inherit",
 	env: {
