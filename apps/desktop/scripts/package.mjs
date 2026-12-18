@@ -7,7 +7,7 @@ import { join } from "node:path"
 const root = join(import.meta.dirname, "..")
 const tauri = join(root, "src-tauri")
 const resources = join(tauri, "resources")
-const NODE = { version: "26.15.0", sha256: "833569f1bb586ea2e7547383f02b5f1fc3fb70fd9204399c40625603c3794588" }
+const NODE = { version: "26.15.1", sha256: "b1ace379282a421fdd144e7b4b6870bec23daba268f8919e3405b307d7c5500e" }
 const runtime = join(tauri, "target", `node-${NODE.version}.exe`)
 const verified = (data) => createHash("sha256").update(data).digest("hex") === NODE.sha256
 if (!existsSync(runtime) || !verified(readFileSync(runtime))) {
