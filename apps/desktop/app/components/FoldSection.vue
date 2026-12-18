@@ -1,6 +1,12 @@
 <script setup lang="ts">
 const props = defineProps<{ title?: string; open?: boolean; tip?: string }>()
 const shown = ref(props.open)
+watch(
+	() => props.open,
+	(open) => {
+		if (open) shown.value = true
+	},
+)
 </script>
 
 <template>

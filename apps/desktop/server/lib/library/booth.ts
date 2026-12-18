@@ -23,7 +23,7 @@ export class Booth {
 		return itemId ? this.lib.one("SELECT * FROM booth_items WHERE item_id = ?", itemId) : undefined
 	}
 
-	private productOf(itemId: string): Row | undefined {
+	productOf(itemId: string): Row | undefined {
 		return this.lib.one("SELECT * FROM products WHERE booth_item_id = ?", itemId)
 	}
 
@@ -152,7 +152,14 @@ export class Booth {
 		})
 		if (input.thumbnail && live && !live.thumbnail) {
 			const name = await this.lib.thumbnails.save(input.thumbnail)
-			this.lib.run("UPDATE booth_items SET thumbnail = ? WHERE item_id = ?", name, live.item_id)
+			if (
+				!this.lib.run(
+					"UPDATE booth_items SET thumbnail = ? WHERE item_id = ? AND thumbnail IS NULL",
+					name,
+					live.item_id,
+				)
+			)
+				await this.lib.thumbnails.remove(name)
 		}
 		if (input.thumbnail && product && !product.thumbnail) await this.lib.thumbnails.set(product.id, input.thumbnail)
 		return this.wanted([input.itemId])
@@ -231,12 +238,9 @@ export class Booth {
 		const product = this.productOf(itemId)
 		if (
 			product &&
-			this.lib.one(
-				"SELECT 1 FROM releases r JOIN packages p ON p.id = r.package_id WHERE p.product_id = ?",
-				product.id,
-			)
+			(product.kind !== "manual" || this.lib.one("SELECT 1 FROM packages WHERE product_id = ?", product.id))
 		)
-			throw new UserError("リリースのある商品は除外不可です。", 409)
+			throw new UserError("リリースのある商品と、配布インデックスの商品は除外不可です。", 409)
 		transaction(this.lib.db, () => {
 			this.lib.run(
 				`INSERT INTO booth_items (item_id, name, shop, ignored, created_at) VALUES (?, ?, ?, 1, ?)

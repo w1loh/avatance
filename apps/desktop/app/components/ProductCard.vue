@@ -10,11 +10,9 @@ defineEmits<{ open: []; mark: []; drag: [event: DragEvent] }>()
 		<RowCheck :checked="marked" :label="`${product.name} を選択`" @change="$emit('mark')" />
 		<button type="button" @click="$emit('open')">
 			<span class="thumb" :class="{ blur }"
-				><img
-					v-if="product.thumbnail"
-					:src="`/api/thumbnails/${product.thumbnail}`"
-					alt=""
-					loading="lazy" /><UIcon v-else :name="categoryIcon(product.categoryId)"
+				><img v-if="product.thumbnail" :src="thumbUrl(product.thumbnail)!" alt="" loading="lazy" /><UIcon
+					v-else
+					:name="categoryIcon(product.categoryId)"
 			/></span>
 			<span class="name"><CategoryIcon :id="product.categoryId" />{{ product.name }}</span>
 			<small v-if="product.shop">{{ product.shop }}</small>

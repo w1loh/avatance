@@ -54,8 +54,16 @@ export class Releases {
 
 	private createProduct(product: DraftProduct): string {
 		const { name, shop, url, boothItemId, ...edits } = product
-		if (boothItemId && this.lib.one("SELECT 1 FROM products WHERE booth_item_id = ?", boothItemId))
-			throw new UserError("この BOOTH の商品はすでに登録されています。登録済みの商品を選択してください。", 409)
+		const owner = boothItemId ? this.lib.booth.productOf(boothItemId) : undefined
+		if (owner)
+			throw new UserError(
+				owner.kind !== "manual"
+					? "この BOOTH の商品は、配布インデックスで登録済みです。"
+					: owner.deleted_at
+						? "この BOOTH の商品はゴミ箱にあります。復元してから選択してください。"
+						: "この BOOTH の商品はすでに登録されています。登録済みの商品を選択してください。",
+				409,
+			)
 		const id = this.lib.products.create({ name, shop, url, boothItemId })
 		if (boothItemId) this.lib.booth.fill(id, boothItemId)
 		if (Object.keys(edits).length) this.lib.products.patch(id, edits)
@@ -214,7 +222,9 @@ export class Releases {
 			if (!last) return false
 			this.lib.run("DELETE FROM packages WHERE id = ?", pkg.id)
 			return !!this.lib.one(
-				"SELECT 1 FROM products WHERE id = ? AND (booth_item_id IS NOT NULL OR thumbnail IS NULL) AND NOT EXISTS (SELECT 1 FROM packages WHERE product_id = products.id)",
+				`SELECT 1 FROM products d WHERE id = ? AND (booth_item_id IS NOT NULL OR thumbnail IS NULL) AND own_thumbnail = 0
+          AND note = '' AND folder_id IS NULL AND NOT EXISTS (SELECT 1 FROM product_tags WHERE product_id = d.id)
+          AND NOT EXISTS (SELECT 1 FROM packages WHERE product_id = d.id)`,
 				pkg.productId,
 			)
 		})

@@ -126,7 +126,7 @@ function close() {
 					<th data-width="220">商品</th>
 					<th data-width="130">
 						パッケージ<HelpTip
-							text="VCC・ALCOM に表示される単位です。アバターごとに内容が分かれる場合は、「しなの用」のように分割してください。"
+							:text="`${PACKAGE_TIP}アバターごとに内容が分かれる場合は、「しなの用」のように分割してください。`"
 						/>
 					</th>
 					<th data-width="180">対応アバター</th>

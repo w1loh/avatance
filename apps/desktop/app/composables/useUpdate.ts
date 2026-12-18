@@ -11,14 +11,20 @@ export function useUpdate() {
 	const open = () => attempt(() => api("POST", "/update/open"))
 
 	async function install() {
+		if (installing.value) return
 		const run = invokeApp<void>("install_update")
 		if (!run) return open()
 		installing.value = true
-		toast("新しいバージョンをダウンロードしています。完了後に Avatance を再起動します。")
+		toast(
+			"新しいバージョンをダウンロードしています。Windows の確認画面で許可すると、インストール後に Avatance を再起動します。",
+		)
 		try {
 			await run
 		} catch (error) {
-			toast(typeof error === "string" ? error : "更新できません。", true)
+			toast(typeof error === "string" ? error : "更新できません。", true, {
+				label: "ダウンロードページを開く",
+				run: open,
+			})
 		} finally {
 			installing.value = false
 		}

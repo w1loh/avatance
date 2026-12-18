@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto"
 import type { DatabaseSync } from "node:sqlite"
 import { AVATARS } from "@avatance/shared"
-import { type AvatarScope, FAVORITES } from "../../shared/types"
+import { type AvatarScope, DEFAULT_AVATAR_SCOPE, FAVORITES } from "../../shared/types"
 import { dropRevisionTriggers, syncRevisionTriggers } from "./revisions"
 
 export const CATEGORIES = (
@@ -212,11 +212,14 @@ CREATE TABLE booth_items (
   item_id TEXT PRIMARY KEY, name TEXT NOT NULL, shop TEXT NOT NULL DEFAULT '', details TEXT, thumbnail TEXT,
   ignored INTEGER NOT NULL DEFAULT 0, checked_at TEXT, created_at TEXT NOT NULL
 ) STRICT;
-INSERT INTO booth_items (item_id, name, shop, details, thumbnail, ignored, checked_at, created_at)
-  SELECT booth_item_id, name, shop, details, thumbnail, ignored, checked_at, created_at FROM products d
+CREATE TEMP TABLE moved AS SELECT id FROM products d
   WHERE booth_item_id IS NOT NULL AND kind = 'manual' AND (registered = 0 OR ignored = 1)
-  AND NOT EXISTS (SELECT 1 FROM packages WHERE product_id = d.id);
-DELETE FROM products WHERE booth_item_id IN (SELECT item_id FROM booth_items);
+  AND (deleted_at IS NULL OR ignored = 1) AND NOT EXISTS (SELECT 1 FROM packages WHERE product_id = d.id);
+INSERT OR IGNORE INTO booth_items (item_id, name, shop, details, thumbnail, ignored, checked_at, created_at)
+  SELECT booth_item_id, name, shop, details, thumbnail, ignored, checked_at, created_at FROM products
+  WHERE id IN (SELECT id FROM moved) ORDER BY ignored DESC;
+DELETE FROM products WHERE id IN (SELECT id FROM moved);
+DROP TABLE moved;
 ALTER TABLE products DROP COLUMN ignored;
 ALTER TABLE products DROP COLUMN registered;
 `)
@@ -246,7 +249,7 @@ CREATE INDEX project_items_package ON project_items(package_id);
 export function addAvatarScope(db: DatabaseSync): void {
 	dropRevisionTriggers(db)
 	db.exec(
-		"ALTER TABLE categories ADD COLUMN avatar_scope TEXT NOT NULL DEFAULT 'wearable' CHECK (avatar_scope IN ('self', 'wearable', 'none'))",
+		`ALTER TABLE categories ADD COLUMN avatar_scope TEXT NOT NULL DEFAULT '${DEFAULT_AVATAR_SCOPE}' CHECK (avatar_scope IN ('self', 'wearable', 'none'))`,
 	)
 	const update = db.prepare("UPDATE categories SET avatar_scope = ? WHERE id = ?")
 	for (const c of CATEGORIES) update.run(c.avatarScope, c.id)

@@ -1,4 +1,4 @@
-import { avatarDetector, compareVersions, isPlainVersion, normalizeVersion } from "@avatance/shared"
+import { compareVersions, isPlainVersion, normalizeVersion } from "@avatance/shared"
 import {
 	type BoothSuggestion,
 	FIRST_VERSION,
@@ -19,19 +19,9 @@ export const SOURCE = {
 	guess: "推定",
 } as const
 type Source = (typeof SOURCE)[keyof typeof SOURCE]
-type Filled =
-	| "name"
-	| "shop"
-	| "url"
-	| "categoryId"
-	| "ownAvatars"
-	| "adult"
-	| "packageName"
-	| "avatars"
-	| "label"
-	| "version"
 const PRODUCT_FIELDS = ["folderId", "categoryId", "tags", "adult", "note"] as const
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const FORM_KEY: InjectionKey<ReturnType<typeof createReleaseForm>> = Symbol("release-form")
 
 const toRow = (file: InboxFile | ReleaseFile): ReleaseRow => ({
 	hash: file.hash,
@@ -43,10 +33,19 @@ const toRow = (file: InboxFile | ReleaseFile): ReleaseRow => ({
 })
 
 export function useReleaseForm() {
-	const { state, product } = useSync()
+	const form = createReleaseForm()
+	provide(FORM_KEY, form)
+	return form
+}
+
+export const injectReleaseForm = () => inject(FORM_KEY)!
+
+function createReleaseForm() {
+	const { state, product, detectAvatars } = useSync()
 	const { linkedAvatars, linkAvatars } = useProductActions()
-	const { isAvatar } = useProductOptions()
 	const { releaseRequest } = useRequests()
+	const created = ref(false)
+	const fresh = new Set<string>()
 	const ready = ref(false)
 	const versionTouched = ref(false)
 	const packages = ref<Package[]>([])
@@ -70,18 +69,10 @@ export function useReleaseForm() {
 		files: [] as ReleaseRow[],
 	})
 	const booth = ref<BoothSuggestion | null>(null)
-	const filled = reactive<Partial<Record<Filled, { source: Source; value: string }>>>({})
-
-	function fill<K extends Filled>(key: K, value: (typeof form)[K], source: Source) {
-		form[key] = value
-		filled[key] = { source, value: JSON.stringify(value) }
-	}
-	const sourceOf = (key: Filled): Source | undefined => {
-		const entry = filled[key]
-		return entry && entry.value === JSON.stringify(form[key]) ? entry.source : undefined
-	}
-	const anyFilled = computed(() => (Object.keys(filled) as Filled[]).some((key) => sourceOf(key)))
-	const edits = () => Object.fromEntries(PRODUCT_FIELDS.map((key) => [key, form[key]])) as ProductEdits
+	const { fill, sourceOf, forget, anyFilled } = useAutofill<typeof form, Source>(form)
+	const pick = (keys: readonly (typeof PRODUCT_FIELDS)[number][]) =>
+		Object.fromEntries(keys.map((key) => [key, form[key]])) as ProductEdits
+	const edits = () => pick(PRODUCT_FIELDS)
 	const tagSource = computed(() => (form.productId ? product(form.productId)?.sourceTags : booth.value?.tags) ?? [])
 
 	function useBooth(next: BoothSuggestion) {
@@ -91,23 +82,21 @@ export function useReleaseForm() {
 		fill("categoryId", next.categoryId, SOURCE.booth)
 		fill("adult", next.adult, SOURCE.booth)
 	}
+	function guessOwnAvatars() {
+		if (!isAvatar(form.categoryId) || form.ownAvatars.length) return
+		const found = detectAvatars.value([product(form.productId)?.name ?? form.name])
+		if (found.length) fill("ownAvatars", found, SOURCE.guess)
+	}
 	function loadProduct(id: string) {
 		const found = id ? product(id) : null
 		if (id && !found) return
 		const { folderId = null, categoryId = null, tags = [], adult = false, note = "" } = found ?? {}
-		Object.assign(form, { folderId, categoryId, tags: [...tags], adult, note, ownAvatars: linkedAvatars(id) })
+		Object.assign(form, { folderId, categoryId, tags: [...tags], adult, note, image: null })
+		form.ownAvatars = linkedAvatars(id)
 		if (!found && booth.value) useBooth(booth.value)
+		guessOwnAvatars()
 	}
-	watch(
-		() => form.categoryId,
-		(categoryId) => {
-			if (!isAvatar(categoryId) || form.ownAvatars.length) return
-			const found = avatarDetector(state.value!.avatars)([
-				form.productId ? product(form.productId)!.name : form.name,
-			])
-			if (found.length) fill("ownAvatars", found, SOURCE.guess)
-		},
-	)
+	watch(() => form.categoryId, guessOwnAvatars)
 
 	const current = computed(() => packages.value.find((p) => p.name === form.packageName && !p.shared))
 	const vpm = computed(() => form.files.find((f) => f.kind === "unity" && f.inspection.vpm)?.inspection.vpm)
@@ -147,7 +136,10 @@ export function useReleaseForm() {
 		},
 	)
 	watch(current, (pkg) => {
-		if (pkg?.avatars.length && ready.value) fill("avatars", [...pkg.avatars], SOURCE.previous)
+		if (!ready.value) return
+		const untouched = !form.avatars.length || !!sourceOf("avatars")
+		if (pkg?.avatars.length && untouched) fill("avatars", [...pkg.avatars], SOURCE.previous)
+		else if (!pkg && sourceOf("avatars") === SOURCE.previous) forget("avatars")
 	})
 
 	async function loadPackages() {
@@ -215,19 +207,15 @@ export function useReleaseForm() {
 
 	async function save(): Promise<string> {
 		const releaseId = releaseRequest.value!.releaseId
-		const existing = form.productId && product(form.productId)
-		if (existing) {
-			const changed = PRODUCT_FIELDS.filter((key) => !same(form[key], existing[key]))
-			if (changed.length)
-				await api("PATCH", `/products/${form.productId}`, Object.fromEntries(changed.map((k) => [k, form[k]])))
-		}
+		const existing = product(form.productId)
+		const image = form.image
 		const { id, productId } = await api<{ id: string; productId: string }>("POST", "/releases", {
 			releaseId,
-			...(form.productId
-				? { productId: form.productId }
+			...(existing
+				? { productId: existing.id }
 				: { product: newProduct(form.name, booth.value, { shop: form.shop, url: form.url, ...edits() }) }),
 			packageName: form.packageName || MAIN_PACKAGE,
-			avatars: form.avatars,
+			avatars: takesAvatars(form.categoryId) ? form.avatars : (current.value?.avatars ?? []),
 			label: form.label || form.version,
 			version: form.version,
 			deps: Object.fromEntries(
@@ -239,21 +227,27 @@ export function useReleaseForm() {
 				entries: f.inspection.unityPackages.length > f.entries.length ? f.entries : null,
 			})),
 		})
-		if (form.image) {
-			await api("POST", `/products/${productId}/thumbnail`, { image: form.image })
-			form.image = null
-		}
-		if (isAvatar(form.categoryId) && !same(form.ownAvatars, linkedAvatars(productId)))
-			await linkAvatars(productId, form.ownAvatars)
 		if (!releaseId) {
+			created.value = !existing
 			form.productId = productId
 			releaseRequest.value = { releaseId: id }
 		}
+		if (existing) {
+			const changed = PRODUCT_FIELDS.filter((key) => !same(form[key], existing[key]))
+			if (changed.length) await api("PATCH", `/products/${productId}`, pick(changed))
+		}
+		if (image) {
+			await api("POST", `/products/${productId}/thumbnail`, { image })
+			if (form.image === image) form.image = null
+		}
+		if (!same(form.ownAvatars, linkedAvatars(productId))) await linkAvatars(productId, form.ownAvatars)
 		return id
 	}
 
 	return {
 		form,
+		created,
+		fresh,
 		booth,
 		tagSource,
 		anyFilled,

@@ -78,6 +78,10 @@ fn stop_server(app: &AppHandle) {
     }
 }
 
+fn failed<E: std::fmt::Display>(message: &'static str) -> impl FnOnce(E) -> String {
+    move |error| format!("{message}（{error}）")
+}
+
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<(), String> {
     let handle = app.clone();
@@ -88,16 +92,16 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
             stop_server(&handle);
         })
         .build()
-        .map_err(|_| "更新を準備できません。".to_string())?;
+        .map_err(failed("更新を準備できません。"))?;
     let update = updater
         .check()
         .await
-        .map_err(|_| "更新情報を取得できません。時間をおいて再度実行してください。".to_string())?
+        .map_err(failed("更新情報を取得できません。時間をおいて再度実行してください。"))?
         .ok_or_else(|| "新しいバージョンはありません。".to_string())?;
     update
         .download_and_install(|_, _| {}, || {})
         .await
-        .map_err(|_| "更新をダウンロードできません。時間をおいて再度実行してください。".to_string())
+        .map_err(failed("更新をダウンロードできません。時間をおいて再度実行してください。"))
 }
 
 fn theme_file(app: &AppHandle) -> Option<PathBuf> {

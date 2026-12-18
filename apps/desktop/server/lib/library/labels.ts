@@ -1,5 +1,5 @@
 import type { Library } from "."
-import type { AvatarScope, Definition } from "../../../shared/types"
+import { type AvatarScope, DEFAULT_AVATAR_SCOPE, type Definition } from "../../../shared/types"
 import { UserError } from "../errors"
 import { newId } from "../ids"
 import { CATEGORIES } from "../schema"
@@ -33,15 +33,20 @@ export class Labels {
 			name,
 			builtin?.source ?? null,
 			builtin?.position ?? 100,
-			builtin?.avatarScope ?? "wearable",
+			builtin?.avatarScope ?? DEFAULT_AVATAR_SCOPE,
 		)
 		return id
 	}
 
+	avatarRule(): (categoryId: string | null) => boolean {
+		const scopes = new Map(
+			this.lib.all("SELECT id, avatar_scope FROM categories").map((c) => [c.id as string, c.avatar_scope]),
+		)
+		return (categoryId) => (scopes.get(categoryId ?? "") ?? DEFAULT_AVATAR_SCOPE) === DEFAULT_AVATAR_SCOPE
+	}
+
 	takesAvatars(categoryId: string | null): boolean {
-		if (!categoryId) return true
-		const row = this.lib.one("SELECT avatar_scope FROM categories WHERE id = ?", categoryId)
-		return (row?.avatar_scope ?? "wearable") === "wearable"
+		return this.avatarRule()(categoryId)
 	}
 
 	setAvatarScope(id: string, scope: AvatarScope): void {

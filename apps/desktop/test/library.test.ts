@@ -148,6 +148,8 @@ describe("種類とタグ", () => {
 		old.exec(`INSERT INTO products (id, kind, name, shop, booth_item_id, registered, ignored, created_at) VALUES
       ('a', 'manual', '未確定', '店', '1', 0, 0, ''), ('b', 'manual', '除外', '店', '2', 1, 1, ''),
       ('c', 'manual', '登録済み', '店', '3', 1, 0, '')`)
+		old.exec(`INSERT INTO products (id, kind, name, shop, booth_item_id, registered, ignored, created_at, deleted_at)
+      VALUES ('d', 'manual', '削除済み', '店', '4', 0, 0, '', '2026-01-01')`)
 		old.close()
 		const db = openDatabase(path)
 		expect(
@@ -161,10 +163,18 @@ describe("種類とタグ", () => {
 		])
 		expect(
 			db
-				.prepare("SELECT id FROM products")
+				.prepare("SELECT id FROM products ORDER BY id")
 				.all()
 				.map((r) => r.id),
-		).toEqual(["c"])
+		).toEqual(["c", "d"])
+		expect(
+			db
+				.prepare(
+					"SELECT avatar_scope FROM categories WHERE id IN ('0000000000000001', '0000000000000002', '0000000000000010') ORDER BY id",
+				)
+				.all()
+				.map((r) => r.avatar_scope),
+		).toEqual(["self", "wearable", "none"])
 		db.close()
 		rmSync(dir, { recursive: true, force: true })
 	})
@@ -413,6 +423,40 @@ describe("BOOTH の情報", () => {
 		lib.labels.setAvatarScope(categoryOf("衣装"), "none")
 		expect(lib.products.list()[0]!.avatars).toEqual([])
 		expect(lib.labels.list("categories").find((c) => c.name === "アバター")?.avatarScope).toBe("self")
+	})
+	it("選択できない商品と同じ BOOTH の商品は候補にせず、登録時に理由を示す", async () => {
+		const first = await download("a.zip")
+		const { id } = register(first.hash)
+		lib.run("UPDATE products SET deleted_at = ? WHERE id = ?", new Date().toISOString(), id)
+		const second = await download("b.zip")
+		expect(lib.files.inbox().find((f) => f.hash === second.hash)!.suggestion).toMatchObject({
+			productId: null,
+			booth: null,
+		})
+		expect(() => register(second.hash)).toThrow("ゴミ箱")
+	})
+	it("配布インデックスの商品と、パッケージのある商品は除外しない", async () => {
+		lib.products.create({ name: "購読", kind: "indexed", boothItemId: "77" })
+		await expect(lib.booth.ignore("77")).rejects.toThrow("除外不可")
+		const file = await download("a.zip")
+		register(file.hash)
+		await expect(lib.booth.ignore("9")).rejects.toThrow("除外不可")
+	})
+	it("対応アバターのない種類では、パッケージの説明に対応アバターを書かない", async () => {
+		const file = await download("a.zip")
+		const { id, releaseId } = register(file.hash, { avatars: ["しなの"] })
+		const pkg = lib.packages.get(lib.releases.get(releaseId).packageId)
+		expect(lib.builder.manifest(lib.releases.get(releaseId), pkg).description).toContain("しなの")
+		lib.products.patch(id, { categoryId: categoryOf("環境・ワールド") })
+		expect(lib.builder.manifest(lib.releases.get(releaseId), pkg).description).not.toContain("しなの")
+	})
+	it("最後のリリースを削除しても、利用者が編集した商品は残す", async () => {
+		const file = await download("a.zip")
+		const { id, releaseId } = register(file.hash, {
+			product: { name: product.name, boothItemId: product.itemId, tags: ["夏"] },
+		})
+		await lib.releases.delete(releaseId)
+		expect(lib.products.get(id).tags).toEqual(["夏"])
 	})
 	it("未登録の商品は保存しない", async () => {
 		expect(await lib.booth.addDetails({ itemId: "77", details })).toEqual([])

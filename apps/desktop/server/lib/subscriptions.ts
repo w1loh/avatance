@@ -118,9 +118,7 @@ export class Subscriptions {
 
 	private adopt(payload: IndexPayload, { itemId, shop }: Pending, source: Package | null): string {
 		const item = itemId ?? payload.details?.itemId ?? null
-		const owner: string | undefined = item
-			? this.lib.one("SELECT id FROM products WHERE booth_item_id = ?", item)?.id
-			: undefined
+		const owner: string | undefined = item ? this.lib.booth.productOf(item)?.id : undefined
 		const id = this.lib.products.create({
 			name: payload.name,
 			shop: shop || (source && this.lib.products.get(source.productId).shop) || payload.author,

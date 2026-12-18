@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { avatarDetector } from "@avatance/shared"
 import type { ProductDetail } from "~/types"
 
 const props = defineProps<{ detail: ProductDetail; avatars: string[]; unlinked: boolean }>()
 const packageId = defineModel<string>("packageId", { required: true })
-const { state, avatarNames, tagNames } = useSync()
+const { avatarNames, tagNames, detectAvatars } = useSync()
 const { selected, panelTab } = useNav()
 const { attempt } = useNotice()
 const { organize, linkedAvatars, linkAvatars } = useProductActions()
@@ -19,12 +18,11 @@ const avatarHints = computed(() => {
 	const { product, packages } = props.detail
 	if (!takes.value) return []
 	const set = new Set(packages.flatMap((p) => p.avatars))
-	return detect.value([product.name, ...product.sourceTags]).filter((a) => !set.has(a))
+	return detectAvatars.value([product.name, ...product.sourceTags]).filter((a) => !set.has(a))
 })
-const detect = computed(() => avatarDetector(state.value!.avatars))
 const linked = computed(() => linkedAvatars(id.value))
 
-const { folders, kinds, takesAvatars, isAvatar } = useProductOptions()
+const { folders, kinds } = useProductOptions()
 const takes = computed(() => takesAvatars(props.detail.product.categoryId))
 
 const patch = (change: Record<string, unknown>) => attempt(() => api("PATCH", `/products/${id.value}`, change))
@@ -32,7 +30,7 @@ const patchPackage = (id: string, change: Record<string, unknown>) =>
 	attempt(() => api("PATCH", `/packages/${id}`, change))
 
 const setImage = (file: File) =>
-	attempt(async () => api("POST", `/products/${id.value}/thumbnail`, { image: await readImage(file) }))
+	attempt(async () => api("POST", `/products/${id.value}/thumbnail`, { image: await toThumbnail(file) }))
 async function separate() {
 	if (!(await ask("移行を解除し、移行元の商品を一覧に戻します。引き継いだ情報は残ります。", "解除"))) return
 	await attempt(() => api("POST", `/products/${id.value}/source`, { sourceId: null }), "移行を解除しました。")
@@ -42,7 +40,7 @@ async function separate() {
 <template>
 	<ThumbPicker
 		class="large"
-		:src="detail.product.thumbnail && `/api/thumbnails/${detail.product.thumbnail}`"
+		:src="thumbUrl(detail.product.thumbnail)"
 		:blur="isBlurred(detail.product)"
 		label="画像を選択"
 		@choose="setImage"
@@ -97,7 +95,11 @@ async function separate() {
 		<FieldRow v-if="hints.length" inline label="BOOTH のタグ" :tip="BOOTH_TAG_TIP"
 			><HintButtons :items="hints" @add="patch({ tags: [...detail.product.tags, ...$event] })"
 		/></FieldRow>
-		<FieldRow v-if="isAvatar(detail.product.categoryId)" inline label="アバター名" :tip="AVATAR_NAME_TIP"
+		<FieldRow
+			v-if="isAvatar(detail.product.categoryId) || linked.length"
+			inline
+			label="アバター名"
+			:tip="AVATAR_NAME_TIP"
 			><TagInput
 				variant="ghost"
 				:model-value="linked"

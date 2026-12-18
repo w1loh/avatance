@@ -286,6 +286,7 @@ export const LABEL_ICONS = {
 	eye: "目",
 } as const
 export type AvatarScope = "self" | "wearable" | "none"
+export const DEFAULT_AVATAR_SCOPE: AvatarScope = "wearable"
 export interface Definition {
 	id: string
 	name: string

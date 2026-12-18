@@ -1,60 +1,21 @@
 <script setup lang="ts">
 import type { Product, Release } from "~~/shared/types"
 
-const { state, manual, avatarNames, tagNames, product, refresh } = useSync()
+const { state, product, avatarNames, refresh } = useSync()
 const { selected, view, go } = useNav()
 const { releaseRequest, sellerRequest } = useRequests()
-const { toast, attempt, tryRead } = useNotice()
-const { takeCards, upload } = useIntake()
-const {
-	form,
-	booth,
-	tagSource,
-	anyFilled,
-	ready,
-	packages,
-	versionTouched,
-	vpm,
-	newer,
-	versionError,
-	sourceOf,
-	addFile,
-	open,
-	save,
-} = useReleaseForm()
-const { folders, kinds, takesAvatars, isAvatar } = useProductOptions()
+const { toast, attempt } = useNotice()
+const { form, fresh, ready, packages, versionTouched, vpm, newer, versionError, sourceOf, addFile, open, save } =
+	useReleaseForm()
 const busy = ref(false)
 const problem = ref("")
 const unbuildable = ref(false)
-const fresh = new Set<string>()
 const shared = ref<FinalizeResult["shared"] | null>(null)
 const forSeller = ref(false)
 const finished = ref("")
 const building = ref("")
-
-const preview = computed(() => (form.productId ? product(form.productId) : booth.value))
-const thumbnail = computed(
-	() => form.image ?? (preview.value?.thumbnail ? `/api/thumbnails/${preview.value.thumbnail}` : null),
-)
-async function chooseImage(file: File) {
-	const image = await tryRead(() => readImage(file))
-	if (image.ok) form.image = image.value
-}
-const creating = computed(() => !form.productId || (busy.value && !!form.name))
-const hints = computed(() => tagHints(tagSource.value, form.tags))
-const unused = computed(() => state.value!.inbox.filter((f) => !form.files.some((row) => row.hash === f.hash)))
-const picks = computed(() => unused.value.map((f) => ({ label: f.name, onSelect: () => addFile(f.hash) })))
+const packageNames = computed(() => packages.value.filter((p) => !p.shared).map((p) => p.name))
 const storeOnly = computed(() => isStoreOnly(form.files))
-const scripts = computed(() =>
-	form.files
-		.filter(
-			(f) =>
-				f.kind === "unity" &&
-				!f.inspection.vpm &&
-				f.inspection.unityPackages.some((p) => p.hasScripts && f.entries.includes(p.path)),
-		)
-		.map((f) => f.name),
-)
 
 watch(
 	releaseRequest,
@@ -72,11 +33,6 @@ watch(
 	{ immediate: true },
 )
 
-async function choose(files: File[]) {
-	const { all, fresh: added } = await upload(await takeCards(files))
-	added.forEach((hash) => fresh.add(hash))
-	all.forEach((f) => addFile(f.hash))
-}
 async function run(work: (id: string) => Promise<void>) {
 	busy.value = true
 	problem.value = ""
@@ -166,100 +122,19 @@ async function cancel(discard: boolean) {
 		</template>
 
 		<form v-else-if="ready" id="release-form" class="form release-form" @submit.prevent="finalize()">
-			<fieldset :disabled="busy" class="pane">
-				<legend>商品</legend>
-				<FieldRow
-					label="商品"
-					tip="ショップで販売されている単位です。登録済みの商品を選択するか、「新規登録」で情報を入力してください。"
-					><ProductSelect v-model="form.productId" :products="manual" aria-label="商品"
-				/></FieldRow>
-				<div class="product-head">
-					<ThumbPicker
-						:src="thumbnail"
-						:blur="isBlurred(form)"
-						:icon="categoryIcon(form.categoryId)"
-						:title="thumbnail ? 'クリックで画像を変更' : 'クリックして画像を選択'"
-						@choose="chooseImage"
-					/>
-					<div v-if="creating" class="product-fields">
-						<FieldRow label="商品名" :source="sourceOf('name')"
-							><UInput v-model="form.name" required maxlength="300"
-						/></FieldRow>
-						<FieldRow label="ショップ" :source="sourceOf('shop')"
-							><UInput v-model="form.shop" maxlength="200"
-						/></FieldRow>
-					</div>
-					<div v-else class="product-fields">
-						<strong>{{ product(form.productId)?.name }}</strong>
-						<p class="note">{{ product(form.productId)?.shop }}</p>
-					</div>
-				</div>
-				<div class="columns halves">
-					<FieldRow label="種類" :tip="CATEGORY_TIP" :source="sourceOf('categoryId')"
-						><SelectField v-model="form.categoryId" :items="kinds"
-					/></FieldRow>
-					<FieldRow label="フォルダ" :tip="FOLDER_TIP"
-						><SelectField v-model="form.folderId" :items="folders"
-					/></FieldRow>
-				</div>
-				<FieldRow
-					v-if="isAvatar(form.categoryId)"
-					label="アバター名"
-					:tip="AVATAR_NAME_TIP"
-					:source="sourceOf('ownAvatars')"
-					><TagInput
-						v-model="form.ownAvatars"
-						label="アバター名"
-						placeholder="名前を入力して Enter"
-						:suggestions="avatarNames"
-				/></FieldRow>
-				<FieldRow label="タグ" :tip="TAG_TIP"
-					><TagInput
-						v-model="form.tags"
-						label="タグ"
-						placeholder="入力して Enter"
-						:suggestions="tagNames" /><HintButtons
-						v-if="hints.length"
-						:items="hints"
-						all
-						@add="form.tags.push(...$event)"
-				/></FieldRow>
-				<FieldRow
-					v-if="creating"
-					label="商品ページ"
-					tip="購入先のページの URL です。更新の確認時に使用します。空欄でも登録可能です。"
-					:source="sourceOf('url')"
-					><UInput v-model="form.url" type="url" placeholder="https://"
-				/></FieldRow>
-				<FieldRow label="メモ" :tip="NOTE_TIP"
-					><UTextarea v-model="form.note" autoresize :rows="1" maxlength="20000" placeholder="メモを入力"
-				/></FieldRow>
-				<div class="row">
-					<CheckField v-model="form.adult" label="R-18 の商品" :tip="ADULT_TIP" /><SourceBadge
-						v-if="sourceOf('adult')"
-						:source="sourceOf('adult')!"
-					/>
-				</div>
-				<p v-if="anyFilled" class="note legend-note">
-					<span class="source-dot" aria-hidden="true" />は自動で入力した項目です。
-				</p>
-			</fieldset>
+			<ReleaseProductPane :busy="busy" />
 
 			<div class="pane">
 				<fieldset :disabled="busy">
 					<legend>リリース</legend>
 					<FieldRow
 						label="パッケージ"
-						tip="VCC・ALCOM に表示される単位です。「しなの用」「桔梗用」のように内容が分かれる商品はパッケージを分割してください。分割が不要な場合は「本体」のままで問題ありません。"
+						:tip="`${PACKAGE_TIP}「しなの用」「桔梗用」のように内容が分かれる商品はパッケージを分割してください。分割が不要な場合は「本体」のままで問題ありません。`"
 						:source="sourceOf('packageName')"
 						><UInput v-model="form.packageName" list="package-names" maxlength="200" required /><datalist
 							id="package-names"
 						>
-							<option
-								v-for="p in packages.filter((p) => !p.shared)"
-								:key="p.id"
-								:value="p.name"
-							/></datalist
+							<option v-for="name in packageNames" :key="name" :value="name" /></datalist
 					></FieldRow>
 					<div class="version-pair">
 						<FieldRow
@@ -304,40 +179,11 @@ async function cancel(discard: boolean) {
 					/></FieldRow>
 				</fieldset>
 
-				<fieldset :disabled="busy">
-					<legend>
-						対象ファイル<HelpTip
-							text="このバージョンを構成するファイルです。本体とテクスチャ（Materials）のように複数ある場合はすべて追加してください。Packages 導入では1つにまとめて導入します。「Unity に導入」はプロジェクトに追加するファイル、「保管のみ」は PSD など保存だけを行うファイルです。"
-						/>
-					</legend>
-					<div class="dropzone">
-						<ReleaseTargets v-model="form.files" />
-						<div class="row">
-							<UIcon name="i-lucide-file-down" class="drop-icon" /><span class="note"
-								>ファイルをここにドロップ、または</span
-							>
-							<UDropdownMenu :items="picks" :ui="{ content: 'max-h-80 max-w-120' }"
-								><UButton
-									icon="i-lucide-inbox"
-									trailing-icon="i-lucide-chevron-down"
-									:disabled="!unused.length"
-									>未整理から追加（{{ unused.length }}）</UButton
-								></UDropdownMenu
-							>
-							<FileButton @choose="choose" />
-						</div>
-					</div>
-					<p v-if="vpm" class="note">
-						VPM 形式の ZIP（{{ vpm.name }}）です。Unity 上で動作するプログラムを含む場合があります。
-					</p>
-					<p v-if="scripts.length" class="note">
-						プログラムを含む素材です（{{ scripts.join("、") }}）。Packages 導入の可否は確定時に検査します。
-					</p>
-				</fieldset>
+				<ReleaseFilesField :busy="busy" />
 
 				<FoldSection
 					:title="`依存パッケージ（${form.deps.length}）`"
-					tip="lilToon など、この素材の動作に必要なパッケージです。Packages 導入時に同時に追加されます。不明な場合は空欄で問題ありません。"
+					:tip="`${DEPS_TIP}不明な場合は空欄で問題ありません。`"
 				>
 					<div v-for="(d, i) in form.deps" :key="i" class="row">
 						<UInput v-model="d.name" placeholder="jp.lilxyzw.liltoon" aria-label="パッケージ名" /><UInput
@@ -369,7 +215,7 @@ async function cancel(discard: boolean) {
 		<BuildConsole
 			v-if="building"
 			:source="`/releases/${building}/progress`"
-			:title="form.name || form.files[0]?.name || form.packageName"
+			:title="product(form.productId)?.name || form.name || form.files[0]?.name || form.packageName"
 		/>
 
 		<template #footer>

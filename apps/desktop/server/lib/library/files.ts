@@ -127,15 +127,18 @@ export class Files {
 		)
 		const boothItems = new Map(
 			this.lib
-				.all("SELECT * FROM booth_items WHERE ignored = 0")
+				.all(
+					"SELECT * FROM booth_items i WHERE ignored = 0 AND NOT EXISTS (SELECT 1 FROM products WHERE booth_item_id = i.item_id)",
+				)
 				.map((row) => [row.item_id as string, this.boothRow(row)] as const),
 		)
 		const detect = avatarDetector(this.lib.avatars.list())
+		const takesAvatars = this.lib.labels.avatarRule()
 		const candidates = new Map<string, string[]>()
 		const candidatesOf = (product: Row | undefined) => {
 			if (!product) return []
 			let found = candidates.get(product.id)
-			if (!found) candidates.set(product.id, (found = this.candidates(product, detect)))
+			if (!found) candidates.set(product.id, (found = this.candidates(product, detect, takesAvatars)))
 			return found
 		}
 		return rows.map((row) => {
@@ -147,7 +150,7 @@ export class Files {
 			const product = (itemId && byItem.get(itemId)) || (same && byId.get(same.productId)) || byName.get(key)
 			const item = product ? undefined : boothItems.get(itemId ?? "")
 			const candidates = candidatesOf(product ?? item?.row)
-			const takes = this.lib.labels.takesAvatars((product ?? item?.row)?.category_id ?? null)
+			const takes = takesAvatars((product ?? item?.row)?.category_id ?? null)
 			const named = takes ? detect([file.name.replace(/\.[a-z0-9]+$/i, "")]) : []
 			const existing = same && same.productId === product?.id ? packages.get(same.packageId) : undefined
 			return {
@@ -191,8 +194,12 @@ export class Files {
 		}
 	}
 
-	candidates(product: Row | undefined, detect: (texts: string[]) => string[]): string[] {
-		if (!product || !this.lib.labels.takesAvatars(product.category_id)) return []
+	candidates(
+		product: Row | undefined,
+		detect: (texts: string[]) => string[],
+		takesAvatars = this.lib.labels.avatarRule(),
+	): string[] {
+		if (!product || !takesAvatars(product.category_id)) return []
 		const { tags, options } = detailsOf(product)
 		return detect([product.name, ...tags, ...options])
 	}

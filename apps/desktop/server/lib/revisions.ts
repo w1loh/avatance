@@ -60,6 +60,8 @@ export function dropRevisionTriggers(db: DatabaseSync): void {
 		db.exec(`DROP TRIGGER ${name as string}`)
 }
 
+const ADDED_LATER = new Set(["booth_items"])
+
 export function syncRevisionTriggers(db: DatabaseSync): void {
 	dropRevisionTriggers(db)
 	const tables = new Set(
@@ -68,7 +70,9 @@ export function syncRevisionTriggers(db: DatabaseSync): void {
 			.all()
 			.map((t) => t.name as string),
 	)
-	for (const { table, domain, only, ignore = [], rows, changed } of WATCHES.filter((w) => tables.has(w.table))) {
+	for (const { table, domain, only, ignore = [], rows, changed } of WATCHES.filter(
+		(w) => tables.has(w.table) || !ADDED_LATER.has(w.table),
+	)) {
 		const bump = `BEGIN UPDATE revisions SET n = n + 1 WHERE domain = '${domain}'; END`
 		const on = (row: "NEW" | "OLD") => (rows ? ` WHEN ${rows.replaceAll("$", row)}` : "")
 		const watched = (only ?? columns(db, table)).filter((c) => !ignore.includes(c))

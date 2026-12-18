@@ -1,5 +1,7 @@
 import type { BoothSuggestion, Product } from "~~/shared/types"
 
+export const thumbUrl = (name: string | null | undefined) => (name ? `/api/thumbnails/${name}` : null)
+
 export const isBlurred = (product?: { adult: boolean } | null) =>
 	!!product?.adult && !!useSync().state.value?.settings.blurAdult
 

@@ -23,3 +23,5 @@ export const AVATAR_NAME_TIP =
 	"この商品のアバターの名前です。入力した名前は衣装などの「対応アバター」の候補に追加されます。"
 export const AVATAR_SCOPE_TIP =
 	"種類ごとに、入力する項目が変わります。「アバター用」は対応アバター、「アバター本体」はアバター名を入力します。「対象なし」はどちらも入力しません。"
+export const PACKAGE_TIP = "VCC・ALCOM に表示される単位です。"
+export const DEPS_TIP = "lilToon など、動作に必要なパッケージです。Packages 導入時に同時に追加されます。"

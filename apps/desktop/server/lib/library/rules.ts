@@ -1,4 +1,5 @@
 import { compareVersions } from "@avatance/shared"
+import { DEFAULT_AVATAR_SCOPE } from "../../../shared/types"
 
 export const MIGRATED = `EXISTS (SELECT 1 FROM packages WHERE product_id = d.id AND migrated_to IS NOT NULL)
   AND NOT EXISTS (SELECT 1 FROM packages WHERE product_id = d.id AND migrated_to IS NULL AND shared = 0)`
@@ -13,8 +14,7 @@ export const LIVE_RELEASE = "r.state = 'finalized' AND r.deleted_at IS NULL"
 
 export const PUBLISHED_RELEASE = `${LIVE_RELEASE} AND r.built_sha256 IS NOT NULL`
 
-export const TAKES_AVATARS =
-	"COALESCE((SELECT avatar_scope FROM categories WHERE id = d.category_id), 'wearable') = 'wearable'"
+export const TAKES_AVATARS = `COALESCE((SELECT avatar_scope FROM categories WHERE id = d.category_id), '${DEFAULT_AVATAR_SCOPE}') = '${DEFAULT_AVATAR_SCOPE}'`
 
 export const PUBLISHED_PACKAGE = "d.published = 1 AND d.deleted_at IS NULL AND p.published = 1 AND p.shared = 0"
 
