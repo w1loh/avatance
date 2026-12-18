@@ -40,12 +40,13 @@ async function separate() {
 </script>
 
 <template>
-	<label class="thumb large" :class="{ none: !detail.product.thumbnail, blur: isBlurred(detail.product) }">
-		<img v-if="detail.product.thumbnail" :src="`/api/thumbnails/${detail.product.thumbnail}`" alt="" /><span v-else
-			>画像を選択</span
-		>
-		<ImageInput @choose="setImage" />
-	</label>
+	<ThumbPicker
+		class="large"
+		:src="detail.product.thumbnail && `/api/thumbnails/${detail.product.thumbnail}`"
+		:blur="isBlurred(detail.product)"
+		label="画像を選択"
+		@choose="setImage"
+	/>
 	<div class="props">
 		<FieldRow inline label="ショップ" tip="販売元の名前です。検索と並べ替えに使用します。"
 			><DraftInput

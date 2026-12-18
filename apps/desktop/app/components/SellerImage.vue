@@ -11,9 +11,7 @@ async function choose(file: File) {
 
 <template>
 	<div class="seller-image">
-		<label class="thumb"
-			><img v-if="src" :src="src" alt="" /><UIcon v-else name="i-lucide-image" /><ImageInput @choose="choose"
-		/></label>
+		<ThumbPicker :src="src" icon="i-lucide-image" @choose="choose" />
 		<div>
 			<p class="note">
 				{{

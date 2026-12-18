@@ -14,8 +14,9 @@ defineProps<{ label: string; tip?: string; inline?: boolean; source?: string }>(
 				: {}
 		"
 	>
-		<template #label>{{ label }}<HelpTip v-if="tip" :text="tip" /></template>
-		<template v-if="source" #hint><SourceBadge :source="source" /></template>
+		<template #label
+			>{{ label }}<HelpTip v-if="tip" :text="tip" /><SourceBadge v-if="source" :source="source"
+		/></template>
 		<slot />
 	</UFormField>
 </template>

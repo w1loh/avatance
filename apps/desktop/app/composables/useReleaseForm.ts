@@ -61,6 +61,7 @@ export function useReleaseForm() {
 		adult: false,
 		note: "",
 		ownAvatars: [] as string[],
+		image: null as string | null,
 		packageName: MAIN_PACKAGE,
 		avatars: [] as string[],
 		label: "",
@@ -79,6 +80,7 @@ export function useReleaseForm() {
 		const entry = filled[key]
 		return entry && entry.value === JSON.stringify(form[key]) ? entry.source : undefined
 	}
+	const anyFilled = computed(() => (Object.keys(filled) as Filled[]).some((key) => sourceOf(key)))
 	const edits = () => Object.fromEntries(PRODUCT_FIELDS.map((key) => [key, form[key]])) as ProductEdits
 	const tagSource = computed(() => (form.productId ? product(form.productId)?.sourceTags : booth.value?.tags) ?? [])
 
@@ -237,6 +239,10 @@ export function useReleaseForm() {
 				entries: f.inspection.unityPackages.length > f.entries.length ? f.entries : null,
 			})),
 		})
+		if (form.image) {
+			await api("POST", `/products/${productId}/thumbnail`, { image: form.image })
+			form.image = null
+		}
 		if (isAvatar(form.categoryId) && !same(form.ownAvatars, linkedAvatars(productId)))
 			await linkAvatars(productId, form.ownAvatars)
 		if (!releaseId) {
@@ -250,6 +256,7 @@ export function useReleaseForm() {
 		form,
 		booth,
 		tagSource,
+		anyFilled,
 		ready,
 		packages,
 		versionTouched,

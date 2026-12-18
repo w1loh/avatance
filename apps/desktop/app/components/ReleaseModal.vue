@@ -4,12 +4,13 @@ import type { Product, Release } from "~~/shared/types"
 const { state, manual, avatarNames, tagNames, product, refresh } = useSync()
 const { selected, view, go } = useNav()
 const { releaseRequest, sellerRequest } = useRequests()
-const { toast, attempt } = useNotice()
+const { toast, attempt, tryRead } = useNotice()
 const { takeCards, upload } = useIntake()
 const {
 	form,
 	booth,
 	tagSource,
+	anyFilled,
 	ready,
 	packages,
 	versionTouched,
@@ -32,6 +33,13 @@ const finished = ref("")
 const building = ref("")
 
 const preview = computed(() => (form.productId ? product(form.productId) : booth.value))
+const thumbnail = computed(
+	() => form.image ?? (preview.value?.thumbnail ? `/api/thumbnails/${preview.value.thumbnail}` : null),
+)
+async function chooseImage(file: File) {
+	const image = await tryRead(() => readImage(file))
+	if (image.ok) form.image = image.value
+}
 const creating = computed(() => !form.productId || (busy.value && !!form.name))
 const hints = computed(() => tagHints(tagSource.value, form.tags))
 const unused = computed(() => state.value!.inbox.filter((f) => !form.files.some((row) => row.hash === f.hash)))
@@ -165,18 +173,35 @@ async function cancel(discard: boolean) {
 					tip="ショップで販売されている単位です。登録済みの商品を選択するか、「新規登録」で情報を入力してください。"
 					><ProductSelect v-model="form.productId" :products="manual" aria-label="商品"
 				/></FieldRow>
-				<ProductCell
-					v-if="preview"
-					:product="preview"
-					:name="form.productId ? (product(form.productId)?.name ?? '') : form.name || '新規の商品'"
-					:note="form.productId ? product(form.productId)?.shop : form.shop"
-				/>
-				<FieldRow v-if="creating" label="商品名" :source="sourceOf('name')"
-					><UInput v-model="form.name" required maxlength="300"
-				/></FieldRow>
-				<FieldRow label="種類" :tip="CATEGORY_TIP" :source="sourceOf('categoryId')"
-					><SelectField v-model="form.categoryId" :items="kinds"
-				/></FieldRow>
+				<div class="product-head">
+					<ThumbPicker
+						:src="thumbnail"
+						:blur="isBlurred(form)"
+						:icon="categoryIcon(form.categoryId)"
+						:title="thumbnail ? 'クリックで画像を変更' : 'クリックして画像を選択'"
+						@choose="chooseImage"
+					/>
+					<div v-if="creating" class="product-fields">
+						<FieldRow label="商品名" :source="sourceOf('name')"
+							><UInput v-model="form.name" required maxlength="300"
+						/></FieldRow>
+						<FieldRow label="ショップ" :source="sourceOf('shop')"
+							><UInput v-model="form.shop" maxlength="200"
+						/></FieldRow>
+					</div>
+					<div v-else class="product-fields">
+						<strong>{{ product(form.productId)?.name }}</strong>
+						<p class="note">{{ product(form.productId)?.shop }}</p>
+					</div>
+				</div>
+				<div class="columns halves">
+					<FieldRow label="種類" :tip="CATEGORY_TIP" :source="sourceOf('categoryId')"
+						><SelectField v-model="form.categoryId" :items="kinds"
+					/></FieldRow>
+					<FieldRow label="フォルダ" :tip="FOLDER_TIP"
+						><SelectField v-model="form.folderId" :items="folders"
+					/></FieldRow>
+				</div>
 				<FieldRow
 					v-if="isAvatar(form.categoryId)"
 					label="アバター名"
@@ -188,17 +213,6 @@ async function cancel(discard: boolean) {
 						placeholder="名前を入力して Enter"
 						:suggestions="avatarNames"
 				/></FieldRow>
-				<template v-if="creating">
-					<FieldRow label="ショップ" :source="sourceOf('shop')"
-						><UInput v-model="form.shop" maxlength="200"
-					/></FieldRow>
-					<FieldRow
-						label="商品ページ"
-						tip="購入先のページの URL です。更新の確認時に使用します。空欄でも登録可能です。"
-						:source="sourceOf('url')"
-						><UInput v-model="form.url" type="url" placeholder="https://"
-					/></FieldRow>
-				</template>
 				<FieldRow label="タグ" :tip="TAG_TIP"
 					><TagInput
 						v-model="form.tags"
@@ -210,8 +224,12 @@ async function cancel(discard: boolean) {
 						all
 						@add="form.tags.push(...$event)"
 				/></FieldRow>
-				<FieldRow label="フォルダ" :tip="FOLDER_TIP"
-					><SelectField v-model="form.folderId" :items="folders"
+				<FieldRow
+					v-if="creating"
+					label="商品ページ"
+					tip="購入先のページの URL です。更新の確認時に使用します。空欄でも登録可能です。"
+					:source="sourceOf('url')"
+					><UInput v-model="form.url" type="url" placeholder="https://"
 				/></FieldRow>
 				<FieldRow label="メモ" :tip="NOTE_TIP"
 					><UTextarea v-model="form.note" autoresize :rows="1" maxlength="20000" placeholder="メモを入力"
@@ -222,8 +240,8 @@ async function cancel(discard: boolean) {
 						:source="sourceOf('adult')!"
 					/>
 				</div>
-				<p v-if="booth && !form.productId && booth.thumbnail" class="note">
-					画像は BOOTH の商品画像を使用します。
+				<p v-if="anyFilled" class="note legend-note">
+					<span class="source-dot" aria-hidden="true" />は自動で入力した項目です。
 				</p>
 			</fieldset>
 
@@ -243,13 +261,14 @@ async function cancel(discard: boolean) {
 								:value="p.name"
 							/></datalist
 					></FieldRow>
-					<div class="columns">
+					<div class="version-pair">
 						<FieldRow
 							label="元のバージョン表記"
 							tip="販売ページやファイル名に記載された表記です。一覧に表示します。入力すると、Packages 導入用のバージョンを自動で補完します。"
 							:source="sourceOf('label')"
 							><UInput v-model="form.label" maxlength="100" placeholder="2.0、202512 など"
 						/></FieldRow>
+						<UIcon name="i-lucide-arrow-right" class="arrow" />
 						<FieldRow label="Packages 導入用のバージョン" :tip="VERSION_TIP" :source="sourceOf('version')"
 							><UInput
 								v-model="form.version"
@@ -291,20 +310,22 @@ async function cancel(discard: boolean) {
 							text="このバージョンを構成するファイルです。本体とテクスチャ（Materials）のように複数ある場合はすべて追加してください。Packages 導入では1つにまとめて導入します。「Unity に導入」はプロジェクトに追加するファイル、「保管のみ」は PSD など保存だけを行うファイルです。"
 						/>
 					</legend>
-					<p v-if="!form.files.length" class="empty small">
-						ここにファイルをドロップするか、下から選択してください。
-					</p>
-					<ReleaseTargets v-model="form.files" />
-					<div class="row">
-						<UDropdownMenu :items="picks" :ui="{ content: 'max-h-80 max-w-120' }"
-							><UButton
-								icon="i-lucide-inbox"
-								trailing-icon="i-lucide-chevron-down"
-								:disabled="!unused.length"
-								>未整理から追加（{{ unused.length }}）</UButton
-							></UDropdownMenu
-						>
-						<FileButton @choose="choose" />
+					<div class="dropzone">
+						<ReleaseTargets v-model="form.files" />
+						<div class="row">
+							<UIcon name="i-lucide-file-down" class="drop-icon" /><span class="note"
+								>ファイルをここにドロップ、または</span
+							>
+							<UDropdownMenu :items="picks" :ui="{ content: 'max-h-80 max-w-120' }"
+								><UButton
+									icon="i-lucide-inbox"
+									trailing-icon="i-lucide-chevron-down"
+									:disabled="!unused.length"
+									>未整理から追加（{{ unused.length }}）</UButton
+								></UDropdownMenu
+							>
+							<FileButton @choose="choose" />
+						</div>
 					</div>
 					<p v-if="vpm" class="note">
 						VPM 形式の ZIP（{{ vpm.name }}）です。Unity 上で動作するプログラムを含む場合があります。
@@ -357,7 +378,8 @@ async function cancel(discard: boolean) {
 				<UTooltip
 					text="入力内容を破棄します。この画面に追加したファイルもアプリから削除します。元のファイルは維持されます。"
 					><UButton :disabled="busy" @click="cancel(true)">破棄</UButton></UTooltip
-				><span class="spacer" />
+				>
+				<span class="spacer" />
 				<UTooltip text="入力途中の状態を保存します。商品の詳細から再開可能です。VCC・ALCOM には表示されません。"
 					><UButton icon="i-lucide-save" :disabled="busy || (!form.productId && !form.name)" @click="draft"
 						>下書き保存</UButton
