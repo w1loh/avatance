@@ -20,11 +20,11 @@
 	--control: light-dark(#8a8a86, #7a7a77);
 	--text: light-dark(#1d1d1b, #e4e4e2);
 	--muted: light-dark(#666663, #a0a09d);
-	--danger: light-dark(#b3261e, #f2928a);
-	--warn: light-dark(#8a5a00, #e0b45c);
-	--ok: light-dark(#2d7042, #85c297);
-	--blue: light-dark(#1f5fae, #8db8ef);
-	--orange: light-dark(#b25400, #f2a462);
+	--danger: light-dark(oklch(0.5 0.18 29), oklch(0.77 0.115 25));
+	--warn: light-dark(oklch(0.5 0.105 73), oklch(0.77 0.118 83));
+	--ok: light-dark(oklch(0.5 0.1 151), oklch(0.77 0.09 153));
+	--blue: light-dark(oklch(0.5 0.14 256), oklch(0.77 0.092 255));
+	--orange: light-dark(oklch(0.5 0.13 51), oklch(0.77 0.124 60));
 	--ui-radius: 2px;
 	--ui-primary: var(--text);
 	--ui-error: var(--danger);
@@ -99,13 +99,13 @@
 		transition: --thumb 0.25s;
 	}
 	[data-scrolling="on"] {
-		--thumb: color-mix(in srgb, var(--text) 32%, transparent);
+		--thumb: color-mix(in oklab, var(--text) 32%, transparent);
 		transition-duration: 0s;
 	}
 	::-webkit-scrollbar-thumb:hover,
 	::-webkit-scrollbar-thumb:active {
 		border-width: 3px;
-		background-color: color-mix(in srgb, var(--text) 50%, transparent);
+		background-color: color-mix(in oklab, var(--text) 50%, transparent);
 	}
 	h2,
 	h3,
@@ -614,7 +614,7 @@
 		position: fixed;
 		z-index: 1;
 		border: 1px solid var(--muted);
-		background: color-mix(in srgb, var(--text) 10%, transparent);
+		background: color-mix(in oklab, var(--text) 10%, transparent);
 		pointer-events: none;
 	}
 	.actions.end {
@@ -759,7 +759,7 @@
 		white-space: nowrap;
 		&[data-placement] {
 			border-color: currentcolor;
-			background: color-mix(in srgb, currentcolor 10%, transparent);
+			background: color-mix(in oklab, currentcolor 10%, transparent);
 		}
 		&[data-placement="packages"] {
 			color: var(--blue);
@@ -1087,7 +1087,7 @@
 			text-overflow: ellipsis;
 		}
 		td:nth-child(2) > span {
-			color: color-mix(in srgb, var(--ink) 75%, var(--panel));
+			color: color-mix(in oklab, var(--ink) 75%, var(--panel));
 		}
 		small {
 			display: block;
@@ -1898,7 +1898,7 @@
 		display: grid;
 		place-items: center;
 		pointer-events: none;
-		background: color-mix(in srgb, var(--bg) 80%, transparent);
+		background: color-mix(in oklab, var(--bg) 80%, transparent);
 		outline: 2px solid var(--text);
 		outline-offset: -8px;
 		font-size: 15px;
