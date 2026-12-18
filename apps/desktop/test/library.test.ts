@@ -402,6 +402,18 @@ describe("BOOTH の情報", () => {
 			sourceTags: details.tags,
 		})
 	})
+	it("対応アバターのない種類では推定せず、設定済みの値も無効として扱う", async () => {
+		const file = await download("sailor_Shinano_v1.0.zip")
+		await lib.booth.addDetails({ itemId: "9", details: { ...details, category: "3D環境・ワールド" } })
+		expect(lib.files.inbox()[0]!.suggestion).toMatchObject({ avatars: [], packageName: "本体" })
+		const { id } = register(file.hash, { avatars: ["しなの"] })
+		expect(lib.products.list()[0]!.avatars).toEqual([])
+		lib.products.patch(id, { categoryId: categoryOf("衣装") })
+		expect(lib.products.list()[0]!.avatars).toEqual(["しなの"])
+		lib.labels.setAvatarScope(categoryOf("衣装"), "none")
+		expect(lib.products.list()[0]!.avatars).toEqual([])
+		expect(lib.labels.list("categories").find((c) => c.name === "アバター")?.avatarScope).toBe("self")
+	})
 	it("未登録の商品は保存しない", async () => {
 		expect(await lib.booth.addDetails({ itemId: "77", details })).toEqual([])
 		expect([lib.booth.item("77"), lib.products.list()]).toEqual([undefined, []])

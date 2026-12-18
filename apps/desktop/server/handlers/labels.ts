@@ -15,13 +15,17 @@ export default (route: Route) => {
 	}))
 	route("delete", "/folders/:id", (event) => useApp().lib.folders.delete(param(event)))
 	const DefinitionInput = z.object({ name: LabelName })
+	const AvatarScope = z.enum(["self", "wearable", "none"]).optional()
 	for (const kind of ["categories", "tags"] as const) {
 		route("post", `/${kind}`, async (event) => ({
 			id: useApp().lib.labels.add(kind, DefinitionInput.parse(await readJson(event)).name),
 		}))
 		route("patch", `/${kind}/:id`, async (event) => {
-			const { name, icon } = DefinitionInput.extend({ icon: Icon }).parse(await readJson(event))
+			const { name, icon, avatarScope } = DefinitionInput.extend({ icon: Icon, avatarScope: AvatarScope }).parse(
+				await readJson(event),
+			)
 			useApp().lib.labels.rename(kind, param(event), name, icon)
+			if (avatarScope && kind === "categories") useApp().lib.labels.setAvatarScope(param(event), avatarScope)
 		})
 		route("delete", `/${kind}/:id`, (event) => useApp().lib.labels.delete(kind, param(event)))
 	}

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { avatarDetector } from "@avatance/shared"
-import { AVATAR_CATEGORY } from "~~/shared/types"
 import type { ProductDetail } from "~/types"
 
 const props = defineProps<{ detail: ProductDetail; avatars: string[]; unlinked: boolean }>()
@@ -8,7 +7,7 @@ const packageId = defineModel<string>("packageId", { required: true })
 const { state, avatarNames, tagNames } = useSync()
 const { selected, panelTab } = useNav()
 const { attempt } = useNotice()
-const { organize } = useProductActions()
+const { organize, linkedAvatars, linkAvatars } = useProductActions()
 const { ask } = useModals()
 const choosing = ref(false)
 const id = computed(() => props.detail.product.id)
@@ -18,14 +17,15 @@ const hints = computed(() =>
 )
 const avatarHints = computed(() => {
 	const { product, packages } = props.detail
-	if (product.categoryId === AVATAR_CATEGORY) return []
+	if (!takes.value) return []
 	const set = new Set(packages.flatMap((p) => p.avatars))
 	return detect.value([product.name, ...product.sourceTags]).filter((a) => !set.has(a))
 })
 const detect = computed(() => avatarDetector(state.value!.avatars))
-const linked = computed(() => state.value!.avatars.filter((a) => a.productId === id.value).map((a) => a.name))
+const linked = computed(() => linkedAvatars(id.value))
 
-const { folders, kinds } = useProductOptions()
+const { folders, kinds, takesAvatars, isAvatar } = useProductOptions()
+const takes = computed(() => takesAvatars(props.detail.product.categoryId))
 
 const patch = (change: Record<string, unknown>) => attempt(() => api("PATCH", `/products/${id.value}`, change))
 const patchPackage = (id: string, change: Record<string, unknown>) =>
@@ -33,14 +33,6 @@ const patchPackage = (id: string, change: Record<string, unknown>) =>
 
 const setImage = (file: File) =>
 	attempt(async () => api("POST", `/products/${id.value}/thumbnail`, { image: await readImage(file) }))
-async function linkAvatars(names: string[]) {
-	const added = names.filter((n) => !linked.value.includes(n))
-	const dropped = linked.value.filter((n) => !names.includes(n))
-	await attempt(async () => {
-		for (const name of added) await api("POST", "/avatar-links", { name, productId: id.value })
-		for (const name of dropped) await api("POST", "/avatar-links", { name, productId: null })
-	})
-}
 async function separate() {
 	if (!(await ask("移行を解除し、移行元の商品を一覧に戻します。引き継いだ情報は残ります。", "解除"))) return
 	await attempt(() => api("POST", `/products/${id.value}/source`, { sourceId: null }), "移行を解除しました。")
@@ -104,20 +96,16 @@ async function separate() {
 		<FieldRow v-if="hints.length" inline label="BOOTH のタグ" :tip="BOOTH_TAG_TIP"
 			><HintButtons :items="hints" @add="patch({ tags: [...detail.product.tags, ...$event] })"
 		/></FieldRow>
-		<FieldRow
-			inline
-			label="アバター名"
-			tip="この商品自体がアバターの場合に、その名前を入力してください。入力した名前は衣装などの「対応アバター」の候補に追加されます。"
+		<FieldRow v-if="isAvatar(detail.product.categoryId)" inline label="アバター名" :tip="AVATAR_NAME_TIP"
 			><TagInput
 				variant="ghost"
 				:model-value="linked"
 				label="アバター名"
-				placeholder="アバターの商品のみ"
 				:suggestions="avatarNames"
-				@update:model-value="linkAvatars"
+				@update:model-value="attempt(() => linkAvatars(id, $event))"
 		/></FieldRow>
 		<FieldRow
-			v-if="detail.product.kind === 'manual' && !detail.packages.length"
+			v-if="takes && detail.product.kind === 'manual' && !detail.packages.length"
 			inline
 			label="対応アバター"
 			:tip="AVATAR_TIP"
@@ -129,7 +117,7 @@ async function separate() {
 				@update:model-value="organize([id], { addAvatars: $event }, '対応アバターを追加しました。')"
 		/></FieldRow>
 		<template v-if="detail.index">
-			<FieldRow inline label="対応アバター" :tip="AVATAR_INDEX_TIP"
+			<FieldRow v-if="takes" inline label="対応アバター" :tip="AVATAR_INDEX_TIP"
 				><TagInput
 					variant="ghost"
 					:model-value="avatars"
@@ -221,7 +209,7 @@ async function separate() {
 					@change="patchPackage(pkg.id, { name: $event })"
 			/></FieldRow>
 			<template v-if="!pkg.shared">
-				<FieldRow inline label="対応アバター" :tip="AVATAR_TIP"
+				<FieldRow v-if="takes" inline label="対応アバター" :tip="AVATAR_TIP"
 					><TagInput
 						variant="ghost"
 						:model-value="pkg.avatars"

@@ -1,5 +1,5 @@
 import type { Library } from "."
-import type { Definition } from "../../../shared/types"
+import type { AvatarScope, Definition } from "../../../shared/types"
 import { UserError } from "../errors"
 import { newId } from "../ids"
 import { CATEGORIES } from "../schema"
@@ -11,7 +11,7 @@ export class Labels {
 
 	list(kind: DefinitionKind): Definition[] {
 		return this.lib.all(
-			`SELECT id, name${kind === "tags" ? ", icon" : ""} FROM ${kind} ORDER BY ${kind === "categories" ? "position, rowid" : "name"}`,
+			`SELECT id, name${kind === "tags" ? ", icon" : ", avatar_scope avatarScope"} FROM ${kind} ORDER BY ${kind === "categories" ? "position, rowid" : "name"}`,
 		) as Definition[]
 	}
 
@@ -28,13 +28,25 @@ export class Labels {
 		)
 		const id = builtin?.id ?? newId()
 		this.lib.run(
-			"INSERT INTO categories (id, name, source, position) VALUES (?, ?, ?, ?)",
+			"INSERT INTO categories (id, name, source, position, avatar_scope) VALUES (?, ?, ?, ?, ?)",
 			id,
 			name,
 			builtin?.source ?? null,
 			builtin?.position ?? 100,
+			builtin?.avatarScope ?? "wearable",
 		)
 		return id
+	}
+
+	takesAvatars(categoryId: string | null): boolean {
+		if (!categoryId) return true
+		const row = this.lib.one("SELECT avatar_scope FROM categories WHERE id = ?", categoryId)
+		return (row?.avatar_scope ?? "wearable") === "wearable"
+	}
+
+	setAvatarScope(id: string, scope: AvatarScope): void {
+		if (!this.lib.run("UPDATE categories SET avatar_scope = ? WHERE id = ?", scope, id))
+			throw new UserError("対象が見つかりません。", 404)
 	}
 
 	rename(kind: DefinitionKind, id: string, name: string, icon?: string): void {

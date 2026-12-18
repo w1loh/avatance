@@ -7,7 +7,7 @@ import { UserError } from "../errors"
 import { newId } from "../ids"
 import { now } from "../time"
 import type { ProductPatch } from "./inputs"
-import { AVAILABLE_INDEX, highest, latestRelease, MIGRATED, releaseLabel } from "./rules"
+import { AVAILABLE_INDEX, highest, latestRelease, MIGRATED, releaseLabel, TAKES_AVATARS } from "./rules"
 
 export const detailsOf = (row: Row): BoothDetails => {
 	const saved = row.details ? JSON.parse(row.details) : {}
@@ -95,8 +95,9 @@ export class Products {
 		)
 		const avatars = grouped(
 			this.lib
-				.all(`SELECT p.product_id, v.name FROM package_avatars a JOIN avatars v ON v.id = a.avatar_id JOIN packages p ON p.id = a.package_id
-        UNION SELECT product_id, v.name FROM product_avatars JOIN avatars v ON v.id = avatar_id ORDER BY 2`),
+				.all(`SELECT x.product_id, x.name FROM (SELECT p.product_id, v.name FROM package_avatars a JOIN avatars v ON v.id = a.avatar_id JOIN packages p ON p.id = a.package_id
+        UNION SELECT product_id, v.name FROM product_avatars JOIN avatars v ON v.id = avatar_id) x JOIN products d ON d.id = x.product_id
+        WHERE ${TAKES_AVATARS} ORDER BY 2`),
 		)
 		const files = grouped(
 			this.lib

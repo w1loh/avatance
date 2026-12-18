@@ -2,7 +2,15 @@ import { DatabaseSync } from "node:sqlite"
 import { UserError } from "./errors"
 import { convertLegacy } from "./legacy"
 import { addRevisions } from "./revisions"
-import { addBoothItems, addFingerprint, addPlacement, addProjectAssets, addProjectItems, create } from "./schema"
+import {
+	addAvatarScope,
+	addBoothItems,
+	addFingerprint,
+	addPlacement,
+	addProjectAssets,
+	addProjectItems,
+	create,
+} from "./schema"
 
 export type Row = Record<string, any>
 const BASE = 100
@@ -14,6 +22,7 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
 	addProjectItems,
 	addRevisions,
 	addBoothItems,
+	addAvatarScope,
 ]
 const LATEST = BASE + MIGRATIONS.length
 

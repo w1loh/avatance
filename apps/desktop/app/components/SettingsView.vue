@@ -189,7 +189,7 @@ async function move() {
 				<div class="pref">
 					<h3>
 						種類<HelpTip
-							text="商品の分類です。名前を変更すると、設定済みの商品にも反映します。削除すると、その種類の商品は未設定になります。"
+							:text="`商品の分類です。名前を変更すると、設定済みの商品にも反映します。削除すると、その種類の商品は未設定になります。${AVATAR_SCOPE_TIP}`"
 						/>
 					</h3>
 					<DefinitionList kind="categories" label="種類" />

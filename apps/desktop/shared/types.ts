@@ -233,7 +233,6 @@ export interface ProductSummary extends Product {
 	hasError: boolean
 }
 
-export const AVATAR_CATEGORY = "0000000000000001"
 export const GENERIC_AVATAR = "汎用"
 export const FAVORITES = "0000000000000001"
 export const LABEL_ICONS = {
@@ -286,10 +285,12 @@ export const LABEL_ICONS = {
 	lock: "鍵",
 	eye: "目",
 } as const
+export type AvatarScope = "self" | "wearable" | "none"
 export interface Definition {
 	id: string
 	name: string
 	icon?: string
+	avatarScope?: AvatarScope
 }
 export interface Avatar extends Definition {
 	aliases: string[]

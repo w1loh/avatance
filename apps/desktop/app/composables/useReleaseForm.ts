@@ -1,4 +1,4 @@
-import { compareVersions, isPlainVersion, normalizeVersion } from "@avatance/shared"
+import { avatarDetector, compareVersions, isPlainVersion, normalizeVersion } from "@avatance/shared"
 import {
 	type BoothSuggestion,
 	FIRST_VERSION,
@@ -19,7 +19,17 @@ export const SOURCE = {
 	guess: "推定",
 } as const
 type Source = (typeof SOURCE)[keyof typeof SOURCE]
-type Filled = "name" | "shop" | "url" | "categoryId" | "adult" | "packageName" | "avatars" | "label" | "version"
+type Filled =
+	| "name"
+	| "shop"
+	| "url"
+	| "categoryId"
+	| "ownAvatars"
+	| "adult"
+	| "packageName"
+	| "avatars"
+	| "label"
+	| "version"
 const PRODUCT_FIELDS = ["folderId", "categoryId", "tags", "adult", "note"] as const
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -34,6 +44,8 @@ const toRow = (file: InboxFile | ReleaseFile): ReleaseRow => ({
 
 export function useReleaseForm() {
 	const { state, product } = useSync()
+	const { linkedAvatars, linkAvatars } = useProductActions()
+	const { isAvatar } = useProductOptions()
 	const { releaseRequest } = useRequests()
 	const ready = ref(false)
 	const versionTouched = ref(false)
@@ -48,6 +60,7 @@ export function useReleaseForm() {
 		tags: [] as string[],
 		adult: false,
 		note: "",
+		ownAvatars: [] as string[],
 		packageName: MAIN_PACKAGE,
 		avatars: [] as string[],
 		label: "",
@@ -80,9 +93,19 @@ export function useReleaseForm() {
 		const found = id ? product(id) : null
 		if (id && !found) return
 		const { folderId = null, categoryId = null, tags = [], adult = false, note = "" } = found ?? {}
-		Object.assign(form, { folderId, categoryId, tags: [...tags], adult, note })
+		Object.assign(form, { folderId, categoryId, tags: [...tags], adult, note, ownAvatars: linkedAvatars(id) })
 		if (!found && booth.value) useBooth(booth.value)
 	}
+	watch(
+		() => form.categoryId,
+		(categoryId) => {
+			if (!isAvatar(categoryId) || form.ownAvatars.length) return
+			const found = avatarDetector(state.value!.avatars)([
+				form.productId ? product(form.productId)!.name : form.name,
+			])
+			if (found.length) fill("ownAvatars", found, SOURCE.guess)
+		},
+	)
 
 	const current = computed(() => packages.value.find((p) => p.name === form.packageName && !p.shared))
 	const vpm = computed(() => form.files.find((f) => f.kind === "unity" && f.inspection.vpm)?.inspection.vpm)
@@ -214,6 +237,8 @@ export function useReleaseForm() {
 				entries: f.inspection.unityPackages.length > f.entries.length ? f.entries : null,
 			})),
 		})
+		if (isAvatar(form.categoryId) && !same(form.ownAvatars, linkedAvatars(productId)))
+			await linkAvatars(productId, form.ownAvatars)
 		if (!releaseId) {
 			form.productId = productId
 			releaseRequest.value = { releaseId: id }

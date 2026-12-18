@@ -21,7 +21,7 @@ const {
 	open,
 	save,
 } = useReleaseForm()
-const { folders, kinds } = useProductOptions()
+const { folders, kinds, takesAvatars, isAvatar } = useProductOptions()
 const busy = ref(false)
 const problem = ref("")
 const unbuildable = ref(false)
@@ -32,6 +32,7 @@ const finished = ref("")
 const building = ref("")
 
 const preview = computed(() => (form.productId ? product(form.productId) : booth.value))
+const creating = computed(() => !form.productId || (busy.value && !!form.name))
 const hints = computed(() => tagHints(tagSource.value, form.tags))
 const unused = computed(() => state.value!.inbox.filter((f) => !form.files.some((row) => row.hash === f.hash)))
 const picks = computed(() => unused.value.map((f) => ({ label: f.name, onSelect: () => addFile(f.hash) })))
@@ -170,10 +171,24 @@ async function cancel(discard: boolean) {
 					:name="form.productId ? (product(form.productId)?.name ?? '') : form.name || '新規の商品'"
 					:note="form.productId ? product(form.productId)?.shop : form.shop"
 				/>
-				<template v-if="!form.productId || (busy && form.name)">
-					<FieldRow label="商品名" :source="sourceOf('name')"
-						><UInput v-model="form.name" required maxlength="300"
-					/></FieldRow>
+				<FieldRow v-if="creating" label="商品名" :source="sourceOf('name')"
+					><UInput v-model="form.name" required maxlength="300"
+				/></FieldRow>
+				<FieldRow label="種類" :tip="CATEGORY_TIP" :source="sourceOf('categoryId')"
+					><SelectField v-model="form.categoryId" :items="kinds"
+				/></FieldRow>
+				<FieldRow
+					v-if="isAvatar(form.categoryId)"
+					label="アバター名"
+					:tip="AVATAR_NAME_TIP"
+					:source="sourceOf('ownAvatars')"
+					><TagInput
+						v-model="form.ownAvatars"
+						label="アバター名"
+						placeholder="名前を入力して Enter"
+						:suggestions="avatarNames"
+				/></FieldRow>
+				<template v-if="creating">
 					<FieldRow label="ショップ" :source="sourceOf('shop')"
 						><UInput v-model="form.shop" maxlength="200"
 					/></FieldRow>
@@ -184,9 +199,6 @@ async function cancel(discard: boolean) {
 						><UInput v-model="form.url" type="url" placeholder="https://"
 					/></FieldRow>
 				</template>
-				<FieldRow label="種類" :tip="CATEGORY_TIP" :source="sourceOf('categoryId')"
-					><SelectField v-model="form.categoryId" :items="kinds"
-				/></FieldRow>
 				<FieldRow label="タグ" :tip="TAG_TIP"
 					><TagInput
 						v-model="form.tags"
@@ -260,7 +272,11 @@ async function cancel(discard: boolean) {
 						>
 						<template v-else>VCC・ALCOM には {{ form.version }} と表示されます。</template>
 					</p>
-					<FieldRow label="対応アバター" :tip="AVATAR_TIP" :source="sourceOf('avatars')"
+					<FieldRow
+						v-if="takesAvatars(form.categoryId)"
+						label="対応アバター"
+						:tip="AVATAR_TIP"
+						:source="sourceOf('avatars')"
 						><TagInput
 							v-model="form.avatars"
 							label="対応アバター"

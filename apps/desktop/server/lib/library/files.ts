@@ -2,7 +2,6 @@ import type { Readable } from "node:stream"
 import { avatarDetector, guessName, itemUrl, nameKey } from "@avatance/shared"
 import type { Library } from "."
 import {
-	AVATAR_CATEGORY,
 	type BoothSuggestion,
 	type Inspection,
 	MAIN_PACKAGE,
@@ -148,12 +147,19 @@ export class Files {
 			const product = (itemId && byItem.get(itemId)) || (same && byId.get(same.productId)) || byName.get(key)
 			const item = product ? undefined : boothItems.get(itemId ?? "")
 			const candidates = candidatesOf(product ?? item?.row)
-			const named = detect([file.name.replace(/\.[a-z0-9]+$/i, "")])
+			const takes = this.lib.labels.takesAvatars((product ?? item?.row)?.category_id ?? null)
+			const named = takes ? detect([file.name.replace(/\.[a-z0-9]+$/i, "")]) : []
 			const existing = same && same.productId === product?.id ? packages.get(same.packageId) : undefined
 			return {
 				...file,
 				suggestion: {
-					avatars: existing?.avatars.length ? existing.avatars : named.length ? named : candidates,
+					avatars: !takes
+						? []
+						: existing?.avatars.length
+							? existing.avatars
+							: named.length
+								? named
+								: candidates,
 					packageName:
 						existing?.name ??
 						(named.length === 1 && candidates.length > 1 ? `${named[0]}用` : MAIN_PACKAGE),
@@ -186,7 +192,7 @@ export class Files {
 	}
 
 	candidates(product: Row | undefined, detect: (texts: string[]) => string[]): string[] {
-		if (!product || product.category_id === AVATAR_CATEGORY) return []
+		if (!product || !this.lib.labels.takesAvatars(product.category_id)) return []
 		const { tags, options } = detailsOf(product)
 		return detect([product.name, ...tags, ...options])
 	}

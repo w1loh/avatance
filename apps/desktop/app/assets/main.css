@@ -966,6 +966,9 @@
 		grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
 		gap: 2px 20px;
 	}
+	.definitions.scoped ul {
+		grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+	}
 	.dictionary-search {
 		position: sticky;
 		top: var(--page-top);

@@ -1,22 +1,30 @@
 import { randomBytes } from "node:crypto"
 import type { DatabaseSync } from "node:sqlite"
 import { AVATARS } from "@avatance/shared"
-import { FAVORITES } from "../../shared/types"
+import { type AvatarScope, FAVORITES } from "../../shared/types"
 import { dropRevisionTriggers, syncRevisionTriggers } from "./revisions"
 
-export const CATEGORIES = [
-	["アバター", "3Dキャラクター"],
-	["衣装", "3D衣装"],
-	["髪型", "3D髪型"],
-	["装飾品", "3D装飾品"],
-	["靴", "3D靴"],
-	["小道具", "3D小道具"],
-	["テクスチャ", "3Dテクスチャ"],
-	["ツール・システム", "3Dツール・システム"],
-	["モーション・アニメーション", "3Dモーション・アニメーション"],
-	["環境・ワールド", "3D環境・ワールド"],
-	["その他", "3Dモデル（その他）"],
-].map(([name, source], i) => ({ id: String(i + 1).padStart(16, "0"), name: name!, source: source!, position: i + 1 }))
+export const CATEGORIES = (
+	[
+		["アバター", "3Dキャラクター", "self"],
+		["衣装", "3D衣装", "wearable"],
+		["髪型", "3D髪型", "wearable"],
+		["装飾品", "3D装飾品", "wearable"],
+		["靴", "3D靴", "wearable"],
+		["小道具", "3D小道具", "wearable"],
+		["テクスチャ", "3Dテクスチャ", "wearable"],
+		["ツール・システム", "3Dツール・システム", "none"],
+		["モーション・アニメーション", "3Dモーション・アニメーション", "none"],
+		["環境・ワールド", "3D環境・ワールド", "none"],
+		["その他", "3Dモデル（その他）", "wearable"],
+	] as [string, string, AvatarScope][]
+).map(([name, source, avatarScope], i) => ({
+	id: String(i + 1).padStart(16, "0"),
+	name,
+	source,
+	avatarScope,
+	position: i + 1,
+}))
 
 export const INDEXES = `
 CREATE INDEX folders_parent ON folders(parent_id);
@@ -233,4 +241,14 @@ CREATE INDEX project_items_package ON project_items(package_id);
 		for (const item of items) insert.run(id as string, item.packageId, "assets")
 		for (const pkg of packages) insert.run(id as string, pkg.name, "packages")
 	}
+}
+
+export function addAvatarScope(db: DatabaseSync): void {
+	dropRevisionTriggers(db)
+	db.exec(
+		"ALTER TABLE categories ADD COLUMN avatar_scope TEXT NOT NULL DEFAULT 'wearable' CHECK (avatar_scope IN ('self', 'wearable', 'none'))",
+	)
+	const update = db.prepare("UPDATE categories SET avatar_scope = ? WHERE id = ?")
+	for (const c of CATEGORIES) update.run(c.avatarScope, c.id)
+	syncRevisionTriggers(db)
 }
