@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ label: string; tip?: string; inline?: boolean }>()
+defineProps<{ label: string; tip?: string; inline?: boolean; source?: string }>()
 </script>
 
 <template>
@@ -14,7 +14,9 @@ defineProps<{ label: string; tip?: string; inline?: boolean }>()
 				: {}
 		"
 	>
-		<template #label>{{ label }}<HelpTip v-if="tip" :text="tip" /></template>
+		<template #label
+			>{{ label }}<HelpTip v-if="tip" :text="tip" /><SourceBadge v-if="source" :source="source"
+		/></template>
 		<slot />
 	</UFormField>
 </template>

@@ -59,4 +59,32 @@ async function deleteFiles(hashes: string[]) {
 	)
 }
 
-export const useProductActions = () => ({ check, organize, restore, trash, purge, deleteFiles })
+async function exclude(itemId: string, name: string) {
+	if (!(await useModals().ask(`「${name}」を除外し、今後のダウンロードも登録対象外とします。`, "除外"))) return false
+	return (await useNotice().attempt(() => api("POST", `/booth/${itemId}/ignore`), "今後の登録対象から除外しました。"))
+		.ok
+}
+
+const linkedAvatars = (productId: string) =>
+	useSync()
+		.state.value!.avatars.filter((a) => a.productId === productId)
+		.map((a) => a.name)
+
+async function linkAvatars(productId: string, names: string[]) {
+	const linked = linkedAvatars(productId)
+	for (const name of names.filter((n) => !linked.includes(n))) await api("POST", "/avatar-links", { name, productId })
+	for (const name of linked.filter((n) => !names.includes(n)))
+		await api("POST", "/avatar-links", { name, productId: null })
+}
+
+export const useProductActions = () => ({
+	check,
+	organize,
+	restore,
+	trash,
+	purge,
+	deleteFiles,
+	exclude,
+	linkedAvatars,
+	linkAvatars,
+})

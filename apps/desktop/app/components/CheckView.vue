@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CHECK_LIMIT } from "~~/shared/types"
 
-const { state, product, listed } = useSync()
+const { state, product, products } = useSync()
 const { selected } = useNav()
 const { attempt, toast } = useNotice()
 const { check } = useProductActions()
@@ -12,7 +12,7 @@ const updates = computed(() =>
 )
 const conflicts = computed(() => state.value!.conflicts.filter((c) => !c.confirmed))
 const manual = computed(() =>
-	listed.value
+	products.value
 		.filter((p) => p.kind === "manual" && !p.deletedAt)
 		.sort((a, b) => (a.checkedAt ?? "").localeCompare(b.checkedAt ?? "") || a.createdAt.localeCompare(b.createdAt)),
 )

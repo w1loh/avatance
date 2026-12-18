@@ -19,6 +19,7 @@ const WATCHES: Watch[] = [
 		(table) => ({ table, domain: "library" as const }),
 	),
 	{ table: "products", domain: "library", ignore: ["checked_at"] },
+	{ table: "booth_items", domain: "library", ignore: ["checked_at"] },
 	...["packages", "package_avatars", "releases", "release_files"].map((table) => ({
 		table,
 		domain: "library" as const,
@@ -26,6 +27,7 @@ const WATCHES: Watch[] = [
 	{ table: "source_files", domain: "library", ignore: ["indexed"] },
 	{ table: "booth_files", domain: "library", only: ["hash"], rows: "$.hash IS NOT NULL" },
 	{ table: "products", domain: "browsing", only: ["checked_at"] },
+	{ table: "booth_items", domain: "browsing", only: ["checked_at"] },
 	{ table: "booth_files", domain: "browsing", ignore: ["hash"] },
 	{ table: "indexes", domain: "indexes" },
 	{ table: "index_releases", domain: "indexes", ignore: ["notified"] },
@@ -51,12 +53,26 @@ const columns = (db: DatabaseSync, table: string): string[] =>
 		.all()
 		.map((c) => c.name as string)
 
-export function syncRevisionTriggers(db: DatabaseSync): void {
+export function dropRevisionTriggers(db: DatabaseSync): void {
 	for (const { name } of db
 		.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'revision_%'")
 		.all())
 		db.exec(`DROP TRIGGER ${name as string}`)
-	for (const { table, domain, only, ignore = [], rows, changed } of WATCHES) {
+}
+
+const ADDED_LATER = new Set(["booth_items"])
+
+export function syncRevisionTriggers(db: DatabaseSync): void {
+	dropRevisionTriggers(db)
+	const tables = new Set(
+		db
+			.prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+			.all()
+			.map((t) => t.name as string),
+	)
+	for (const { table, domain, only, ignore = [], rows, changed } of WATCHES.filter(
+		(w) => tables.has(w.table) || !ADDED_LATER.has(w.table),
+	)) {
 		const bump = `BEGIN UPDATE revisions SET n = n + 1 WHERE domain = '${domain}'; END`
 		const on = (row: "NEW" | "OLD") => (rows ? ` WHEN ${rows.replaceAll("$", row)}` : "")
 		const watched = (only ?? columns(db, table)).filter((c) => !ignore.includes(c))

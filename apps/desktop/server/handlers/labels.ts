@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { LABEL_ICONS } from "../../shared/types"
+import { transaction } from "../lib/db"
 import { Id } from "../lib/ids"
 import { AvatarName, LabelName } from "../lib/library/inputs"
 import type { Route } from "../utils/route"
@@ -15,13 +16,23 @@ export default (route: Route) => {
 	}))
 	route("delete", "/folders/:id", (event) => useApp().lib.folders.delete(param(event)))
 	const DefinitionInput = z.object({ name: LabelName })
+	const AvatarScope = z.enum(["self", "wearable", "none"]).optional()
 	for (const kind of ["categories", "tags"] as const) {
 		route("post", `/${kind}`, async (event) => ({
 			id: useApp().lib.labels.add(kind, DefinitionInput.parse(await readJson(event)).name),
 		}))
 		route("patch", `/${kind}/:id`, async (event) => {
-			const { name, icon } = DefinitionInput.extend({ icon: Icon }).parse(await readJson(event))
-			useApp().lib.labels.rename(kind, param(event), name, icon)
+			const body = await readJson(event)
+			const input =
+				kind === "categories"
+					? DefinitionInput.extend({ avatarScope: AvatarScope }).parse(body)
+					: DefinitionInput.extend({ icon: Icon }).parse(body)
+			const { lib } = useApp()
+			transaction(lib.db, () => {
+				lib.labels.rename(kind, param(event), input.name, "icon" in input ? input.icon : undefined)
+				if ("avatarScope" in input && input.avatarScope)
+					lib.labels.setAvatarScope(param(event), input.avatarScope)
+			})
 		})
 		route("delete", `/${kind}/:id`, (event) => useApp().lib.labels.delete(kind, param(event)))
 	}

@@ -9,8 +9,9 @@ const PAGE = /^https:\/\/github\.com\/w1loh\/avatance\/releases\/tag\/v\d+\.\d+\
 const VERSION = /^\d+\.\d+\.\d+$/
 const KEEP_MS = 60 * 60 * 1000
 const FORCE_KEEP_MS = 60 * 1000
+const NOTES_MAX = 20_000
 
-const Release = z.object({ tag_name: z.string(), html_url: z.string() })
+const Release = z.object({ tag_name: z.string(), html_url: z.string(), body: z.string().nullish() })
 let cached: { at: number; info: UpdateInfo; url: string | null } | undefined
 
 export function isNewer(latest: string, current: string): boolean {
@@ -19,7 +20,7 @@ export function isNewer(latest: string, current: string): boolean {
 	return false
 }
 
-async function latestRelease(): Promise<{ latest: string; url: string } | null> {
+async function latestRelease(): Promise<{ latest: string; url: string; notes: string | null } | null> {
 	let body: unknown
 	try {
 		body = await fetchJson(LATEST, "更新情報")
@@ -31,13 +32,18 @@ async function latestRelease(): Promise<{ latest: string; url: string } | null> 
 	const latest = release.data?.tag_name.replace(/^v/, "") ?? ""
 	if (!release.success || !VERSION.test(latest) || !PAGE.test(release.data.html_url))
 		throw new UserError("更新情報を読み取れません。")
-	return { latest, url: release.data.html_url }
+	const notes = release.data.body?.replace(/\r\n?/g, "\n").trim().slice(0, NOTES_MAX) || null
+	return { latest, url: release.data.html_url, notes }
 }
 
 export async function checkUpdate(force = false): Promise<UpdateInfo> {
 	if (cached && Date.now() - cached.at < (force ? FORCE_KEEP_MS : KEEP_MS)) return cached.info
 	const release = await latestRelease()
-	const info: UpdateInfo = { latest: release?.latest ?? null, newer: !!release && isNewer(release.latest, version) }
+	const info: UpdateInfo = {
+		latest: release?.latest ?? null,
+		newer: !!release && isNewer(release.latest, version),
+		notes: release?.notes ?? null,
+	}
 	cached = { at: Date.now(), info, url: release?.url ?? null }
 	return info
 }

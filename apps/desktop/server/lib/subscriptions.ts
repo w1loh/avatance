@@ -6,7 +6,6 @@ import type { Indexes } from "./indexes"
 import type { Library } from "./library"
 import { applyDetails, copyDetails } from "./library/merge"
 import { isLocalName } from "./library/names"
-import { PLACEHOLDER } from "./library/rules"
 import { migrate, sources } from "./migration"
 import { fingerprint, parseCard } from "./signing"
 import { now } from "./time"
@@ -119,34 +118,26 @@ export class Subscriptions {
 
 	private adopt(payload: IndexPayload, { itemId, shop }: Pending, source: Package | null): string {
 		const item = itemId ?? payload.details?.itemId ?? null
-		const pending = item === null ? undefined : this.unregistered(item)
-		const id =
-			pending ??
-			this.lib.products.create({
-				name: payload.name,
-				shop: shop || (source && this.lib.products.get(source.productId).shop) || payload.author,
-				url: item ? itemUrl(item) : "",
-				kind: "indexed",
-			})
+		const owner: string | undefined = item ? this.lib.booth.productOf(item)?.id : undefined
+		const id = this.lib.products.create({
+			name: payload.name,
+			shop: shop || (source && this.lib.products.get(source.productId).shop) || payload.author,
+			url: item ? itemUrl(item) : "",
+			kind: "indexed",
+			boothItemId: owner ? null : item,
+		})
 		if (source) migrate(this.lib, source.id, id)
-		else if (item && !pending)
-			copyDetails(this.lib, this.lib.one("SELECT id FROM products WHERE booth_item_id = ?", item)?.id, id)
+		else if (owner) copyDetails(this.lib, owner, id)
+		else if (item) this.lib.booth.moveTo(id, item)
 		if (payload.details) applyDetails(this.lib, id, payload.details)
 		const latest = payload.versions.toSorted((a, b) => compareVersions(b.version, a.version))[0]
 		this.lib.run(
-			"UPDATE products SET kind = 'indexed', name = ?, registered = 1, published = ?, deleted_at = NULL WHERE id = ?",
+			"UPDATE products SET kind = 'indexed', name = ?, published = ?, deleted_at = NULL WHERE id = ?",
 			payload.name,
 			Number(latest?.placement !== "assets"),
 			id,
 		)
 		return id
-	}
-
-	private unregistered(itemId: string): string | undefined {
-		return this.lib.one(
-			`SELECT id FROM products d WHERE booth_item_id = ? AND ignored = 0 AND ${PLACEHOLDER}`,
-			itemId,
-		)?.id
 	}
 
 	async decline(packageId: string): Promise<void> {

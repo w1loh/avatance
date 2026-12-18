@@ -28,17 +28,19 @@ export class Thumbnails {
 		return Promise.resolve()
 	}
 
+	async save(dataUrl: string | null): Promise<string | null> {
+		if (!dataUrl) return null
+		const match =
+			dataUrl.length <= DATA_URL_LIMIT && dataUrl.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/)
+		if (!match) throw new UserError("PNG、JPEG、WebP の画像のみ使用可能です（5 MB 以下）。")
+		const name = `${newId()}.${EXTENSION[match[1]!]}`
+		await writeFile(this.path(name), Buffer.from(match[2]!, "base64"), { flag: "wx" })
+		return name
+	}
+
 	async set(id: string, dataUrl: string | null, own = false): Promise<void> {
 		const old = this.lib.products.get(id).thumbnail
-		let name: string | null = null
-		if (dataUrl) {
-			const match =
-				dataUrl.length <= DATA_URL_LIMIT &&
-				dataUrl.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/)
-			if (!match) throw new UserError("PNG、JPEG、WebP の画像のみ使用可能です（5 MB 以下）。")
-			name = `${newId()}.${EXTENSION[match[1]!]}`
-			await writeFile(this.path(name), Buffer.from(match[2]!, "base64"), { flag: "wx" })
-		}
+		const name = await this.save(dataUrl)
 		this.lib.run(
 			"UPDATE products SET thumbnail = ?, own_thumbnail = ? WHERE id = ?",
 			name,

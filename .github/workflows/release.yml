@@ -35,6 +35,9 @@ jobs:
       - run: pnpm exec oxfmt --check apps site
       - run: pnpm test
       - run: pnpm --filter @avatance/desktop package
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       - name: release
         shell: pwsh
         env:
@@ -43,4 +46,16 @@ jobs:
           $installer = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
           $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLower()
           "$hash  $($installer.Name)" | Out-File -Encoding ascii "$($installer.FullName).sha256"
-          gh release create $env:GITHUB_REF_NAME $installer.FullName "$($installer.FullName).sha256" --draft --notes "" --title $env:GITHUB_REF_NAME
+          $signature = (Get-Content "$($installer.FullName).sig" -Raw).Trim()
+          $latest = Join-Path $installer.DirectoryName "latest.json"
+          @{
+            version = $env:GITHUB_REF_NAME.TrimStart("v")
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = @{
+              "windows-x86_64" = @{
+                signature = $signature
+                url = "https://github.com/w1loh/avatance/releases/download/$env:GITHUB_REF_NAME/$($installer.Name)"
+              }
+            }
+          } | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8NoBOM $latest
+          gh release create $env:GITHUB_REF_NAME $installer.FullName "$($installer.FullName).sha256" $latest --draft --notes "" --title $env:GITHUB_REF_NAME

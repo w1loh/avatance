@@ -1,3 +1,4 @@
+import { avatarDetector } from "@avatance/shared"
 import type { AppState, Domain, Pulse, Revisions, Waiting } from "~~/shared/types"
 
 const STATE_DOMAINS: readonly Domain[] = ["library", "indexes", "settings"]
@@ -9,10 +10,10 @@ const waiting = shallowRef<Waiting[]>([])
 const offline = ref<string | null>(null)
 const products = computed(() => state.value?.products ?? [])
 const byId = computed(() => new Map(products.value.map((p) => [p.id, p])))
-const listed = computed(() => products.value.filter((p) => !p.pending))
 const manual = computed(() => products.value.filter((p) => p.kind === "manual" && !p.deletedAt))
 const avatarNames = computed(() => state.value?.avatars.map((a) => a.name) ?? [])
 const tagNames = computed(() => state.value?.tags.map((t) => t.name) ?? [])
+const detectAvatars = computed(() => avatarDetector(state.value?.avatars ?? []))
 let timer: ReturnType<typeof setInterval> | undefined
 let running: Promise<void> | null = null
 let queued: Promise<void> | null = null
@@ -59,10 +60,11 @@ export const useSync = () => ({
 	revisions,
 	waiting,
 	offline,
-	listed,
+	products,
 	manual,
 	avatarNames,
 	tagNames,
+	detectAvatars,
 	product,
 	refresh,
 	sync,

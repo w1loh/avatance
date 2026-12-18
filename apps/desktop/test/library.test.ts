@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { ZipReader } from "../server/lib/archive"
 import { buildPackage } from "../server/lib/build"
 import { openDatabase } from "../server/lib/db"
+import { LEGACY } from "../server/lib/legacy"
 import { Library } from "../server/lib/library"
 import type { DraftInput } from "../server/lib/library/inputs"
 import { manualEntries } from "../server/lib/listing"
@@ -140,6 +141,43 @@ describe("種類とタグ", () => {
 		db.close()
 		rmSync(dir, { recursive: true, force: true })
 	})
+	it("確定前の BOOTH の商品と除外した商品を、BOOTH の商品情報に移す", () => {
+		const dir = tempDir()
+		const path = join(dir, "old.sqlite")
+		const old = legacyDatabase(path, LEGACY.length)
+		old.exec(`INSERT INTO products (id, kind, name, shop, booth_item_id, registered, ignored, created_at) VALUES
+      ('a', 'manual', '未確定', '店', '1', 0, 0, ''), ('b', 'manual', '除外', '店', '2', 1, 1, ''),
+      ('c', 'manual', '登録済み', '店', '3', 1, 0, '')`)
+		old.exec(`INSERT INTO products (id, kind, name, shop, booth_item_id, registered, ignored, created_at, deleted_at)
+      VALUES ('d', 'manual', '削除済み', '店', '4', 0, 0, '', '2026-01-01')`)
+		old.close()
+		const db = openDatabase(path)
+		expect(
+			db
+				.prepare("SELECT item_id, name, ignored FROM booth_items ORDER BY item_id")
+				.all()
+				.map((r) => ({ ...r })),
+		).toEqual([
+			{ item_id: "1", name: "未確定", ignored: 0 },
+			{ item_id: "2", name: "除外", ignored: 1 },
+		])
+		expect(
+			db
+				.prepare("SELECT id FROM products ORDER BY id")
+				.all()
+				.map((r) => r.id),
+		).toEqual(["c", "d"])
+		expect(
+			db
+				.prepare(
+					"SELECT avatar_scope FROM categories WHERE id IN ('0000000000000001', '0000000000000002', '0000000000000010') ORDER BY id",
+				)
+				.all()
+				.map((r) => r.avatar_scope),
+		).toEqual(["self", "wearable", "none"])
+		db.close()
+		rmSync(dir, { recursive: true, force: true })
+	})
 	it("旧版のデータを移行する", () => {
 		const dir = tempDir()
 		const path = join(dir, "old.sqlite")
@@ -246,20 +284,32 @@ describe("BOOTH の情報", () => {
 		writeFileSync(path, await zip({ "a.unitypackage": await outfit({ "Assets/Shop/x.png": content }) }))
 		return (await lib.booth.import(path, String(content.length + 100), product))!
 	}
-	it("不足する情報だけを求め、対応アバターの候補に使う", async () => {
+	const register = (hash: string, input: Partial<DraftInput> = {}) => {
+		const releaseId = draft([hash], { product: { name: product.name, boothItemId: product.itemId }, ...input })
+		return { releaseId, id: lib.packages.get(lib.releases.get(releaseId).packageId).productId }
+	}
+	it("不足する情報だけを求め、リリースの作成時に商品へ引き継ぐ", async () => {
 		const file = await download("sailor_v1.0.zip")
 		expect(lib.booth.wanted(["9", "10"])).toEqual([{ itemId: "9", thumbnail: true, details: true }])
 		expect(await lib.booth.addDetails({ itemId: "9", details, thumbnail: pixel })).toEqual([])
-		expect(lib.products.list()[0]).toMatchObject({
+		expect(lib.products.list()).toEqual([])
+		expect(lib.files.inbox().find((f) => f.hash === file.hash)!.suggestion).toMatchObject({
+			productId: null,
+			name: "セーラー服",
+			booth: { itemId: "9", shop: "店", categoryId: categoryOf("衣装"), thumbnail: expect.any(String) },
+			packageName: "本体",
+			avatars: ["しなの", "桔梗", "マヌカ"],
+		})
+		const { id } = register(file.hash)
+		expect(lib.products.get(id)).toMatchObject({
+			name: "セーラー服",
 			shop: "店",
+			boothItemId: "9",
 			categoryId: categoryOf("衣装"),
 			sourceTags: details.tags,
 			thumbnail: expect.any(String),
 		})
-		expect(lib.files.inbox().find((f) => f.hash === file.hash)!.suggestion).toMatchObject({
-			packageName: "本体",
-			avatars: ["しなの", "桔梗", "マヌカ"],
-		})
+		expect(lib.files.inbox()).toEqual([])
 	})
 	it("ファイル名にアバター名がある場合は、パッケージを分ける", async () => {
 		const file = await download("sailor_Shinano_v1.0.zip")
@@ -271,8 +321,7 @@ describe("BOOTH の情報", () => {
 	})
 	it("利用者の変更を上書きしない", async () => {
 		const file = await download("a.zip")
-		const { id } = lib.products.list()[0]!
-		const releaseId = draft([file.hash], { productId: id, avatars: ["萌"] })
+		const { id, releaseId } = register(file.hash, { avatars: ["萌"] })
 		lib.products.patch(id, { categoryId: categoryOf("装飾品"), shop: "別の店" })
 		await lib.booth.addDetails({ itemId: "9", shop: "店", details })
 		expect(lib.products.list()[0]).toMatchObject({
@@ -282,35 +331,53 @@ describe("BOOTH の情報", () => {
 		})
 		expect(lib.packages.get(lib.releases.get(releaseId).packageId).avatars).toEqual(["萌"])
 	})
-	it("ダウンロードしただけの商品は、確定まで未整理とする", async () => {
+	it("ダウンロードしただけでは商品を作らず、リリースの作成で作る", async () => {
 		const file = await download("a.zip")
-		const pending = () => lib.products.list().map((p) => p.pending)
-		expect(pending()).toEqual([true])
+		expect(lib.products.list()).toEqual([])
 		expect(lib.products.countStale("9999")).toBe(0)
-		const { id } = lib.products.list()[0]!
-		const releaseId = draft([file.hash], { productId: id })
-		expect(pending()).toEqual([false])
+		const { releaseId } = register(file.hash)
+		expect(lib.products.list()).toMatchObject([{ name: "セーラー服", boothItemId: "9" }])
+		expect(() => register(file.hash)).toThrow("すでに登録")
 		await lib.releases.delete(releaseId)
-		expect(pending()).toEqual([true])
-		await lib.releases.finalize(draft([file.hash], { productId: id }))
-		expect(pending()).toEqual([false])
+		expect(lib.products.list()).toEqual([])
+		expect(lib.files.inbox()[0]!.suggestion.booth?.itemId).toBe("9")
+		await lib.releases.finalize(register(file.hash).releaseId)
 		expect(lib.products.countStale("9999")).toBe(1)
+	})
+	it("BOOTH の情報と画像は、登録で商品へ移し、商品の削除で戻す", async () => {
+		const file = await download("a.zip")
+		await lib.booth.addDetails({ itemId: "9", details, thumbnail: pixel })
+		const thumbnails = () => readdirSync(join(lib.dataDir, "thumbnails"))
+		const image = lib.booth.item("9")!.thumbnail
+		const { id, releaseId } = register(file.hash)
+		expect([lib.booth.item("9"), lib.products.get(id).thumbnail, thumbnails()]).toEqual([undefined, image, [image]])
+		await lib.booth.addDetails({ itemId: "9", details: { ...details, tags: ["夏"] } })
+		expect([lib.booth.item("9"), lib.products.get(id).sourceTags]).toEqual([undefined, ["夏"]])
+		await lib.releases.delete(releaseId)
+		expect(lib.booth.item("9")).toMatchObject({ thumbnail: image, details: expect.stringContaining("夏") })
+		expect(thumbnails()).toEqual([image])
+	})
+	it("除外した商品を登録すると、除外を取り消す", async () => {
+		const file = await download("a.zip")
+		await lib.booth.ignore("9")
+		register(file.hash)
+		expect([lib.booth.item("9"), lib.booth.isIgnored("9")]).toEqual([undefined, false])
 	})
 	it("未整理のファイルをすべて削除すると、商品の情報も残さない", async () => {
 		const a = await download("a.zip")
 		const b = await download("bb.zip")
 		await lib.booth.addDetails({ itemId: "9", details, thumbnail: pixel })
 		await lib.files.delete(a.hash)
-		expect(lib.products.list()).toHaveLength(1)
+		expect(lib.booth.item("9")).toBeDefined()
 		await lib.files.delete(b.hash)
+		expect(lib.booth.item("9")).toBeUndefined()
 		expect(lib.products.list()).toEqual([])
 	})
 	it("商品ページに、保存の状態と最新のバージョンを返す", async () => {
 		expect(lib.booth.state("9")).toBeNull()
 		const file = await download("a.zip")
 		expect(lib.booth.state("9")).toEqual({ state: "unsorted" })
-		const { id } = lib.products.list()[0]!
-		const release = draft([file.hash], { productId: id, label: "v2", version: "2.0.0" })
+		const { id, releaseId: release } = register(file.hash, { label: "v2", version: "2.0.0" })
 		expect(lib.booth.state("9")).toBeNull()
 		await lib.releases.finalize(release)
 		expect(lib.booth.state("9")).toEqual({ state: "saved", label: "v2" })
@@ -319,20 +386,6 @@ describe("BOOTH の情報", () => {
 		expect(lib.products.list()[0]!.latestLabel).toBe("v2")
 		lib.products.trash(id, true)
 		expect(lib.booth.state("9")).toBeNull()
-	})
-	it("一括の移動とゴミ箱への移動では、未登録の商品を登録済みにしない", async () => {
-		await download("a.zip")
-		const { id } = lib.products.list()[0]!
-		lib.products.bulk([id], {
-			patch: { folderId: FAVORITES },
-			addTags: [],
-			removeTags: [],
-			addAvatars: [],
-			trash: true,
-		})
-		expect(lib.products.list()[0]).toMatchObject({ pending: true, folderId: FAVORITES })
-		lib.products.patch(id, { name: "名前" })
-		expect(lib.products.list()[0]!.pending).toBe(false)
 	})
 	it("配布インデックスで受け取った商品は、最新のバージョンを保存済みとする", () => {
 		const id = lib.products.create({ name: "衣装", kind: "indexed", boothItemId: "12" })
@@ -348,17 +401,85 @@ describe("BOOTH の情報", () => {
 		expect(lib.booth.state("12")).toEqual({ state: "saved", label: "1.10.0" })
 	})
 	it("R-18 の区分は初回だけ反映する", async () => {
-		await download("a.zip")
+		const file = await download("a.zip")
 		await lib.booth.addDetails({ itemId: "9", details: { ...details, adult: true } })
-		const { id, adult } = lib.products.list()[0]!
-		expect(adult).toBe(true)
+		expect(lib.files.inbox()[0]!.suggestion.booth?.adult).toBe(true)
+		const { id } = register(file.hash)
+		expect(lib.products.get(id).adult).toBe(true)
 		lib.products.patch(id, { adult: false })
 		await lib.booth.addDetails({ itemId: "9", details: { ...details, adult: true } })
 		expect(lib.products.get(id).adult).toBe(false)
 	})
+	it("登録時に入力した分類を BOOTH の情報より優先する", async () => {
+		const file = await download("a.zip")
+		await lib.booth.addDetails({ itemId: "9", details: { ...details, adult: true } })
+		const { id } = register(file.hash, {
+			product: {
+				name: product.name,
+				boothItemId: product.itemId,
+				categoryId: categoryOf("装飾品"),
+				tags: ["夏"],
+				adult: false,
+				note: "メモ",
+			},
+		})
+		expect(lib.products.get(id)).toMatchObject({
+			categoryId: categoryOf("装飾品"),
+			tags: ["夏"],
+			adult: false,
+			note: "メモ",
+			sourceTags: details.tags,
+		})
+	})
+	it("対応アバターのない種類では推定せず、設定済みの値も無効として扱う", async () => {
+		const file = await download("sailor_Shinano_v1.0.zip")
+		await lib.booth.addDetails({ itemId: "9", details: { ...details, category: "3D環境・ワールド" } })
+		expect(lib.files.inbox()[0]!.suggestion).toMatchObject({ avatars: [], packageName: "本体" })
+		const { id } = register(file.hash, { avatars: ["しなの"] })
+		expect(lib.products.list()[0]!.avatars).toEqual([])
+		lib.products.patch(id, { categoryId: categoryOf("衣装") })
+		expect(lib.products.list()[0]!.avatars).toEqual(["しなの"])
+		lib.labels.setAvatarScope(categoryOf("衣装"), "none")
+		expect(lib.products.list()[0]!.avatars).toEqual([])
+		expect(lib.labels.list("categories").find((c) => c.name === "アバター")?.avatarScope).toBe("self")
+	})
+	it("選択できない商品と同じ BOOTH の商品は候補にせず、登録時に理由を示す", async () => {
+		const first = await download("a.zip")
+		const { id } = register(first.hash)
+		lib.run("UPDATE products SET deleted_at = ? WHERE id = ?", new Date().toISOString(), id)
+		const second = await download("b.zip")
+		expect(lib.files.inbox().find((f) => f.hash === second.hash)!.suggestion).toMatchObject({
+			productId: null,
+			booth: null,
+		})
+		expect(() => register(second.hash)).toThrow("ゴミ箱")
+	})
+	it("配布インデックスの商品と、パッケージのある商品は除外しない", async () => {
+		lib.products.create({ name: "購読", kind: "indexed", boothItemId: "77" })
+		await expect(lib.booth.ignore("77")).rejects.toThrow("除外不可")
+		const file = await download("a.zip")
+		register(file.hash)
+		await expect(lib.booth.ignore("9")).rejects.toThrow("除外不可")
+	})
+	it("対応アバターのない種類では、パッケージの説明に対応アバターを書かない", async () => {
+		const file = await download("a.zip")
+		const { id, releaseId } = register(file.hash, { avatars: ["しなの"] })
+		const pkg = lib.packages.get(lib.releases.get(releaseId).packageId)
+		expect(lib.builder.manifest(lib.releases.get(releaseId), pkg).description).toContain("しなの")
+		lib.products.patch(id, { categoryId: categoryOf("環境・ワールド") })
+		expect(lib.builder.manifest(lib.releases.get(releaseId), pkg).description).not.toContain("しなの")
+	})
+	it("最後のリリースを削除しても、利用者が編集した商品は残す", async () => {
+		const file = await download("a.zip")
+		const { id, releaseId } = register(file.hash, {
+			product: { name: product.name, boothItemId: product.itemId, tags: ["夏"] },
+		})
+		await lib.releases.delete(releaseId)
+		expect(lib.products.get(id).tags).toEqual(["夏"])
+	})
 	it("未登録の商品は保存しない", async () => {
 		expect(await lib.booth.addDetails({ itemId: "77", details })).toEqual([])
-		expect(lib.products.list()).toHaveLength(0)
+		expect([lib.booth.item("77"), lib.products.list()]).toEqual([undefined, []])
 	})
 })
 
@@ -662,11 +783,17 @@ describe("拡張との連携", () => {
 		writeFileSync(path, await zip({ "a.txt": "a" }))
 		await lib.booth.import(path, "1", product)
 		expect(lib.booth.seeLibrary(library(["1", "a.zip"], ["2", "b.zip"]))).toEqual({ 1: "owned", 2: "new" })
-		expect(lib.products.list()[0]).toMatchObject({ name: "衣装", boothItemId: "10" })
-		expect(lib.files.inbox()[0]!.suggestion.productId).toBe(lib.products.list()[0]!.id)
+		expect(lib.products.list()).toEqual([])
+		expect(lib.files.inbox()[0]!.suggestion).toMatchObject({
+			productId: null,
+			name: "衣装",
+			booth: { itemId: "10" },
+		})
 	})
 	it("除外した商品は取り込まない", async () => {
-		lib.booth.ignore(boothProduct(product.itemId, product.name))
+		boothProduct(product.itemId, product.name)
+		await lib.booth.ignore(product.itemId)
+		expect(lib.products.list()).toEqual([])
 		const path = join(lib.dataDir, "a.zip")
 		writeFileSync(path, "x")
 		expect(await lib.booth.import(path, "1", product)).toBeNull()

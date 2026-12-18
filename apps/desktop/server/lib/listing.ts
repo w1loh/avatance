@@ -5,7 +5,7 @@ import { isReserved, type VpmManifest } from "./inspect"
 import type { Library } from "./library"
 import { manifestOf } from "./library/builder"
 import { alcomName } from "./library/names"
-import { MIGRATED, PLACEHOLDER, PUBLISHED_PACKAGE, PUBLISHED_RELEASE } from "./library/rules"
+import { MIGRATED, PUBLISHED_PACKAGE, PUBLISHED_RELEASE, TAKES_AVATARS } from "./library/rules"
 import { Repositories } from "./repositories"
 
 export interface ManualEntry {
@@ -33,7 +33,8 @@ export const isYanked = (manifest: VpmManifest): boolean => !!manifest["vrc-get"
 export function manualEntries(lib: Library): ManualEntry[] {
 	const avatars = new Map<string, string[]>()
 	for (const row of lib.all(
-		"SELECT a.package_id, v.name FROM package_avatars a JOIN avatars v ON v.id = a.avatar_id ORDER BY v.name",
+		`SELECT a.package_id, v.name FROM package_avatars a JOIN avatars v ON v.id = a.avatar_id JOIN packages p ON p.id = a.package_id
+      JOIN products d ON d.id = p.product_id WHERE ${TAKES_AVATARS} ORDER BY v.name`,
 	))
 		avatars.set(row.package_id, [...(avatars.get(row.package_id) ?? []), row.name])
 	const select = (where: string) =>
@@ -164,7 +165,7 @@ export class VpmListing {
 		const counts = new Map<string, number>(
 			this.lib
 				.all(
-					`SELECT shop, COUNT(*) n FROM products d WHERE shop <> '' AND ignored = 0 AND deleted_at IS NULL AND NOT (${PLACEHOLDER}) AND NOT (${MIGRATED}) GROUP BY shop`,
+					`SELECT shop, COUNT(*) n FROM products d WHERE shop <> '' AND deleted_at IS NULL AND NOT (${MIGRATED}) GROUP BY shop`,
 				)
 				.map((row) => [row.shop as string, row.n as number]),
 		)

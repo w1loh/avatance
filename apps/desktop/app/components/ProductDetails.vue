@@ -1,60 +1,36 @@
 <script setup lang="ts">
-import { avatarDetector } from "@avatance/shared"
-import { AVATAR_CATEGORY } from "~~/shared/types"
 import type { ProductDetail } from "~/types"
 
 const props = defineProps<{ detail: ProductDetail; avatars: string[]; unlinked: boolean }>()
 const packageId = defineModel<string>("packageId", { required: true })
-const { state, avatarNames, tagNames } = useSync()
+const { avatarNames, tagNames, detectAvatars } = useSync()
 const { selected, panelTab } = useNav()
 const { attempt } = useNotice()
-const { organize } = useProductActions()
+const { organize, linkedAvatars, linkAvatars } = useProductActions()
 const { ask } = useModals()
 const choosing = ref(false)
 const id = computed(() => props.detail.product.id)
 const pkg = computed(() => props.detail.packages.find((p) => p.id === packageId.value))
 const hints = computed(() =>
-	props.detail.product.sourceTags
-		.filter(
-			(t) =>
-				!props.detail.product.tags.includes(t) &&
-				!avatarHints.value.includes(t) &&
-				!/^(vrchat|vrc|3d)/i.test(t),
-		)
-		.slice(0, 12),
+	tagHints(props.detail.product.sourceTags, props.detail.product.tags).filter((t) => !avatarHints.value.includes(t)),
 )
 const avatarHints = computed(() => {
 	const { product, packages } = props.detail
-	if (product.categoryId === AVATAR_CATEGORY) return []
+	if (!takes.value) return []
 	const set = new Set(packages.flatMap((p) => p.avatars))
-	return detect.value([product.name, ...product.sourceTags]).filter((a) => !set.has(a))
+	return detectAvatars.value([product.name, ...product.sourceTags]).filter((a) => !set.has(a))
 })
-const detect = computed(() => avatarDetector(state.value!.avatars))
-const linked = computed(() => state.value!.avatars.filter((a) => a.productId === id.value).map((a) => a.name))
+const linked = computed(() => linkedAvatars(id.value))
 
-const folders = computed(() => [
-	{ label: "なし", value: null },
-	...state.value!.folders.map((f) => ({ label: f.name, value: f.id, icon: `i-lucide-${f.icon}` })),
-])
-const kinds = computed(() => [
-	{ label: "未設定", value: null },
-	...state.value!.categories.map((c) => ({ label: c.name, value: c.id })),
-])
+const { folders, kinds } = useProductOptions()
+const takes = computed(() => takesAvatars(props.detail.product.categoryId))
 
 const patch = (change: Record<string, unknown>) => attempt(() => api("PATCH", `/products/${id.value}`, change))
 const patchPackage = (id: string, change: Record<string, unknown>) =>
 	attempt(() => api("PATCH", `/packages/${id}`, change))
 
 const setImage = (file: File) =>
-	attempt(async () => api("POST", `/products/${id.value}/thumbnail`, { image: await readImage(file) }))
-async function linkAvatars(names: string[]) {
-	const added = names.filter((n) => !linked.value.includes(n))
-	const dropped = linked.value.filter((n) => !names.includes(n))
-	await attempt(async () => {
-		for (const name of added) await api("POST", "/avatar-links", { name, productId: id.value })
-		for (const name of dropped) await api("POST", "/avatar-links", { name, productId: null })
-	})
-}
+	attempt(async () => api("POST", `/products/${id.value}/thumbnail`, { image: await toThumbnail(file) }))
 async function separate() {
 	if (!(await ask("移行を解除し、移行元の商品を一覧に戻します。引き継いだ情報は残ります。", "解除"))) return
 	await attempt(() => api("POST", `/products/${id.value}/source`, { sourceId: null }), "移行を解除しました。")
@@ -62,12 +38,13 @@ async function separate() {
 </script>
 
 <template>
-	<label class="thumb large" :class="{ none: !detail.product.thumbnail, blur: isBlurred(detail.product) }">
-		<img v-if="detail.product.thumbnail" :src="`/api/thumbnails/${detail.product.thumbnail}`" alt="" /><span v-else
-			>画像を選択</span
-		>
-		<ImageInput @choose="setImage" />
-	</label>
+	<ThumbPicker
+		class="large"
+		:src="thumbUrl(detail.product.thumbnail)"
+		:blur="isBlurred(detail.product)"
+		label="画像を選択"
+		@choose="setImage"
+	/>
 	<div class="props">
 		<FieldRow inline label="ショップ" tip="販売元の名前です。検索と並べ替えに使用します。"
 			><DraftInput
@@ -93,27 +70,21 @@ async function separate() {
 				>
 			</div></FieldRow
 		>
-		<FieldRow inline label="フォルダ" tip="商品の保管場所です。左の一覧で選択すると、内部の商品のみを表示します。"
+		<FieldRow inline label="フォルダ" :tip="FOLDER_TIP"
 			><SelectField
 				variant="ghost"
 				:items="folders"
 				:model-value="detail.product.folderId"
 				@update:model-value="patch({ folderId: $event })"
 		/></FieldRow>
-		<FieldRow
-			inline
-			label="種類"
-			tip="アバター、衣装などの分類です。一覧の上にあるタブでの絞り込みに使用します。項目の追加、編集、削除は設定で行ってください。"
+		<FieldRow inline label="種類" :tip="CATEGORY_TIP"
 			><SelectField
 				variant="ghost"
 				:items="kinds"
 				:model-value="detail.product.categoryId"
 				@update:model-value="patch({ categoryId: $event })"
 		/></FieldRow>
-		<FieldRow
-			inline
-			label="タグ"
-			tip="分類用の自由な語句です。入力して Enter で追加してください。複数設定が可能で、左の一覧と検索での絞り込みに使用します。"
+		<FieldRow inline label="タグ" :tip="TAG_TIP"
 			><TagInput
 				variant="ghost"
 				:model-value="detail.product.tags"
@@ -121,36 +92,23 @@ async function separate() {
 				:suggestions="tagNames"
 				@update:model-value="patch({ tags: $event })"
 		/></FieldRow>
+		<FieldRow v-if="hints.length" inline label="BOOTH のタグ" :tip="BOOTH_TAG_TIP"
+			><HintButtons :items="hints" @add="patch({ tags: [...detail.product.tags, ...$event] })"
+		/></FieldRow>
 		<FieldRow
-			v-if="hints.length"
-			inline
-			label="BOOTH のタグ"
-			tip="商品ページから取得したタグです。検索の対象に含まれます。クリックすると、自分のタグに追加します。"
-			><div class="hints">
-				<UButton
-					v-for="t in hints"
-					:key="t"
-					variant="link"
-					class="text-muted"
-					@click="patch({ tags: [...detail.product.tags, t] })"
-					>＋{{ t }}</UButton
-				>
-			</div></FieldRow
-		>
-		<FieldRow
+			v-if="isAvatar(detail.product.categoryId) || linked.length"
 			inline
 			label="アバター名"
-			tip="この商品自体がアバターの場合に、その名前を入力してください。入力した名前は衣装などの「対応アバター」の候補に追加されます。"
+			:tip="AVATAR_NAME_TIP"
 			><TagInput
 				variant="ghost"
 				:model-value="linked"
 				label="アバター名"
-				placeholder="アバターの商品のみ"
 				:suggestions="avatarNames"
-				@update:model-value="linkAvatars"
+				@update:model-value="attempt(() => linkAvatars(id, $event))"
 		/></FieldRow>
 		<FieldRow
-			v-if="detail.product.kind === 'manual' && !detail.packages.length"
+			v-if="takes && detail.product.kind === 'manual' && !detail.packages.length"
 			inline
 			label="対応アバター"
 			:tip="AVATAR_TIP"
@@ -162,7 +120,7 @@ async function separate() {
 				@update:model-value="organize([id], { addAvatars: $event }, '対応アバターを追加しました。')"
 		/></FieldRow>
 		<template v-if="detail.index">
-			<FieldRow inline label="対応アバター" :tip="AVATAR_INDEX_TIP"
+			<FieldRow v-if="takes" inline label="対応アバター" :tip="AVATAR_INDEX_TIP"
 				><TagInput
 					variant="ghost"
 					:model-value="avatars"
@@ -200,7 +158,7 @@ async function separate() {
 				><p class="note fact">{{ detail.index.fingerprint }}</p></FieldRow
 			>
 		</template>
-		<FieldRow inline label="メモ" tip="自分用の記録です。検索の対象になり、VCC・ALCOM には表示されません。"
+		<FieldRow inline label="メモ" :tip="NOTE_TIP"
 			><DraftInput
 				area
 				autoresize
@@ -214,7 +172,7 @@ async function separate() {
 			<CheckField
 				:model-value="detail.product.adult"
 				label="R-18 の商品"
-				tip="設定の「R-18 の商品の画像をぼかす」が有効な場合、一覧と詳細の画像をぼかします。"
+				:tip="ADULT_TIP"
 				@update:model-value="patch({ adult: $event })"
 			/>
 			<CheckField
@@ -254,7 +212,7 @@ async function separate() {
 					@change="patchPackage(pkg.id, { name: $event })"
 			/></FieldRow>
 			<template v-if="!pkg.shared">
-				<FieldRow inline label="対応アバター" :tip="AVATAR_TIP"
+				<FieldRow v-if="takes" inline label="対応アバター" :tip="AVATAR_TIP"
 					><TagInput
 						variant="ghost"
 						:model-value="pkg.avatars"
@@ -267,23 +225,11 @@ async function separate() {
 					inline
 					label="候補"
 					tip="商品名と BOOTH のタグから検出したアバターです。クリックすると追加します。"
-					><div class="hints">
-						<UButton
-							v-for="a in avatarHints"
-							:key="a"
-							variant="link"
-							class="text-muted"
-							@click="patchPackage(pkg.id, { avatars: [...pkg.avatars, a] })"
-							>＋{{ a }}</UButton
-						><UButton
-							v-if="avatarHints.length > 1"
-							variant="link"
-							class="text-muted"
-							@click="patchPackage(pkg.id, { avatars: [...pkg.avatars, ...avatarHints] })"
-							>すべて追加</UButton
-						>
-					</div></FieldRow
-				>
+					><HintButtons
+						:items="avatarHints"
+						all
+						@add="patchPackage(pkg.id, { avatars: [...pkg.avatars, ...$event] })"
+				/></FieldRow>
 				<div v-if="detail.packages.length > 1 || !pkg.published" class="checks">
 					<CheckField
 						:model-value="pkg.published"

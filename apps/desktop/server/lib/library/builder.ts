@@ -62,7 +62,7 @@ export class ReleaseBuilder {
 			vpmName: pkg.vpmName,
 			packageName: pkg.name,
 			shared: pkg.shared,
-			avatars: pkg.avatars,
+			avatars: this.lib.labels.takesAvatars(product.categoryId) ? pkg.avatars : [],
 			product: product.name,
 			shop: product.shop,
 			label: release.label,

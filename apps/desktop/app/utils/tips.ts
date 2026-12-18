@@ -10,3 +10,18 @@ export const SLUG_RULE = "半角の英小文字、数字、ハイフンで入力
 export const SLUG_CREATE_TIP = `公開 URL とパッケージ ID に使用する名前です。${SLUG_RULE}空欄の場合は自動で設定します。公開後の変更は購入者に影響します。`
 export const SLUG_EDIT_TIP = `公開 URL に含まれる名前です。${SLUG_RULE}公開後の変更は購入者に影響します。`
 export const SELLER_VARIANT_AVATAR_TIP = `${AVATAR_SELLER_TIP}変更の反映には書き出しと公開が必要です。`
+export const FOLDER_TIP = "商品の保管場所です。左の一覧で選択すると、内部の商品のみを表示します。"
+export const CATEGORY_TIP =
+	"アバター、衣装などの分類です。一覧の上にあるタブでの絞り込みに使用します。項目の追加、編集、削除は設定で行ってください。"
+export const TAG_TIP =
+	"分類用の自由な語句です。入力して Enter で追加してください。複数設定が可能で、左の一覧と検索での絞り込みに使用します。"
+export const BOOTH_TAG_TIP =
+	"商品ページから取得したタグです。検索の対象に含まれます。クリックすると、自分のタグに追加します。"
+export const NOTE_TIP = "自分用の記録です。検索の対象になり、VCC・ALCOM には表示されません。"
+export const ADULT_TIP = "設定の「R-18 の商品の画像をぼかす」が有効な場合、一覧と詳細の画像をぼかします。"
+export const AVATAR_NAME_TIP =
+	"この商品のアバターの名前です。入力した名前は衣装などの「対応アバター」の候補に追加されます。"
+export const AVATAR_SCOPE_TIP =
+	"種類ごとに、入力する項目が変わります。「アバター用」は対応アバター、「アバター本体」はアバター名を入力します。「対象なし」はどちらも入力しません。"
+export const PACKAGE_TIP = "VCC・ALCOM に表示される単位です。"
+export const DEPS_TIP = "lilToon など、動作に必要なパッケージです。Packages 導入時に同時に追加されます。"

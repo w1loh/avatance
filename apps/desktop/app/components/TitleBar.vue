@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { state, listed } = useSync()
+const { state, products } = useSync()
 const { view, go } = useNav()
 const { query, scope, filters, avatarAliases, toggle: toggleFilter } = useFilters()
 const { name: themeName, icon: themeIcon, nextName, toggle } = useTheme()
@@ -29,7 +29,7 @@ type Suggestion = { kind: string; name: string; pick: () => void }
 const suggestions = computed<Suggestion[]>(() => {
 	const text = foldText(query.value.trim())
 	if (!text || !state.value) return []
-	const live = listed.value.filter((p) => !p.deletedAt)
+	const live = products.value.filter((p) => !p.deletedAt)
 	const facet = (key: "avatars" | "tags" | "shops") =>
 		[...new Set(live.flatMap((p) => (key === "shops" ? [p.shop].filter(Boolean) : p[key])))]
 			.filter((name) => !filters[key].includes(name))

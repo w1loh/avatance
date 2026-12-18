@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Definition } from "~~/shared/types"
+import type { AvatarScope, Definition } from "~~/shared/types"
 
 const props = defineProps<{ kind: "categories" | "tags"; label: string }>()
 const { state } = useSync()
@@ -41,6 +41,9 @@ async function rename(item: Definition, value: string) {
 function setIcon(item: Definition, icon: string) {
 	return attempt(() => api("PATCH", `/tags/${item.id}`, { name: item.name, icon }))
 }
+function setScope(item: Definition, avatarScope: AvatarScope) {
+	return attempt(() => api("PATCH", `/categories/${item.id}`, { name: item.name, avatarScope }))
+}
 async function remove(item: Definition) {
 	const used = count(item)
 	if (
@@ -63,7 +66,7 @@ async function remove(item: Definition) {
 </script>
 
 <template>
-	<div class="definitions">
+	<div class="definitions" :class="{ scoped: kind === 'categories' }">
 		<ul v-if="state![kind].length">
 			<li v-for="item in state![kind]" :key="item.id">
 				<IconPicker
@@ -81,6 +84,15 @@ async function remove(item: Definition) {
 					:aria-label="`${label}「${item.name}」の名前`"
 					@change="rename(item, $event)"
 					@keydown.enter="!isComposing($event) && ($event.target as HTMLElement).blur()"
+				/>
+				<SelectField
+					v-if="item.avatarScope"
+					variant="ghost"
+					class="w-32 flex-none"
+					:items="AVATAR_SCOPES"
+					:model-value="item.avatarScope"
+					:aria-label="`${label}「${item.name}」の対象`"
+					@update:model-value="setScope(item, $event)"
 				/>
 				<small>{{ count(item) }}件</small>
 				<UButton

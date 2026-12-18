@@ -29,7 +29,7 @@ const packages = computed(
 				foldText(`${p.displayName} ${p.id}`).includes(foldText(query.value.trim())),
 		) ?? [],
 )
-const owned = computed(() => state.value!.products.filter((p) => !p.deletedAt && !p.pending))
+const owned = computed(() => state.value!.products.filter((p) => !p.deletedAt))
 const linkedByShop = computed(() => {
 	const counts = new Map<string, number>()
 	for (const p of owned.value) if (p.published) counts.set(p.shop, (counts.get(p.shop) ?? 0) + 1)

@@ -134,6 +134,5 @@ export class Sharing {
 			now(),
 		)
 		release.files.forEach((file, i) => this.lib.releases.addFile(release.id, file, i))
-		this.lib.run("UPDATE products SET registered = 1 WHERE id = ?", pkg.productId)
 	}
 }

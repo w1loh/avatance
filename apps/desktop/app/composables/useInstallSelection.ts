@@ -32,7 +32,7 @@ export function useInstallSelection() {
 		)
 		return state
 			.value!.products.filter(
-				(p) => !p.pending && !p.deletedAt && !taken.has(p.id) && (p.latestLabel !== null || indexed.has(p.id)),
+				(p) => !p.deletedAt && !taken.has(p.id) && (p.latestLabel !== null || indexed.has(p.id)),
 			)
 			.map((p) => ({ label: p.name, value: p.id, description: p.shop || undefined }))
 	})

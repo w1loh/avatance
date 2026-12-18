@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Product } from "~~/shared/types"
 
-defineProps<{ product?: Product; name: string; note?: string }>()
+defineProps<{ product?: Pick<Product, "thumbnail" | "categoryId" | "adult"> | null; name: string; note?: string }>()
 </script>
 
 <template>
@@ -9,7 +9,7 @@ defineProps<{ product?: Product; name: string; note?: string }>()
 		<span class="thumb small" :class="{ blur: isBlurred(product) }"
 			><img
 				v-if="product?.thumbnail"
-				:src="`/api/thumbnails/${product.thumbnail}`"
+				:src="thumbUrl(product.thumbnail)!"
 				alt=""
 				loading="lazy"
 				draggable="false" /><UIcon v-else :name="categoryIcon(product?.categoryId ?? null)"

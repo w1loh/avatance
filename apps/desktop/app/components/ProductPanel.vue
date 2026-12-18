@@ -6,7 +6,7 @@ const { product } = useSync()
 const { selected, panelTab } = useNav()
 const { releaseRequest } = useRequests()
 const { attempt } = useNotice()
-const { trash, restore, purge } = useProductActions()
+const { trash, restore, purge, exclude } = useProductActions()
 const { ask } = useModals()
 const { data: detail } = useLive(() => api<ProductDetail>("GET", `/products/${props.id}`), {
 	domains: ["library", "indexes", "projects"],
@@ -49,9 +49,8 @@ function rename(event: KeyboardEvent) {
 	;(event.target as HTMLElement).blur()
 }
 async function ignore() {
-	if (!(await ask("この商品を一覧から除外し、今後のダウンロードも登録対象外とします。", "除外"))) return
-	if ((await attempt(() => api("POST", `/products/${shown.value}/ignore`), "今後の登録対象から除外しました。")).ok)
-		selected.value = null
+	const { boothItemId, name } = detail.value!.product
+	if (await exclude(boothItemId!, name)) selected.value = null
 }
 async function removeIndexed() {
 	if (

@@ -1,5 +1,5 @@
 import type { Readable } from "node:stream"
-import { Sha256 } from "@avatance/shared"
+import { BoothId, Sha256 } from "@avatance/shared"
 import type { H3Event } from "h3"
 import { z } from "zod"
 import { Id } from "../lib/ids"
@@ -20,7 +20,7 @@ export const IMAGE_TYPES: Record<string, string> = {
 	bmp: "image/bmp",
 }
 export const param = (event: H3Event, name = "id"): string =>
-	(name === "hash" ? Sha256 : Id).parse(getRouterParam(event, name))
+	(name === "hash" ? Sha256 : name === "itemId" ? BoothId : Id).parse(getRouterParam(event, name))
 export const progressAfter = (event: H3Event): number =>
 	z.coerce.number().int().min(0).default(0).parse(getQuery(event).after)
 export const attachment = (event: H3Event, type: string, name: string): void =>

@@ -8,6 +8,9 @@ async function update() {
 	maximized.value = (await call("is_maximized")) === true
 }
 
+export const invokeApp = <T>(command: string, args?: Record<string, unknown>): Promise<T> | null =>
+	invoke ? invoke(command, args) : null
+
 export const setWindowTheme = (value: string | null) => call("set_theme", { value })
 
 const EDITABLE = "input:not([type=checkbox], [type=file]), textarea"

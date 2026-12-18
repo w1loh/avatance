@@ -1,4 +1,4 @@
-import { Deps, Sha256 } from "@avatance/shared"
+import { BoothId, Deps, Sha256 } from "@avatance/shared"
 import { z } from "zod"
 import { MAIN_PACKAGE } from "../../../shared/types"
 import { Id } from "../ids"
@@ -40,7 +40,9 @@ export const DraftInput = z.object({
 			name: z.string().trim().min(1).max(300),
 			shop: z.string().trim().max(200).default(""),
 			url: ProductUrl.default(""),
+			boothItemId: BoothId.nullable().default(null),
 		})
+		.extend(ProductPatch.pick({ folderId: true, categoryId: true, tags: true, adult: true, note: true }).shape)
 		.optional(),
 	packageId: Id.optional(),
 	packageName: z.string().trim().min(1).max(200).default(MAIN_PACKAGE),
@@ -59,3 +61,4 @@ export const DraftInput = z.object({
 		.max(200),
 })
 export type DraftInput = z.input<typeof DraftInput>
+export type DraftProduct = NonNullable<z.output<typeof DraftInput>["product"]>

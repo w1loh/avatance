@@ -120,9 +120,7 @@ describe(".avatance の登録", () => {
 		subscriptions.receive(card(), item)
 		expect(subscriptions.list()[0]!.item).toEqual({ name: "冬の衣装", shop: "ショップA" })
 		const id = await subscriptions.accept(NAME)
-		expect(lib.products.list()).toMatchObject([
-			{ id, kind: "indexed", shop: "ショップA", boothItemId: "10", pending: false },
-		])
+		expect(lib.products.list()).toMatchObject([{ id, kind: "indexed", shop: "ショップA", boothItemId: "10" }])
 	})
 	it("取り消した場合は何も残さない", async () => {
 		const item = { itemId: "10", name: "冬の衣装", shop: "ショップA" }

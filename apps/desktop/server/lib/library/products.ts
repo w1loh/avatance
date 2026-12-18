@@ -7,14 +7,12 @@ import { UserError } from "../errors"
 import { newId } from "../ids"
 import { now } from "../time"
 import type { ProductPatch } from "./inputs"
-import { AVAILABLE_INDEX, highest, latestRelease, MIGRATED, PLACEHOLDER, releaseLabel } from "./rules"
+import { AVAILABLE_INDEX, highest, latestRelease, MIGRATED, releaseLabel, TAKES_AVATARS } from "./rules"
 
 export const detailsOf = (row: Row): BoothDetails => {
 	const saved = row.details ? JSON.parse(row.details) : {}
 	return { category: saved.category ?? "", tags: saved.tags ?? [], options: saved.options ?? [], adult: saved.adult }
 }
-
-const IDENTITY = ["name", "shop", "url", "note"] as const
 
 const grouped = (rows: Row[], key = "product_id") => {
 	const map = new Map<string, Row[]>()
@@ -32,7 +30,6 @@ export interface NewProduct {
 	url?: string
 	kind?: "manual" | "indexed"
 	boothItemId?: string | null
-	registered?: boolean
 }
 
 export interface BulkEdit {
@@ -98,8 +95,9 @@ export class Products {
 		)
 		const avatars = grouped(
 			this.lib
-				.all(`SELECT p.product_id, v.name FROM package_avatars a JOIN avatars v ON v.id = a.avatar_id JOIN packages p ON p.id = a.package_id
-        UNION SELECT product_id, v.name FROM product_avatars JOIN avatars v ON v.id = avatar_id ORDER BY 2`),
+				.all(`SELECT x.product_id, x.name FROM (SELECT p.product_id, v.name FROM package_avatars a JOIN avatars v ON v.id = a.avatar_id JOIN packages p ON p.id = a.package_id
+        UNION SELECT product_id, v.name FROM product_avatars JOIN avatars v ON v.id = avatar_id) x JOIN products d ON d.id = x.product_id
+        WHERE ${TAKES_AVATARS} ORDER BY 2`),
 		)
 		const files = grouped(
 			this.lib
@@ -108,9 +106,7 @@ export class Products {
 		)
 		const packages = grouped(this.lib.all("SELECT product_id FROM packages"))
 		return this.lib
-			.all(
-				`SELECT d.*, (${PLACEHOLDER}) pending FROM products d WHERE ignored = 0 AND NOT (${MIGRATED}) ORDER BY created_at DESC, rowid DESC`,
-			)
+			.all(`SELECT d.* FROM products d WHERE NOT (${MIGRATED}) ORDER BY created_at DESC, rowid DESC`)
 			.map((row) => {
 				const live = releases(row.id)
 					.filter((r) => r.deleted_at === null)
@@ -134,7 +130,6 @@ export class Products {
 					latestAt: latest?.finalizedAt ?? null,
 					files: files(row.id).map((f) => f.name),
 					packageCount: packages(row.id).length,
-					pending: !!row.pending,
 					hasDraft: live.some((r) => r.state === "draft"),
 					hasError: top?.alcom === 0 || live.some((r) => r.builtError),
 				}
@@ -144,14 +139,13 @@ export class Products {
 	create(input: NewProduct): string {
 		const id = newId()
 		this.lib.run(
-			"INSERT INTO products (id, kind, name, shop, url, booth_item_id, registered, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			"INSERT INTO products (id, kind, name, shop, url, booth_item_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
 			id,
 			input.kind ?? "manual",
 			input.name,
 			input.shop ?? "",
 			input.url ?? "",
 			input.boothItemId ?? null,
-			Number(input.registered ?? true),
 			now(),
 		)
 		return id
@@ -177,8 +171,6 @@ export class Products {
 				next.categoryId,
 				id,
 			)
-			if (IDENTITY.some((key) => patch[key] !== undefined))
-				this.lib.run("UPDATE products SET registered = 1 WHERE id = ? AND registered = 0", id)
 			if (patch.tags) this.setTags(id, patch.tags)
 		})
 	}
@@ -214,8 +206,8 @@ export class Products {
 
 	countStale(before: string): number {
 		return this.lib.one(
-			`SELECT COUNT(*) n FROM products d WHERE kind = 'manual' AND ignored = 0 AND deleted_at IS NULL
-      AND NOT (${MIGRATED}) AND NOT (${PLACEHOLDER}) AND COALESCE(checked_at, created_at) < ?`,
+			`SELECT COUNT(*) n FROM products d WHERE kind = 'manual' AND deleted_at IS NULL
+      AND NOT (${MIGRATED}) AND COALESCE(checked_at, created_at) < ?`,
 			before,
 		)!.n
 	}
@@ -225,10 +217,15 @@ export class Products {
 	}
 
 	async drop(id: string): Promise<void> {
-		const row = this.lib.one("SELECT thumbnail FROM products WHERE id = ?", id)
+		const row = this.lib.one("SELECT * FROM products WHERE id = ?", id)
 		if (!row) return
-		this.lib.run("DELETE FROM products WHERE id = ?", id)
-		await this.lib.thumbnails.discard(row.thumbnail)
+		const handedBack = transaction(this.lib.db, () => {
+			const moved = this.lib.booth.moveBack(row)
+			this.lib.run("DELETE FROM products WHERE id = ?", id)
+			return moved
+		})
+		if (!handedBack) await this.lib.thumbnails.discard(row.thumbnail)
+		await this.lib.booth.dropAbandoned(row.booth_item_id)
 	}
 
 	async purge(id: string): Promise<void> {

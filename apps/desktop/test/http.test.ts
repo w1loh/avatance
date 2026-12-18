@@ -375,7 +375,11 @@ describe.skipIf(!existsSync(join(ROOT, ".output/server/index.mjs")))("サーバ�
 		})
 		const state = await api("GET", "/state")
 		expect(state.inbox.map((f: any) => f.name)).toEqual(["kept.zip", "material.zip", "outside.zip"])
-		expect(state.products.find((p: any) => p.name === "素材").checkedAt).toBeTruthy()
+		expect(state.products.find((p: any) => p.name === "素材")).toBeUndefined()
+		expect(state.inbox.find((f: any) => f.name === "material.zip").suggestion).toMatchObject({
+			name: "素材",
+			booth: { itemId: product.itemId },
+		})
 	})
 
 	it("保存先を移しても内容が残る", async () => {

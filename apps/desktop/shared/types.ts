@@ -124,8 +124,18 @@ export interface SourceFile {
 	inspection: Inspection
 }
 
+export interface BoothSuggestion {
+	itemId: string
+	shop: string
+	url: string
+	thumbnail: string | null
+	categoryId: string | null
+	tags: string[]
+	adult: boolean
+}
 export interface Suggestion {
 	productId: string | null
+	booth: BoothSuggestion | null
 	packageId: string | null
 	name: string
 	label: string
@@ -214,7 +224,6 @@ export interface Product {
 }
 
 export interface ProductSummary extends Product {
-	pending: boolean
 	avatars: string[]
 	latestLabel: string | null
 	latestAt: string | null
@@ -224,7 +233,6 @@ export interface ProductSummary extends Product {
 	hasError: boolean
 }
 
-export const AVATAR_CATEGORY = "0000000000000001"
 export const GENERIC_AVATAR = "汎用"
 export const FAVORITES = "0000000000000001"
 export const LABEL_ICONS = {
@@ -277,10 +285,13 @@ export const LABEL_ICONS = {
 	lock: "鍵",
 	eye: "目",
 } as const
+export type AvatarScope = "self" | "wearable" | "none"
+export const DEFAULT_AVATAR_SCOPE: AvatarScope = "wearable"
 export interface Definition {
 	id: string
 	name: string
 	icon?: string
+	avatarScope?: AvatarScope
 }
 export interface Avatar extends Definition {
 	aliases: string[]
@@ -468,6 +479,7 @@ export interface Settings {
 export interface UpdateInfo {
 	latest: string | null
 	newer: boolean
+	notes: string | null
 }
 
 export const AUTHOR_LINKS = {

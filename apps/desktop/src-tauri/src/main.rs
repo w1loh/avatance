@@ -23,6 +23,7 @@ use tauri::{
     WindowEvent,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_updater::UpdaterExt;
 
 const ORIGIN: &str = "http://127.0.0.1:47610";
 
@@ -63,6 +64,44 @@ fn start_server(app: &AppHandle, token: &str) -> std::io::Result<Child> {
         command.creation_flags(0x0800_0000);
     }
     command.spawn()
+}
+
+fn stop_server(app: &AppHandle) {
+    let child = app.state::<Server>().0.lock().unwrap().take();
+    if let Some(mut child) = child {
+        drop(child.stdin.take());
+        let limit = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < limit && matches!(child.try_wait(), Ok(None)) {
+            thread::sleep(Duration::from_millis(50));
+        }
+        let _ = child.kill();
+    }
+}
+
+fn failed<E: std::fmt::Display>(message: &'static str) -> impl FnOnce(E) -> String {
+    move |error| format!("{message}（{error}）")
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    let handle = app.clone();
+    let updater = app
+        .updater_builder()
+        .on_before_exit(move || {
+            save_theme(&handle);
+            stop_server(&handle);
+        })
+        .build()
+        .map_err(failed("更新を準備できません。"))?;
+    let update = updater
+        .check()
+        .await
+        .map_err(failed("更新情報を取得できません。時間をおいて再度実行してください。"))?
+        .ok_or_else(|| "新しいバージョンはありません。".to_string())?;
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(failed("更新をダウンロードできません。時間をおいて再度実行してください。"))
 }
 
 fn theme_file(app: &AppHandle) -> Option<PathBuf> {
@@ -270,6 +309,8 @@ fn main() {
             MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
         ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![install_update])
         .manage(Server(Mutex::new(None)))
         .manage(Pending(Mutex::new(cards(std::env::args()))))
         .setup(|app| {
@@ -345,15 +386,7 @@ fn main() {
 
     app.run(|app, event| {
         if let RunEvent::Exit = event {
-            let child = app.state::<Server>().0.lock().unwrap().take();
-            if let Some(mut child) = child {
-                drop(child.stdin.take());
-                let limit = Instant::now() + Duration::from_secs(5);
-                while Instant::now() < limit && matches!(child.try_wait(), Ok(None)) {
-                    thread::sleep(Duration::from_millis(50));
-                }
-                let _ = child.kill();
-            }
+            stop_server(app);
         }
     });
 }

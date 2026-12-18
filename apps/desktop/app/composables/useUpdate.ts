@@ -2,6 +2,7 @@ import type { UpdateInfo } from "~~/shared/types"
 
 const info = ref<UpdateInfo | null>(null)
 const checking = ref(false)
+const installing = ref(false)
 let started = false
 let manual = false
 
@@ -9,6 +10,25 @@ export function useUpdate() {
 	const { toast, tryRead, attempt } = useNotice()
 	const open = () => attempt(() => api("POST", "/update/open"))
 
+	async function install() {
+		if (installing.value) return
+		const run = invokeApp<void>("install_update")
+		if (!run) return open()
+		installing.value = true
+		toast(
+			"新しいバージョンをダウンロードしています。Windows の確認画面で許可すると、インストール後に Avatance を再起動します。",
+		)
+		try {
+			await run
+		} catch (error) {
+			toast(typeof error === "string" ? error : "更新できません。", true, {
+				label: "ダウンロードページを開く",
+				run: open,
+			})
+		} finally {
+			installing.value = false
+		}
+	}
 	async function check() {
 		manual = true
 		checking.value = true
@@ -23,11 +43,8 @@ export function useUpdate() {
 		if (manual || !result) return
 		info.value = result
 		if (result.newer)
-			toast(`新しいバージョン ${result.latest} があります。`, false, {
-				label: "ダウンロードページを開く",
-				run: open,
-			})
+			toast(`新しいバージョン ${result.latest} があります。`, false, { label: "更新する", run: install })
 	}
 
-	return { info, checking, check, startup, open }
+	return { info, checking, installing, check, startup, install }
 }

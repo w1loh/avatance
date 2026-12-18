@@ -35,9 +35,9 @@ it("バージョンを数値で比較する", () => {
 
 it("新しいバージョンを検出し、公開ページの URL を返す", async () => {
 	fetchJson.mockResolvedValue(release("v99.0.0"))
-	expect(await checkUpdate(true)).toEqual({ latest: "99.0.0", newer: true })
+	expect(await checkUpdate(true)).toEqual({ latest: "99.0.0", newer: true, notes: null })
 	expect(releaseUrl()).toBe("https://github.com/w1loh/avatance/releases/tag/v99.0.0")
-	expect(await checkUpdate()).toEqual({ latest: "99.0.0", newer: true })
+	expect(await checkUpdate()).toEqual({ latest: "99.0.0", newer: true, notes: null })
 	expect(fetchJson).toHaveBeenCalledTimes(1)
 })
 
@@ -58,7 +58,15 @@ it("同じバージョンと未公開は新しいバージョンとしない", a
 	expect(() => releaseUrl()).toThrow("新しいバージョンはありません。")
 	later(2 * 60 * 1000)
 	fetchJson.mockResolvedValue(new UserError("更新情報が公開されていません（HTTP 404）。", 404))
-	expect(await checkUpdate(true)).toEqual({ latest: null, newer: false })
+	expect(await checkUpdate(true)).toEqual({ latest: null, newer: false, notes: null })
+})
+
+it("リリースノートの改行をそろえ、空のものは返さない", async () => {
+	fetchJson.mockResolvedValue({ ...release("v99.0.0"), body: "## 修正\r\n\r\n- A\r\n" })
+	expect((await checkUpdate(true)).notes).toBe("## 修正\n\n- A")
+	later(2 * 60 * 1000)
+	fetchJson.mockResolvedValue({ ...release("v99.0.0"), body: "  " })
+	expect((await checkUpdate(true)).notes).toBeNull()
 })
 
 it("想定外の応答は受け付けない", async () => {
