@@ -64,7 +64,7 @@ export default (route: Route) => {
 		if (!url) throw new UserError("URL が登録されていません。")
 		openUrl(url)
 	})
-	route("post", "/products/:id/ignore", (event) => useApp().lib.booth.ignore(param(event)))
+	route("post", "/booth/:itemId/ignore", (event) => useApp().lib.booth.ignore(param(event, "itemId")))
 	route("delete", "/products/:id", (event) => useApp().lib.products.purge(param(event)))
 	route("post", "/products/bulk", async (event) => {
 		const { ids, trash, addTags, removeTags, addAvatars, ...patch } = z

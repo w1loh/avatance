@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { isPlainVersion, normalizeVersion } from "@avatance/shared"
-import { FIRST_VERSION, MAIN_PACKAGE } from "~~/shared/types"
+import { type BoothSuggestion, FIRST_VERSION, MAIN_PACKAGE } from "~~/shared/types"
 
 const props = defineProps<{ hashes: string[] }>()
 const { state, manual, avatarNames, refresh } = useSync()
@@ -15,6 +15,7 @@ interface Row {
 	use: boolean
 	productId: string
 	name: string
+	booth: BoothSuggestion | null
 	label: string
 	version: string
 	vpm: boolean
@@ -29,13 +30,14 @@ const groups = new Map<string, Row>()
 for (const hash of props.hashes) {
 	const file = byHash.get(hash)
 	if (!file) continue
-	const { productId, packageId, name, label, version, avatars, packageName } = file.suggestion
+	const { productId, booth, packageId, name, label, version, avatars, packageName } = file.suggestion
 	const key = file.inspection.vpm ? hash : [productId ?? name, packageId, packageName, version].join("\n")
 	const row = groups.get(key) ?? {
 		key,
 		use: !file.inspection.error,
 		productId: productId ?? "",
 		name,
+		booth,
 		label,
 		version: version || (productId ? "" : FIRST_VERSION),
 		vpm: !!file.inspection.vpm,
@@ -73,7 +75,7 @@ async function run(unbuilt = false) {
 			const known = row.productId || created.get(row.name)
 			if (!row.releaseId) {
 				const { id, productId } = await api<{ id: string; productId: string }>("POST", "/releases", {
-					...(known ? { productId: known } : { product: { name: row.name } }),
+					...(known ? { productId: known } : { product: newProduct(row.name, row.booth) }),
 					label: releaseTitle(row),
 					version: row.version,
 					packageName: row.vpm

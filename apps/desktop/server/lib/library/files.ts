@@ -1,7 +1,14 @@
 import type { Readable } from "node:stream"
-import { avatarDetector, guessName, nameKey } from "@avatance/shared"
+import { avatarDetector, guessName, itemUrl, nameKey } from "@avatance/shared"
 import type { Library } from "."
-import { AVATAR_CATEGORY, type Inspection, MAIN_PACKAGE, type SourceFile, type Suggestion } from "../../../shared/types"
+import {
+	AVATAR_CATEGORY,
+	type BoothSuggestion,
+	type Inspection,
+	MAIN_PACKAGE,
+	type SourceFile,
+	type Suggestion,
+} from "../../../shared/types"
 import { type Row, transaction } from "../db"
 import { UserError } from "../errors"
 import { inspectFile } from "../inspect"
@@ -86,7 +93,7 @@ export class Files {
 
 	inbox(): (SourceFile & { suggestion: Suggestion })[] {
 		const products = this.lib.all(
-			`SELECT id, name, booth_item_id, category_id, details FROM products d WHERE deleted_at IS NULL AND ignored = 0 AND kind = 'manual' AND NOT (${MIGRATED})`,
+			`SELECT id, name, booth_item_id, category_id, details FROM products d WHERE deleted_at IS NULL AND kind = 'manual' AND NOT (${MIGRATED})`,
 		)
 		const byId = new Map(products.map((p) => [p.id, p]))
 		const byItem = new Map(products.map((p) => [p.booth_item_id, p]))
@@ -119,6 +126,11 @@ export class Files {
       WHERE name IN (SELECT name FROM source_files f WHERE ${UNSORTED}) GROUP BY name HAVING COUNT(DISTINCT item_id) = 1`)
 				.map((row) => [row.name as string, row.item_id as string]),
 		)
+		const boothItems = new Map(
+			this.lib
+				.all("SELECT * FROM booth_items WHERE ignored = 0")
+				.map((row) => [row.item_id as string, this.boothRow(row)] as const),
+		)
 		const detect = avatarDetector(this.lib.avatars.list())
 		const candidates = new Map<string, string[]>()
 		const candidatesOf = (product: Row | undefined) => {
@@ -134,7 +146,8 @@ export class Files {
 			const same = known.get(key)
 			const itemId = file.boothItemId ?? items.get(file.name) ?? null
 			const product = (itemId && byItem.get(itemId)) || (same && byId.get(same.productId)) || byName.get(key)
-			const candidates = candidatesOf(product)
+			const item = product ? undefined : boothItems.get(itemId ?? "")
+			const candidates = candidatesOf(product ?? item?.row)
 			const named = detect([file.name.replace(/\.[a-z0-9]+$/i, "")])
 			const existing = same && same.productId === product?.id ? packages.get(same.packageId) : undefined
 			return {
@@ -145,13 +158,31 @@ export class Files {
 						existing?.name ??
 						(named.length === 1 && candidates.length > 1 ? `${named[0]}用` : MAIN_PACKAGE),
 					productId: product?.id ?? null,
+					booth: item?.booth ?? null,
 					packageId: existing ? same!.packageId : null,
-					name: product?.name ?? guess.base,
+					name: product?.name ?? item?.row.name ?? guess.base,
 					label: guess.label ?? "",
 					version: file.inspection.vpm?.version ?? guess.version ?? "",
 				},
 			}
 		})
+	}
+
+	private boothRow(row: Row): { row: Row; booth: BoothSuggestion } {
+		const details = detailsOf(row)
+		const categoryId = this.lib.labels.fromBooth(details.category)
+		return {
+			row: { ...row, id: `booth:${row.item_id}`, category_id: categoryId },
+			booth: {
+				itemId: row.item_id,
+				shop: row.shop,
+				url: itemUrl(row.item_id),
+				thumbnail: row.thumbnail,
+				categoryId,
+				tags: details.tags,
+				adult: !!details.adult,
+			},
+		}
 	}
 
 	candidates(product: Row | undefined, detect: (texts: string[]) => string[]): string[] {

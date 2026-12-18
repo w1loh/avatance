@@ -59,4 +59,10 @@ async function deleteFiles(hashes: string[]) {
 	)
 }
 
-export const useProductActions = () => ({ check, organize, restore, trash, purge, deleteFiles })
+async function exclude(itemId: string, name: string) {
+	if (!(await useModals().ask(`「${name}」を除外し、今後のダウンロードも登録対象外とします。`, "除外"))) return false
+	return (await useNotice().attempt(() => api("POST", `/booth/${itemId}/ignore`), "今後の登録対象から除外しました。"))
+		.ok
+}
+
+export const useProductActions = () => ({ check, organize, restore, trash, purge, deleteFiles, exclude })

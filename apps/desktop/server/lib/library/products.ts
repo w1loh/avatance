@@ -7,14 +7,12 @@ import { UserError } from "../errors"
 import { newId } from "../ids"
 import { now } from "../time"
 import type { ProductPatch } from "./inputs"
-import { AVAILABLE_INDEX, highest, latestRelease, MIGRATED, PLACEHOLDER, releaseLabel } from "./rules"
+import { AVAILABLE_INDEX, highest, latestRelease, MIGRATED, releaseLabel } from "./rules"
 
 export const detailsOf = (row: Row): BoothDetails => {
 	const saved = row.details ? JSON.parse(row.details) : {}
 	return { category: saved.category ?? "", tags: saved.tags ?? [], options: saved.options ?? [], adult: saved.adult }
 }
-
-const IDENTITY = ["name", "shop", "url", "note"] as const
 
 const grouped = (rows: Row[], key = "product_id") => {
 	const map = new Map<string, Row[]>()
@@ -32,7 +30,6 @@ export interface NewProduct {
 	url?: string
 	kind?: "manual" | "indexed"
 	boothItemId?: string | null
-	registered?: boolean
 }
 
 export interface BulkEdit {
@@ -108,9 +105,7 @@ export class Products {
 		)
 		const packages = grouped(this.lib.all("SELECT product_id FROM packages"))
 		return this.lib
-			.all(
-				`SELECT d.*, (${PLACEHOLDER}) pending FROM products d WHERE ignored = 0 AND NOT (${MIGRATED}) ORDER BY created_at DESC, rowid DESC`,
-			)
+			.all(`SELECT d.* FROM products d WHERE NOT (${MIGRATED}) ORDER BY created_at DESC, rowid DESC`)
 			.map((row) => {
 				const live = releases(row.id)
 					.filter((r) => r.deleted_at === null)
@@ -134,7 +129,6 @@ export class Products {
 					latestAt: latest?.finalizedAt ?? null,
 					files: files(row.id).map((f) => f.name),
 					packageCount: packages(row.id).length,
-					pending: !!row.pending,
 					hasDraft: live.some((r) => r.state === "draft"),
 					hasError: top?.alcom === 0 || live.some((r) => r.builtError),
 				}
@@ -144,14 +138,13 @@ export class Products {
 	create(input: NewProduct): string {
 		const id = newId()
 		this.lib.run(
-			"INSERT INTO products (id, kind, name, shop, url, booth_item_id, registered, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			"INSERT INTO products (id, kind, name, shop, url, booth_item_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
 			id,
 			input.kind ?? "manual",
 			input.name,
 			input.shop ?? "",
 			input.url ?? "",
 			input.boothItemId ?? null,
-			Number(input.registered ?? true),
 			now(),
 		)
 		return id
@@ -177,8 +170,6 @@ export class Products {
 				next.categoryId,
 				id,
 			)
-			if (IDENTITY.some((key) => patch[key] !== undefined))
-				this.lib.run("UPDATE products SET registered = 1 WHERE id = ? AND registered = 0", id)
 			if (patch.tags) this.setTags(id, patch.tags)
 		})
 	}
@@ -214,8 +205,8 @@ export class Products {
 
 	countStale(before: string): number {
 		return this.lib.one(
-			`SELECT COUNT(*) n FROM products d WHERE kind = 'manual' AND ignored = 0 AND deleted_at IS NULL
-      AND NOT (${MIGRATED}) AND NOT (${PLACEHOLDER}) AND COALESCE(checked_at, created_at) < ?`,
+			`SELECT COUNT(*) n FROM products d WHERE kind = 'manual' AND deleted_at IS NULL
+      AND NOT (${MIGRATED}) AND COALESCE(checked_at, created_at) < ?`,
 			before,
 		)!.n
 	}

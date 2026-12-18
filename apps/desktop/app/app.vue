@@ -2,7 +2,7 @@
 import { ja } from "@nuxt/ui/locale"
 
 const sync = useSync()
-const { state, offline, listed } = sync
+const { state, offline, products } = sync
 const { view, selected, projectId, settingsTab } = useNav()
 const { releaseRequest, batchHashes, installRequest, offerId, registeredId } = useRequests()
 const { toast, useNotices } = useNotice()
@@ -10,8 +10,8 @@ const seller = useSeller()
 const { take, receive, uploading } = useIntake()
 const docked = computed(
 	() =>
-		(["all", "check"].includes(view.value) && listed.value.some((p) => !p.deletedAt)) ||
-		(view.value === "trash" && listed.value.some((p) => p.deletedAt)) ||
+		(["all", "check"].includes(view.value) && products.value.some((p) => !p.deletedAt)) ||
+		(view.value === "trash" && products.value.some((p) => p.deletedAt)) ||
 		(view.value === "indexes" && !!state.value?.indexes.length) ||
 		(view.value === "seller" && seller.tab.value === "items" && !!seller.data.value?.items.length) ||
 		(view.value === "projects" && !!projectId.value),

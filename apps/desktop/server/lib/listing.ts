@@ -5,7 +5,7 @@ import { isReserved, type VpmManifest } from "./inspect"
 import type { Library } from "./library"
 import { manifestOf } from "./library/builder"
 import { alcomName } from "./library/names"
-import { MIGRATED, PLACEHOLDER, PUBLISHED_PACKAGE, PUBLISHED_RELEASE } from "./library/rules"
+import { MIGRATED, PUBLISHED_PACKAGE, PUBLISHED_RELEASE } from "./library/rules"
 import { Repositories } from "./repositories"
 
 export interface ManualEntry {
@@ -164,7 +164,7 @@ export class VpmListing {
 		const counts = new Map<string, number>(
 			this.lib
 				.all(
-					`SELECT shop, COUNT(*) n FROM products d WHERE shop <> '' AND ignored = 0 AND deleted_at IS NULL AND NOT (${PLACEHOLDER}) AND NOT (${MIGRATED}) GROUP BY shop`,
+					`SELECT shop, COUNT(*) n FROM products d WHERE shop <> '' AND deleted_at IS NULL AND NOT (${MIGRATED}) GROUP BY shop`,
 				)
 				.map((row) => [row.shop as string, row.n as number]),
 		)

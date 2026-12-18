@@ -124,8 +124,18 @@ export interface SourceFile {
 	inspection: Inspection
 }
 
+export interface BoothSuggestion {
+	itemId: string
+	shop: string
+	url: string
+	thumbnail: string | null
+	categoryId: string | null
+	tags: string[]
+	adult: boolean
+}
 export interface Suggestion {
 	productId: string | null
+	booth: BoothSuggestion | null
 	packageId: string | null
 	name: string
 	label: string
@@ -214,7 +224,6 @@ export interface Product {
 }
 
 export interface ProductSummary extends Product {
-	pending: boolean
 	avatars: string[]
 	latestLabel: string | null
 	latestAt: string | null

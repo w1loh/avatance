@@ -14,14 +14,7 @@ const choosing = ref(false)
 const id = computed(() => props.detail.product.id)
 const pkg = computed(() => props.detail.packages.find((p) => p.id === packageId.value))
 const hints = computed(() =>
-	props.detail.product.sourceTags
-		.filter(
-			(t) =>
-				!props.detail.product.tags.includes(t) &&
-				!avatarHints.value.includes(t) &&
-				!/^(vrchat|vrc|3d)/i.test(t),
-		)
-		.slice(0, 12),
+	tagHints(props.detail.product.sourceTags, props.detail.product.tags).filter((t) => !avatarHints.value.includes(t)),
 )
 const avatarHints = computed(() => {
 	const { product, packages } = props.detail
@@ -32,14 +25,7 @@ const avatarHints = computed(() => {
 const detect = computed(() => avatarDetector(state.value!.avatars))
 const linked = computed(() => state.value!.avatars.filter((a) => a.productId === id.value).map((a) => a.name))
 
-const folders = computed(() => [
-	{ label: "なし", value: null },
-	...state.value!.folders.map((f) => ({ label: f.name, value: f.id, icon: `i-lucide-${f.icon}` })),
-])
-const kinds = computed(() => [
-	{ label: "未設定", value: null },
-	...state.value!.categories.map((c) => ({ label: c.name, value: c.id })),
-])
+const { folders, kinds } = useProductOptions()
 
 const patch = (change: Record<string, unknown>) => attempt(() => api("PATCH", `/products/${id.value}`, change))
 const patchPackage = (id: string, change: Record<string, unknown>) =>
@@ -93,27 +79,21 @@ async function separate() {
 				>
 			</div></FieldRow
 		>
-		<FieldRow inline label="フォルダ" tip="商品の保管場所です。左の一覧で選択すると、内部の商品のみを表示します。"
+		<FieldRow inline label="フォルダ" :tip="FOLDER_TIP"
 			><SelectField
 				variant="ghost"
 				:items="folders"
 				:model-value="detail.product.folderId"
 				@update:model-value="patch({ folderId: $event })"
 		/></FieldRow>
-		<FieldRow
-			inline
-			label="種類"
-			tip="アバター、衣装などの分類です。一覧の上にあるタブでの絞り込みに使用します。項目の追加、編集、削除は設定で行ってください。"
+		<FieldRow inline label="種類" :tip="CATEGORY_TIP"
 			><SelectField
 				variant="ghost"
 				:items="kinds"
 				:model-value="detail.product.categoryId"
 				@update:model-value="patch({ categoryId: $event })"
 		/></FieldRow>
-		<FieldRow
-			inline
-			label="タグ"
-			tip="分類用の自由な語句です。入力して Enter で追加してください。複数設定が可能で、左の一覧と検索での絞り込みに使用します。"
+		<FieldRow inline label="タグ" :tip="TAG_TIP"
 			><TagInput
 				variant="ghost"
 				:model-value="detail.product.tags"
@@ -121,22 +101,9 @@ async function separate() {
 				:suggestions="tagNames"
 				@update:model-value="patch({ tags: $event })"
 		/></FieldRow>
-		<FieldRow
-			v-if="hints.length"
-			inline
-			label="BOOTH のタグ"
-			tip="商品ページから取得したタグです。検索の対象に含まれます。クリックすると、自分のタグに追加します。"
-			><div class="hints">
-				<UButton
-					v-for="t in hints"
-					:key="t"
-					variant="link"
-					class="text-muted"
-					@click="patch({ tags: [...detail.product.tags, t] })"
-					>＋{{ t }}</UButton
-				>
-			</div></FieldRow
-		>
+		<FieldRow v-if="hints.length" inline label="BOOTH のタグ" :tip="BOOTH_TAG_TIP"
+			><HintButtons :items="hints" @add="patch({ tags: [...detail.product.tags, ...$event] })"
+		/></FieldRow>
 		<FieldRow
 			inline
 			label="アバター名"
@@ -200,7 +167,7 @@ async function separate() {
 				><p class="note fact">{{ detail.index.fingerprint }}</p></FieldRow
 			>
 		</template>
-		<FieldRow inline label="メモ" tip="自分用の記録です。検索の対象になり、VCC・ALCOM には表示されません。"
+		<FieldRow inline label="メモ" :tip="NOTE_TIP"
 			><DraftInput
 				area
 				autoresize
@@ -214,7 +181,7 @@ async function separate() {
 			<CheckField
 				:model-value="detail.product.adult"
 				label="R-18 の商品"
-				tip="設定の「R-18 の商品の画像をぼかす」が有効な場合、一覧と詳細の画像をぼかします。"
+				:tip="ADULT_TIP"
 				@update:model-value="patch({ adult: $event })"
 			/>
 			<CheckField
@@ -267,23 +234,11 @@ async function separate() {
 					inline
 					label="候補"
 					tip="商品名と BOOTH のタグから検出したアバターです。クリックすると追加します。"
-					><div class="hints">
-						<UButton
-							v-for="a in avatarHints"
-							:key="a"
-							variant="link"
-							class="text-muted"
-							@click="patchPackage(pkg.id, { avatars: [...pkg.avatars, a] })"
-							>＋{{ a }}</UButton
-						><UButton
-							v-if="avatarHints.length > 1"
-							variant="link"
-							class="text-muted"
-							@click="patchPackage(pkg.id, { avatars: [...pkg.avatars, ...avatarHints] })"
-							>すべて追加</UButton
-						>
-					</div></FieldRow
-				>
+					><HintButtons
+						:items="avatarHints"
+						all
+						@add="patchPackage(pkg.id, { avatars: [...pkg.avatars, ...$event] })"
+				/></FieldRow>
 				<div v-if="detail.packages.length > 1 || !pkg.published" class="checks">
 					<CheckField
 						:model-value="pkg.published"

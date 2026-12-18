@@ -3,8 +3,6 @@ import { compareVersions } from "@avatance/shared"
 export const MIGRATED = `EXISTS (SELECT 1 FROM packages WHERE product_id = d.id AND migrated_to IS NOT NULL)
   AND NOT EXISTS (SELECT 1 FROM packages WHERE product_id = d.id AND migrated_to IS NULL AND shared = 0)`
 
-export const PLACEHOLDER = `d.registered = 0 AND d.kind = 'manual' AND NOT EXISTS (SELECT 1 FROM packages WHERE product_id = d.id)`
-
 export const INDEXED_HASHES = `SELECT j.value->>'sha256' FROM index_releases, json_each(index_releases.files) j WHERE j.value->>'sha256' IS NOT NULL
   UNION SELECT j.value->>'sha256' FROM seller_versions, json_each(seller_versions.files) j WHERE j.value->>'sha256' IS NOT NULL`
 
@@ -15,8 +13,7 @@ export const LIVE_RELEASE = "r.state = 'finalized' AND r.deleted_at IS NULL"
 
 export const PUBLISHED_RELEASE = `${LIVE_RELEASE} AND r.built_sha256 IS NOT NULL`
 
-export const PUBLISHED_PACKAGE =
-	"d.published = 1 AND d.deleted_at IS NULL AND d.ignored = 0 AND p.published = 1 AND p.shared = 0"
+export const PUBLISHED_PACKAGE = "d.published = 1 AND d.deleted_at IS NULL AND p.published = 1 AND p.shared = 0"
 
 export const AVAILABLE_INDEX = "r.removed = 0 AND r.blocked IS NULL"
 

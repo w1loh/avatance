@@ -8,7 +8,7 @@ import { newId } from "../ids"
 import { ProgressLog } from "../progress"
 import { now } from "../time"
 import type { Built } from "./builder"
-import { DraftInput } from "./inputs"
+import { DraftInput, type DraftProduct } from "./inputs"
 
 export class Releases {
 	readonly progress = new Map<string, ProgressLog>()
@@ -52,13 +52,23 @@ export class Releases {
 		return this.toRelease(row)
 	}
 
+	private createProduct(product: DraftProduct): string {
+		const { name, shop, url, boothItemId, ...edits } = product
+		if (boothItemId && this.lib.one("SELECT 1 FROM products WHERE booth_item_id = ?", boothItemId))
+			throw new UserError("この BOOTH の商品はすでに登録されています。登録済みの商品を選択してください。", 409)
+		const id = this.lib.products.create({ name, shop, url, boothItemId })
+		if (boothItemId) this.lib.booth.fill(id, boothItemId)
+		if (Object.keys(edits).length) this.lib.products.patch(id, edits)
+		return id
+	}
+
 	saveDraft(raw: DraftInput): string {
 		const input = DraftInput.parse(raw)
 		return transaction(this.lib.db, () => {
 			const existing = input.releaseId ? this.get(input.releaseId) : null
 			if (existing && existing.state !== "draft")
 				throw new UserError("確定済みのリリースは編集不可です。改訂を作成してください。", 409)
-			const productId = input.productId ?? (input.product ? this.lib.products.create(input.product) : null)
+			const productId = input.productId ?? (input.product ? this.createProduct(input.product) : null)
 			if (!productId) throw new UserError("商品を選択するか、商品名を入力してください。")
 			if (this.lib.products.get(productId).kind !== "manual")
 				throw new UserError("インデックス管理の商品にはリリースの手動追加が不可能です。", 409)
@@ -161,7 +171,6 @@ export class Releases {
 				)
 			)
 				throw new UserError(`バージョン ${release.version} はすでに確定されています。`, 409)
-			this.lib.run("UPDATE products SET registered = 1 WHERE id = ?", pkg.productId)
 		})
 		return { warnings }
 	}
@@ -200,16 +209,16 @@ export class Releases {
 		const last = pkg.releases.length === 1
 		if (last && pkg.shared && this.lib.packages.inUse([pkg.id], { releaseId: id }))
 			throw new UserError("ほかのリリースが、この共有パッケージを使用しています。", 409)
-		transaction(this.lib.db, () => {
+		const empty = transaction(this.lib.db, () => {
 			this.lib.run("DELETE FROM releases WHERE id = ?", id)
-			if (last) {
-				this.lib.run("DELETE FROM packages WHERE id = ?", pkg.id)
-				this.lib.run(
-					"DELETE FROM products WHERE id = ? AND booth_item_id IS NULL AND thumbnail IS NULL AND NOT EXISTS (SELECT 1 FROM packages WHERE product_id = products.id)",
-					pkg.productId,
-				)
-			}
+			if (!last) return false
+			this.lib.run("DELETE FROM packages WHERE id = ?", pkg.id)
+			return !!this.lib.one(
+				"SELECT 1 FROM products WHERE id = ? AND (booth_item_id IS NOT NULL OR thumbnail IS NULL) AND NOT EXISTS (SELECT 1 FROM packages WHERE product_id = products.id)",
+				pkg.productId,
+			)
 		})
+		if (empty) await this.lib.products.drop(pkg.productId)
 		await rm(this.lib.store.builtPath(id), { force: true })
 	}
 

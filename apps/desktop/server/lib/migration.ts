@@ -25,7 +25,7 @@ export function sources(lib: Library, { packageId, hashes, itemId }: Clue): Migr
 	return lib
 		.all(
 			`SELECT p.id, p.name, p.vpm_name, d.name product, d.shop, d.booth_item_id FROM packages p JOIN products d ON d.id = p.product_id
-    WHERE d.kind = 'manual' AND p.shared = 0 AND p.migrated_to IS NULL AND (d.deleted_at IS NULL AND d.ignored = 0 OR p.vpm_name = ?) ORDER BY d.name, p.created_at`,
+    WHERE d.kind = 'manual' AND p.shared = 0 AND p.migrated_to IS NULL AND (d.deleted_at IS NULL OR p.vpm_name = ?) ORDER BY d.name, p.created_at`,
 			packageId,
 		)
 		.map((row) => ({

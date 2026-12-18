@@ -50,7 +50,7 @@ const words = computed(() =>
 		.filter((word) => word.text !== "-"),
 )
 
-const { state, listed } = useSync()
+const { state, products } = useSync()
 const categories = computed(() => state.value?.categories ?? [])
 const avatars = computed(() => state.value?.avatars ?? [])
 const indexes = computed(() => state.value?.indexes ?? [])
@@ -68,7 +68,7 @@ const indexStates = computed(() => {
 const texts = computed(
 	() =>
 		new Map(
-			listed.value.map((p) => {
+			products.value.map((p) => {
 				const fields = {
 					name: [p.name],
 					shop: [p.shop],

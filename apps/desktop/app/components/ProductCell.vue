@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Product } from "~~/shared/types"
 
-defineProps<{ product?: Product; name: string; note?: string }>()
+defineProps<{ product?: Pick<Product, "thumbnail" | "categoryId" | "adult"> | null; name: string; note?: string }>()
 </script>
 
 <template>

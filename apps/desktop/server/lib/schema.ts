@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto"
 import type { DatabaseSync } from "node:sqlite"
 import { AVATARS } from "@avatance/shared"
 import { FAVORITES } from "../../shared/types"
+import { dropRevisionTriggers, syncRevisionTriggers } from "./revisions"
 
 export const CATEGORIES = [
 	["アバター", "3Dキャラクター"],
@@ -194,6 +195,24 @@ CREATE TABLE project_assets (
 ) STRICT;
 CREATE INDEX project_assets_package ON project_assets(project_id, package_id);
 `)
+}
+
+export function addBoothItems(db: DatabaseSync): void {
+	dropRevisionTriggers(db)
+	db.exec(`
+CREATE TABLE booth_items (
+  item_id TEXT PRIMARY KEY, name TEXT NOT NULL, shop TEXT NOT NULL DEFAULT '', details TEXT, thumbnail TEXT,
+  ignored INTEGER NOT NULL DEFAULT 0, checked_at TEXT, created_at TEXT NOT NULL
+) STRICT;
+INSERT INTO booth_items (item_id, name, shop, details, thumbnail, ignored, checked_at, created_at)
+  SELECT booth_item_id, name, shop, details, thumbnail, ignored, checked_at, created_at FROM products d
+  WHERE booth_item_id IS NOT NULL AND kind = 'manual' AND (registered = 0 OR ignored = 1)
+  AND NOT EXISTS (SELECT 1 FROM packages WHERE product_id = d.id);
+DELETE FROM products WHERE booth_item_id IN (SELECT item_id FROM booth_items);
+ALTER TABLE products DROP COLUMN ignored;
+ALTER TABLE products DROP COLUMN registered;
+`)
+	syncRevisionTriggers(db)
 }
 
 export function addProjectItems(db: DatabaseSync): void {

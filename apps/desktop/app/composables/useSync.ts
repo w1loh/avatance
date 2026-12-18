@@ -9,7 +9,6 @@ const waiting = shallowRef<Waiting[]>([])
 const offline = ref<string | null>(null)
 const products = computed(() => state.value?.products ?? [])
 const byId = computed(() => new Map(products.value.map((p) => [p.id, p])))
-const listed = computed(() => products.value.filter((p) => !p.pending))
 const manual = computed(() => products.value.filter((p) => p.kind === "manual" && !p.deletedAt))
 const avatarNames = computed(() => state.value?.avatars.map((a) => a.name) ?? [])
 const tagNames = computed(() => state.value?.tags.map((t) => t.name) ?? [])
@@ -59,7 +58,7 @@ export const useSync = () => ({
 	revisions,
 	waiting,
 	offline,
-	listed,
+	products,
 	manual,
 	avatarNames,
 	tagNames,

@@ -1803,6 +1803,37 @@
 		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 		gap: 12px;
 	}
+	.release-form {
+		gap: 16px;
+		> .pane {
+			display: grid;
+			gap: 12px;
+			align-content: start;
+			min-width: 0;
+		}
+		> :not(.pane) {
+			grid-column: 1 / -1;
+		}
+		> .pane + .pane {
+			padding-top: 16px;
+			border-top: 1px solid var(--line);
+		}
+		@media (width >= 1000px) {
+			grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+			gap: 16px 24px;
+			> .pane:first-child {
+				padding-right: 24px;
+				border-right: 1px solid var(--line);
+			}
+			> .pane + .pane {
+				padding-top: 0;
+				border-top: 0;
+			}
+		}
+	}
+	.badge.source {
+		color: var(--muted);
+	}
 	.checks {
 		display: grid;
 		gap: 4px;

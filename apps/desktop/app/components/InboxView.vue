@@ -1,17 +1,11 @@
 <script setup lang="ts">
 const { state, product } = useSync()
 const { releaseRequest, batchHashes } = useRequests()
-const { attempt } = useNotice()
-const { deleteFiles } = useProductActions()
+const { deleteFiles, exclude } = useProductActions()
 const { take } = useIntake()
-const { ask } = useModals()
 const inbox = computed(() => state.value!.inbox)
 const { marked, marquee, markedIds, allMarked, mark, toggleAll } = useMarked(() => inbox.value.map((f) => f.hash))
 const shown = useGradual(() => inbox.value)
-async function exclude(id: string, name: string) {
-	if (await ask(`「${name}」のファイルを未整理から除外し、今後のダウンロードも登録対象外とします。`, "除外"))
-		await attempt(() => api("POST", `/products/${id}/ignore`), "今後の登録対象から除外しました。")
-}
 </script>
 
 <template>
@@ -82,10 +76,13 @@ async function exclude(id: string, name: string) {
 					</td>
 					<td>
 						<ProductCell
-							:product="product(f.suggestion.productId)"
+							:product="product(f.suggestion.productId) ?? f.suggestion.booth"
 							:name="product(f.suggestion.productId)?.name ?? `新規: ${f.suggestion.name}`"
 							:note="
-								[product(f.suggestion.productId)?.shop, shortList(f.suggestion.avatars)]
+								[
+									product(f.suggestion.productId)?.shop ?? f.suggestion.booth?.shop,
+									shortList(f.suggestion.avatars),
+								]
 									.filter(Boolean)
 									.join(' / ')
 							"
@@ -97,11 +94,11 @@ async function exclude(id: string, name: string) {
 					<td>
 						<div class="actions end">
 							<UTooltip
-								v-if="product(f.suggestion.productId)?.pending"
+								v-if="f.suggestion.booth"
 								text="この商品のファイルを未整理から除外し、今後ダウンロードを検知しても登録しません。VRChat 以外の商品などに使用します。"
 								><UButton
 									icon="i-lucide-ban"
-									@click="exclude(f.suggestion.productId!, product(f.suggestion.productId)!.name)"
+									@click="exclude(f.suggestion.booth.itemId, f.suggestion.name)"
 									>除外</UButton
 								></UTooltip
 							><UButton icon="i-lucide-package-plus" @click="releaseRequest = { hashes: [f.hash] }"
