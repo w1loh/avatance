@@ -62,7 +62,8 @@ export const dataUrl = (data: Buffer): string => `data:image/webp;base64,${data.
 
 export function legacyDatabase(path: string, version: number): DatabaseSync {
 	const db = new DatabaseSync(path)
-	db.exec("PRAGMA foreign_keys = ON")
+	db.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = MEMORY; PRAGMA synchronous = OFF")
 	upgradeLegacy(db, 0, version)
+	db.exec("PRAGMA journal_mode = DELETE; PRAGMA synchronous = FULL")
 	return db
 }
