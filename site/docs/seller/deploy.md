@@ -7,7 +7,9 @@ order: 3
 
 書き出したファイルは静的なファイルを公開できるサービスに置いてください。専用のサーバーやデータベースは不要です。
 
-各サービスの手順と制限は2026年12月15日時点の公式の文書に基づいています。変更されている場合は公式の文書を優先してください。
+公開先はどのサービスでも使用できます。GitHub Pages、ロリポップ！デプロイナウ、Netlify、レンタルサーバーなど、[公開先の条件](#公開先の条件)を満たす場所を選んでください。Cloudflare だけは Avatance から[自動で公開](#cloudflare-への自動公開)できます。ほかのサービスでは出力先フォルダの内容を自分で公開してください。
+
+各サービスの手順と制限は2026年12月19日時点の公式の文書に基づいています。変更されている場合は公式の文書を優先してください。
 
 ## 公開するファイル
 
@@ -54,6 +56,7 @@ shop-index/                  出力先フォルダ
 | サービス | 公開の方法 | 無料の範囲 | 注意点 |
 |---|---|---|---|
 | [GitHub Pages](#github-pages) | Git | 公開リポジトリ。サイト1GB、転送量100GB/月 | 商取引を主目的とするサイトは対象外 |
+| [Cloudflare（自動公開）](#cloudflare-への自動公開) | Avatance から自動 | 1バージョン20,000ファイル、1件25MiB。静的ファイルへのリクエストは無料 | サブドメインが URL に表示される |
 | [Cloudflare Pages](#cloudflare-pages) | ドロップ、Git、コマンド | ドロップは1,000件まで。1件25MiB | 未公開の URL でもトップページを表示する場合がある |
 | [Netlify](#netlify) | ドロップ、Git、コマンド | 300クレジット/月 | 1回の公開で15クレジットを消費 |
 | [ロリポップ！デプロイナウ](#ロリポップ！デプロイナウ) | ドロップ、Git、コマンド | 転送量100GB/月、アップロード100MB | HTML ファイルが1件以上必要 |
@@ -65,7 +68,9 @@ shop-index/                  出力先フォルダ
 flowchart TD
 	accTitle: 公開先の選択の目安
 	Q1{{"レンタルサーバーを<br>契約済み"}} -->|はい| R[契約済みのサーバー]
-	Q1 -->|いいえ| Q2{{"Git の使用経験"}}
+	Q1 -->|いいえ| Q0{{"公開の作業を<br>自動にしたい"}}
+	Q0 -->|はい| C["Cloudflare の自動公開"]
+	Q0 -->|いいえ| Q2{{"Git の使用経験"}}
 	Q2 -->|ある| G["GitHub Pages など<br>Git で公開"]
 	Q2 -->|ない| Q3{{"月20回を超えて<br>公開する予定"}}
 	Q3 -->|ない| D["Cloudflare Pages、Netlify、<br>デプロイナウのドロップ"]
@@ -85,6 +90,45 @@ flowchart TD
 <AppShot name="seller-shop" alt="ショップ情報の入力欄。公開 URL と出力先フォルダを指定" />
 
 URL は最初の公開の後に決まる場合があります。その場合は説明文だけを記載した `index.html` を公開して URL を確認し、公開 URL を入力してから書き出します。
+
+## Cloudflare への自動公開
+
+Cloudflare と連携すると「すべて書き出す」と同時に、Avatance が Cloudflare の Workers に出力先フォルダと同じ内容を公開します。フォルダのドロップやコマンドは不要です。
+
+### 初回の設定
+
+1. [Cloudflare](https://dash.cloudflare.com/sign-up) のアカウントを作成してください。
+2. Avatance の「販売者」の「署名管理」で、ショップ情報を保存してください。公開 URL は空欄で構いません。
+3. 「自動公開」で「Cloudflare と連携」を押し、ブラウザで Avatance を許可してください。
+4. Avatance に戻り、アカウントと Worker の名前を確認して「公開先を設定」を押してください。
+
+公開 URL は `https://Worker の名前.サブドメイン.workers.dev/` に自動で設定されます。サブドメインが未登録のアカウントでは、名前の入力欄を表示します。
+
+### 2回目以降
+
+「すべて書き出す」を押すだけです。前回から変わったファイルだけを送信します。書き出しをせずに公開し直す場合は「自動公開」の「今すぐ公開」を押してください。
+
+### サブドメインと URL の変更
+
+サブドメインは Cloudflare のアカウント全体の名前で、公開 URL に表示されます。後から Cloudflare のダッシュボードで変更できますが、変更すると公開 URL も変わります。その場合は次の作業が必要になるため、最初に公開しても構わない名前を選んでください。
+
+- BOOTH の `.avatance` の差し替え
+- 以前の URL での移転情報の公開の継続
+
+独自ドメインを Worker に割り当てると、サブドメインや公開先のサービスを変えても公開 URL を維持できます。
+
+### 権限と解除
+
+Avatance が使用するのは、Cloudflare のアカウント情報の読み取りと Workers の書き込みの権限です。連携の情報はこの PC だけで復号できる形で保存しています。
+
+「自動公開」の「連携を解除」で、Avatance に与えた権限を取り消します。公開済みのファイルは Cloudflare に残ります。
+
+### 制限
+
+- 1バージョンのファイルは20,000件まで、1件の上限は25MiBです。
+- 静的ファイルへのリクエストは無料で、回数の上限はありません。
+
+公式の文書: [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)、[workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)、[制限](https://developers.cloudflare.com/workers/platform/limits/)
 
 ## GitHub Pages
 
@@ -162,7 +206,7 @@ npx wrangler pages deploy D:\shop-index --project-name shop
 - ドロップでの公開は1,000件、コマンドでの公開は20,000件までです。1件の上限は25MiBです。
 - ドロップで作成したプロジェクトは Git 連携に変更できません。Git を使用する場合は新しいプロジェクトを作成してください。
 
-Cloudflare は新規の静的サイトに Workers Static Assets を推奨しています。使用する場合は出力先フォルダとは別の場所に次の `wrangler.jsonc` を作成し、`npx wrangler deploy` を実行してください。
+Cloudflare は新規の静的サイトに Workers Static Assets を推奨しています。Avatance の[自動公開](#cloudflare-への自動公開)もこの方式を使用しています。手動で使用する場合は出力先フォルダとは別の場所に次の `wrangler.jsonc` を作成し、`npx wrangler deploy` を実行してください。
 
 ```json
 {

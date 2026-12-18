@@ -441,12 +441,27 @@ export interface SellerData {
 	keys: SellerKey[]
 	items: SellerItem[]
 	pending: number
+	hosting: HostingState | null
+	hostingAvailable: boolean
+}
+export interface HostingState {
+	accountId: string | null
+	accountName: string | null
+	subdomain: string | null
+	worker: string | null
+	url: string | null
+}
+export interface HostingAccount {
+	id: string
+	name: string
+	subdomain: string | null
 }
 export interface ExportResult {
 	variants: { id: string; name: string; change: "first" | "update" | "replace" }[]
 	folder: string | null
 	pageKept: boolean
 	moved: number
+	hosted: { ok: boolean; message: string | null } | null
 }
 export interface PublicCheck {
 	result: "same" | "old" | "different" | "missing" | "error"

@@ -26,11 +26,7 @@ const save = () => saveCard(props.variant.id)
 	<section>
 		<h3>公開と BOOTH への登録</h3>
 		<p class="note">
-			{{
-				variant.exportedAt
-					? "出力先フォルダを公開した後、内容を確認してください。"
-					: "書き出しの後に行う作業です。"
-			}}
+			{{ variant.exportedAt ? "公開先に反映した後、内容を確認してください。" : "書き出しの後に行う作業です。" }}
 		</p>
 		<div class="row">
 			<UButton

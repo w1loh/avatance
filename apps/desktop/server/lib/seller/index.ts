@@ -5,7 +5,9 @@ import type { Library } from "../library"
 import { fetchImage, fetchText } from "../remote"
 import { fingerprint } from "../signing"
 import { Catalog } from "./catalog"
+import { clientId, type Fetch } from "./cloudflare"
 import { Drafts } from "./drafts"
+import { Hosting } from "./hosting"
 import { Images } from "./images"
 import { Keys, type Vault } from "./keys"
 import { ShopProfile } from "./profile"
@@ -42,12 +44,14 @@ export class Seller {
 	readonly catalog: Catalog
 	readonly publisher: Publisher
 	readonly verifier: Verifier
+	readonly hosting: Hosting
 
 	constructor(
 		readonly lib: Library,
 		vault: Vault,
 		load = fetchText,
 		loadImage = fetchImage,
+		request: Fetch = fetch,
 	) {
 		this.profile = new ShopProfile(lib)
 		this.images = new Images(lib)
@@ -56,6 +60,7 @@ export class Seller {
 		this.catalog = new Catalog(this)
 		this.publisher = new Publisher(this)
 		this.verifier = new Verifier(this, load, loadImage)
+		this.hosting = new Hosting(this, vault, request)
 	}
 
 	find(table: Table, id: string): Row {
@@ -101,6 +106,8 @@ export class Seller {
 			shopKeyId,
 			items,
 			pending: all.filter((v) => v.state === "ready").length,
+			hosting: this.hosting.state(),
+			hostingAvailable: !!clientId(),
 			keys: [...keys.values()].map((row): SellerKey => ({
 				id: row.id,
 				name: row.name,

@@ -57,7 +57,8 @@ watch(
 							>ZIP で保存</UButton
 						></UTooltip
 					>
-					<UTooltip text="入力が完了したバージョンに署名し、出力先フォルダに保存します。"
+					<UTooltip
+						text="入力が完了したバージョンに署名し、出力先フォルダに保存します。Cloudflare と連携している場合は公開まで行います。"
 						><UButton
 							icon="i-lucide-file-output"
 							:variant="variantId ? 'outline' : 'solid'"

@@ -60,6 +60,7 @@ export default defineEventHandler((event) => {
 		})
 		return AUTH
 	}
+	if (pathname === "/oauth/cloudflare") return event.method === "GET" ? undefined : deny(405)
 	const site = getHeader(event, "sec-fetch-site")
 	const own = (!site || site === "same-origin" || site === "none") && (!origin || origin === `http://${host}`)
 	if (!own && (pathname.startsWith("/api/") || !["GET", "HEAD"].includes(event.method))) return deny(403)

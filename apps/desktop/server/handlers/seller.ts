@@ -97,4 +97,23 @@ export default (route: Route) => {
 		attachment(event, "application/zip", moved ? "avatance-moved.zip" : "avatance-index.zip")
 		return data
 	})
+
+	route("post", "/seller/hosting/connect", (event) => {
+		openUrl(useApp().seller.hosting.begin(event.node.req.socket.localPort ?? 0))
+	})
+	route("get", "/seller/hosting/accounts", () => useApp().seller.hosting.accounts())
+	route("post", "/seller/hosting", async (event) => ({
+		url: await useApp().seller.hosting.configure(
+			z
+				.object({
+					accountId: z.string().regex(/^[0-9a-f]{32}$/),
+					subdomain: z.string().trim().toLowerCase().max(63).optional(),
+					worker: z.string().trim().toLowerCase().max(63),
+					replaceUrl: z.boolean().optional(),
+				})
+				.parse(await readJson(event)),
+		),
+	}))
+	route("post", "/seller/hosting/deploy", () => useApp().seller.hosting.deployAll())
+	route("delete", "/seller/hosting", () => useApp().seller.hosting.disconnect())
 }

@@ -20,6 +20,7 @@ async function restore() {
 <template>
 	<div class="prefs">
 		<SellerProfileForm :data="data" />
+		<SellerHosting :data="data" />
 		<SellerKeyTable :data="data" />
 		<div class="pref">
 			<h3>
