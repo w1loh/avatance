@@ -65,7 +65,7 @@ export class Releases {
 				409,
 			)
 		const id = this.lib.products.create({ name, shop, url, boothItemId })
-		if (boothItemId) this.lib.booth.fill(id, boothItemId)
+		if (boothItemId) this.lib.booth.moveTo(id, boothItemId)
 		if (Object.keys(edits).length) this.lib.products.patch(id, edits)
 		return id
 	}

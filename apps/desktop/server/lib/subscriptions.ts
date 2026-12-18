@@ -128,7 +128,7 @@ export class Subscriptions {
 		})
 		if (source) migrate(this.lib, source.id, id)
 		else if (owner) copyDetails(this.lib, owner, id)
-		else if (item) this.lib.booth.fill(id, item)
+		else if (item) this.lib.booth.moveTo(id, item)
 		if (payload.details) applyDetails(this.lib, id, payload.details)
 		const latest = payload.versions.toSorted((a, b) => compareVersions(b.version, a.version))[0]
 		this.lib.run(

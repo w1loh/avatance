@@ -93,8 +93,7 @@ async function chooseImage(file: File) {
 			/>
 		</div>
 		<p v-if="anyFilled" class="note legend-note">
-			<span class="source-dot" aria-hidden="true" /><span class="sr-only">青い点</span
-			>は自動で入力した項目です。
+			<span class="source-dot" aria-hidden="true" /><span class="sr-only">青い点</span>は自動で入力した項目です。
 		</p>
 	</fieldset>
 </template>

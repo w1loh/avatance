@@ -217,10 +217,15 @@ export class Products {
 	}
 
 	async drop(id: string): Promise<void> {
-		const row = this.lib.one("SELECT thumbnail FROM products WHERE id = ?", id)
+		const row = this.lib.one("SELECT * FROM products WHERE id = ?", id)
 		if (!row) return
-		this.lib.run("DELETE FROM products WHERE id = ?", id)
-		await this.lib.thumbnails.discard(row.thumbnail)
+		const handedBack = transaction(this.lib.db, () => {
+			const moved = this.lib.booth.moveBack(row)
+			this.lib.run("DELETE FROM products WHERE id = ?", id)
+			return moved
+		})
+		if (!handedBack) await this.lib.thumbnails.discard(row.thumbnail)
+		await this.lib.booth.dropAbandoned(row.booth_item_id)
 	}
 
 	async purge(id: string): Promise<void> {

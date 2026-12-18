@@ -41,6 +41,11 @@ export class Booth {
 	}
 
 	private upsert(product: BoothProduct): void {
+		const found = this.productOf(product.itemId)
+		if (found) {
+			this.lib.run("UPDATE products SET shop = ? WHERE id = ? AND shop = ''", product.shop, found.id)
+			return this.lib.products.markChecked(found.id)
+		}
 		this.lib.run(
 			`INSERT INTO booth_items (item_id, name, shop, checked_at, created_at) VALUES (?1, ?2, ?3, ?4, ?4)
       ON CONFLICT(item_id) DO UPDATE SET name = excluded.name, shop = IIF(shop = '', excluded.shop, shop), checked_at = excluded.checked_at`,
@@ -49,10 +54,6 @@ export class Booth {
 			product.shop,
 			now(),
 		)
-		const found = this.productOf(product.itemId)
-		if (!found) return
-		this.lib.run("UPDATE products SET shop = ? WHERE id = ? AND shop = ''", product.shop, found.id)
-		this.lib.products.markChecked(found.id)
 	}
 
 	private applyTo(row: Row, shop: string | undefined, details: BoothDetails | null): void {
@@ -75,17 +76,32 @@ export class Booth {
 		}
 	}
 
-	fill(productId: string, itemId: string): void {
+	moveTo(productId: string, itemId: string): void {
 		const item = this.item(itemId)
 		if (!item) return
 		const row = this.lib.one("SELECT * FROM products WHERE id = ?", productId)!
 		this.applyTo(row, item.shop, item.details ? detailsOf(item) : null)
 		if (!row.thumbnail && item.thumbnail)
-			this.lib.run(
-				"UPDATE products SET thumbnail = ? WHERE id = ?",
-				this.lib.thumbnails.copy(item.thumbnail),
-				productId,
-			)
+			this.lib.run("UPDATE products SET thumbnail = ? WHERE id = ?", item.thumbnail, productId)
+		else void this.lib.thumbnails.discard(item.thumbnail)
+		this.lib.run("DELETE FROM booth_items WHERE item_id = ?", itemId)
+	}
+
+	moveBack(product: Row): boolean {
+		if (!product.booth_item_id || product.kind !== "manual") return false
+		const thumbnail = product.own_thumbnail ? null : product.thumbnail
+		this.lib.run(
+			`INSERT INTO booth_items (item_id, name, shop, details, thumbnail, checked_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(item_id) DO NOTHING`,
+			product.booth_item_id,
+			product.name,
+			product.shop,
+			product.details,
+			thumbnail,
+			product.checked_at,
+			now(),
+		)
+		return !!thumbnail && this.item(product.booth_item_id)?.thumbnail === thumbnail
 	}
 
 	state(itemId: string): ItemState | null {
@@ -117,21 +133,18 @@ export class Booth {
 
 	wanted(itemIds: string[]): Wanted[] {
 		return itemIds.flatMap((itemId) => {
-			const rows = this.lib.all(
-				`SELECT thumbnail, details FROM products WHERE booth_item_id = ?1
-        UNION ALL SELECT thumbnail, details FROM booth_items WHERE item_id = ?1 AND ignored = 0`,
-				itemId,
-			)
-			const thumbnail = rows.some((row) => !row.thumbnail)
-			const details = rows.some((row) => !row.details)
+			const row = this.productOf(itemId) ?? this.item(itemId)
+			if (!row || row.ignored) return []
+			const thumbnail = !row.thumbnail
+			const details = !row.details
 			return thumbnail || details ? [{ itemId, thumbnail, details }] : []
 		})
 	}
 
 	async addDetails(input: DetailsRequest): Promise<Wanted[]> {
 		const item = this.item(input.itemId)
-		const live = item && !item.ignored ? item : undefined
 		const product = this.productOf(input.itemId)
+		const live = !product && item && !item.ignored ? item : undefined
 		if (!live && !product) return []
 		const { details } = input
 		const filled = !!details && (!!details.tags.length || !!details.category)

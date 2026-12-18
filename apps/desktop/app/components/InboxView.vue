@@ -1,7 +1,7 @@
 <script setup lang="ts">
-const { state, product } = useSync()
+const { state } = useSync()
 const { releaseRequest, batchHashes } = useRequests()
-const { deleteFiles, exclude } = useProductActions()
+const { deleteFiles } = useProductActions()
 const { take } = useIntake()
 const inbox = computed(() => state.value!.inbox)
 const { marked, marquee, markedIds, allMarked, mark, toggleAll } = useMarked(() => inbox.value.map((f) => f.hash))
@@ -61,52 +61,13 @@ const shown = useGradual(() => inbox.value)
 				</tr>
 			</thead>
 			<tbody>
-				<tr
+				<InboxRow
 					v-for="f in shown"
 					:key="f.hash"
-					v-memo="[f, markedIds.has(f.hash), product(f.suggestion.productId)]"
-					:data-mark="f.hash"
-				>
-					<td>
-						<RowCheck :checked="markedIds.has(f.hash)" :label="`${f.name} を選択`" @change="mark(f.hash)" />
-					</td>
-					<td>
-						{{ f.name }}
-						<p v-if="f.inspection.error" class="problem">{{ f.inspection.error }}</p>
-					</td>
-					<td>
-						<ProductCell
-							:product="product(f.suggestion.productId) ?? f.suggestion.booth"
-							:name="product(f.suggestion.productId)?.name ?? `新規: ${f.suggestion.name}`"
-							:note="
-								[
-									product(f.suggestion.productId)?.shop ?? f.suggestion.booth?.shop,
-									shortList(f.suggestion.avatars),
-								]
-									.filter(Boolean)
-									.join(' / ')
-							"
-						/>
-					</td>
-					<td>{{ f.suggestion.version }}</td>
-					<td>{{ formatSize(f.size) }}</td>
-					<td>{{ formatDate(f.createdAt) }}</td>
-					<td>
-						<div class="actions end">
-							<UTooltip
-								v-if="f.suggestion.booth"
-								text="この商品のファイルを未整理から除外し、今後ダウンロードを検知しても登録しません。VRChat 以外の商品などに使用します。"
-								><UButton
-									icon="i-lucide-ban"
-									@click="exclude(f.suggestion.booth.itemId, f.suggestion.name)"
-									>除外</UButton
-								></UTooltip
-							><UButton icon="i-lucide-package-plus" @click="releaseRequest = { hashes: [f.hash] }"
-								>リリースを作成</UButton
-							>
-						</div>
-					</td>
-				</tr>
+					:file="f"
+					:marked="markedIds.has(f.hash)"
+					@mark="mark(f.hash)"
+				/>
 			</tbody>
 		</table>
 		<MarqueeBox :marquee="marquee" />

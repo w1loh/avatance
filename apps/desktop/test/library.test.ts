@@ -344,6 +344,25 @@ describe("BOOTH の情報", () => {
 		await lib.releases.finalize(register(file.hash).releaseId)
 		expect(lib.products.countStale("9999")).toBe(1)
 	})
+	it("BOOTH の情報と画像は、登録で商品へ移し、商品の削除で戻す", async () => {
+		const file = await download("a.zip")
+		await lib.booth.addDetails({ itemId: "9", details, thumbnail: pixel })
+		const thumbnails = () => readdirSync(join(lib.dataDir, "thumbnails"))
+		const image = lib.booth.item("9")!.thumbnail
+		const { id, releaseId } = register(file.hash)
+		expect([lib.booth.item("9"), lib.products.get(id).thumbnail, thumbnails()]).toEqual([undefined, image, [image]])
+		await lib.booth.addDetails({ itemId: "9", details: { ...details, tags: ["夏"] } })
+		expect([lib.booth.item("9"), lib.products.get(id).sourceTags]).toEqual([undefined, ["夏"]])
+		await lib.releases.delete(releaseId)
+		expect(lib.booth.item("9")).toMatchObject({ thumbnail: image, details: expect.stringContaining("夏") })
+		expect(thumbnails()).toEqual([image])
+	})
+	it("除外した商品を登録すると、除外を取り消す", async () => {
+		const file = await download("a.zip")
+		await lib.booth.ignore("9")
+		register(file.hash)
+		expect([lib.booth.item("9"), lib.booth.isIgnored("9")]).toEqual([undefined, false])
+	})
 	it("未整理のファイルをすべて削除すると、商品の情報も残さない", async () => {
 		const a = await download("a.zip")
 		const b = await download("bb.zip")
