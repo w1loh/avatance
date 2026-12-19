@@ -70,7 +70,7 @@ function addKey() {
 </script>
 
 <template>
-	<div class="pref">
+	<div id="seller-keys" class="pref">
 		<h3>
 			署名鍵<HelpTip
 				text="更新情報が本人の作成したものであることを証明します。購入者は .avatance に含まれる公開鍵で検証します。"

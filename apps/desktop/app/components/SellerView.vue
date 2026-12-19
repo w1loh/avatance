@@ -2,11 +2,12 @@
 import type { SellerItem } from "~~/shared/types"
 
 const { sellerRequest } = useRequests()
-const { data, tab, item, openItem, variantId, exported, busy, load, isFresh, exportAll, archive } = useSeller()
+const { data, tab, item, openItem, variantId, exported, busy, load, isFresh, exportAll, archive, openShop } =
+	useSeller()
 const creating = ref(false)
 const tabs = [
 	{ label: "商品管理", value: "items", icon: "i-lucide-shirt" },
-	{ label: "署名管理", value: "keys", icon: "i-lucide-key-round" },
+	{ label: "ショップ設定", value: "shop", icon: "i-lucide-store" },
 ]
 const shopKey = computed(() => data.value?.keys.find((k) => k.id === data.value!.shopKeyId))
 const unsaved = computed(
@@ -14,19 +15,16 @@ const unsaved = computed(
 		data.value?.keys.find((k) => k.uses && !k.backedUpAt) ??
 		(shopKey.value?.backedUpAt ? undefined : shopKey.value),
 )
-const steps = computed(() =>
-	!data.value
-		? []
-		: [
-				...(data.value.profile
-					? data.value.profile.url
-						? []
-						: ["公開 URL の入力（書き出しまでに必要）"]
-					: ["ショップ情報の入力"]),
-				...(shopKey.value ? [] : ["ショップ鍵の発行"]),
-				...(shopKey.value && !unsaved.value ? [] : ["鍵のバックアップの作成"]),
-			],
-)
+const steps = computed(() => {
+	const current = data.value
+	if (!current) return []
+	return [
+		{ label: "ショップ情報の入力", section: "seller-profile", done: !!current.profile },
+		{ label: "ショップ鍵の発行", section: "seller-keys", done: !!shopKey.value },
+		{ label: "鍵のバックアップの作成", section: "seller-keys", done: !!shopKey.value && !unsaved.value },
+		{ label: "公開先の設定（書き出しまでに必要）", section: "seller-publishing", done: !!current.profile?.url },
+	].filter((step) => !step.done)
+})
 function waiting(target: SellerItem) {
 	const count = target.variants.filter((v) => v.state === "ready").length
 	return count ? `・未書き出し ${count}件` : ""
@@ -36,7 +34,7 @@ useLive(load, { domains: ["seller"], fresh: isFresh })
 watch(
 	() => data.value?.profile,
 	(profile, before) => {
-		if (data.value && !profile && before === undefined) tab.value = "keys"
+		if (data.value && !profile && before === undefined) tab.value = "shop"
 	},
 )
 </script>
@@ -58,7 +56,7 @@ watch(
 						></UTooltip
 					>
 					<UTooltip
-						text="入力が完了したバージョンに署名し、出力先フォルダに保存します。Cloudflare と連携している場合は公開まで行います。"
+						:text="`入力が完了したバージョンに署名し、出力先フォルダに保存${data.hosting?.active ? '、Cloudflare に公開' : ''}します。`"
 						><UButton
 							icon="i-lucide-file-output"
 							:variant="variantId ? 'outline' : 'solid'"
@@ -78,11 +76,17 @@ watch(
 			<div v-if="steps.length" class="steps">
 				<p>販売の準備として、残り{{ steps.length }}件の作業があります。</p>
 				<ol>
-					<li v-for="step in steps" :key="step">{{ step }}</li>
+					<li v-for="step in steps" :key="step.label">
+						<UButton
+							variant="link"
+							class="p-0 underline underline-offset-2"
+							@click="openShop(step.section)"
+							>{{ step.label }}</UButton
+						>
+					</li>
 				</ol>
-				<UButton v-if="tab === 'items'" @click="tab = 'keys'">署名管理を開く</UButton>
 			</div>
-			<div v-else-if="tab === 'keys' && !data.items.length" class="steps">
+			<div v-else-if="tab === 'shop' && !data.items.length" class="steps">
 				<p>販売の準備が完了しました。次に商品を追加してください。</p>
 				<UButton variant="solid" icon="i-lucide-arrow-right" @click="tab = 'items'">商品管理を開く</UButton>
 			</div>
@@ -126,7 +130,7 @@ watch(
 					>
 				</div>
 			</template>
-			<SellerKeys v-else :data="data" />
+			<SellerShop v-else :data="data" />
 		</template>
 
 		<SellerCreate v-if="creating" @close="creating = false" />

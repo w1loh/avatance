@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type HostingAccount, type HostingState, workersUrl } from "~~/shared/types"
 
-const props = defineProps<{ hosting: HostingState | null; available: boolean; prefix: string | undefined }>()
+const props = defineProps<{ hosting: HostingState | null; prefix: string | undefined }>()
 const { attempt, tryRead } = useNotice()
 const { act, confirmUrl, publish } = useSeller()
 const { ask } = useModals()
@@ -58,45 +58,45 @@ async function disconnect() {
 </script>
 
 <template>
-	<div class="pref">
-		<h3>自動公開<HelpTip :text="HOSTING_TIP" /></h3>
-		<div>
-			<p class="note">
-				公開先はどのサービスでも使用できます。GitHub Pages、ロリポップ！デプロイナウ、Netlify
-				などに出力先フォルダの内容を置いてください。Cloudflare と連携した場合だけ、書き出しと同時に Avatance
-				が自動で公開します。
+	<div class="hosting">
+		<template v-if="!hosting">
+			<p class="note">Cloudflare のアカウントでログインし、Avatance に Workers への公開を許可してください。</p>
+			<UButton variant="solid" @click="connect"
+				><template #leading><img src="/cloudflare.webp" alt="" class="size-5" /></template>Cloudflare
+				と連携</UButton
+			>
+		</template>
+		<template v-else-if="choosing">
+			<div class="columns">
+				<FieldRow label="アカウント"><SelectField v-model="form.accountId" :items="options" /></FieldRow>
+				<FieldRow v-if="account && !account.subdomain" label="サブドメイン"
+					><UInput v-model="form.subdomain" required maxlength="63" placeholder="shop"
+				/></FieldRow>
+				<FieldRow label="Worker の名前" tip="公開用の Worker の名前です。URL の先頭に使用します。"
+					><UInput v-model="form.worker" required maxlength="63"
+				/></FieldRow>
+			</div>
+			<p v-if="account" class="note">公開 URL: {{ workersUrl(form.worker || "…", subdomain || "…") }}</p>
+			<p class="note">{{ SUBDOMAIN_TIP }}</p>
+			<div class="actions">
+				<UButton icon="i-lucide-save" variant="solid" :disabled="!account" @click="configure"
+					>公開先を設定</UButton
+				>
+				<UButton v-if="hosting.url" variant="ghost" @click="editing = false">キャンセル</UButton>
+				<UButton variant="ghost" color="error" @click="disconnect">連携を解除</UButton>
+			</div>
+		</template>
+		<template v-else>
+			<p>{{ hosting.accountName }} の <code>{{ hosting.url }}</code> に公開しています。</p>
+			<p v-if="!hosting.active" class="note">
+				公開 URL が Cloudflare
+				の公開先と異なるため、自動公開を停止しています。「公開先を変更」から設定し直してください。
 			</p>
-			<p v-if="!available" class="note">このバージョンでは Cloudflare との連携を使用できません。</p>
-			<UButton v-else-if="!hosting" icon="i-lucide-cloud-upload" @click="connect">Cloudflare と連携</UButton>
-			<template v-else-if="choosing">
-				<div class="columns">
-					<FieldRow label="アカウント"><SelectField v-model="form.accountId" :items="options" /></FieldRow>
-					<FieldRow v-if="account && !account.subdomain" label="サブドメイン"
-						><UInput v-model="form.subdomain" required maxlength="63" placeholder="shop"
-					/></FieldRow>
-					<FieldRow label="Worker の名前" tip="公開用の Worker の名前です。URL の先頭に使用します。"
-						><UInput v-model="form.worker" required maxlength="63"
-					/></FieldRow>
-				</div>
-				<p v-if="account" class="note">公開 URL: {{ workersUrl(form.worker || "…", subdomain || "…") }}</p>
-				<p class="note">{{ SUBDOMAIN_TIP }}</p>
-				<div class="actions">
-					<UButton icon="i-lucide-save" :disabled="!account" @click="configure">公開先を設定</UButton>
-					<UButton v-if="hosting.url" variant="ghost" @click="editing = false">キャンセル</UButton>
-					<UButton variant="ghost" color="error" @click="disconnect">連携を解除</UButton>
-				</div>
-			</template>
-			<template v-else>
-				<p>{{ hosting.accountName }} の <code>{{ hosting.url }}</code> に公開しています。</p>
-				<p v-if="!hosting.active" class="note">
-					ショップ情報の公開 URL が異なるため、自動公開を停止しています。公開先を設定し直してください。
-				</p>
-				<div class="actions">
-					<UButton v-if="hosting.active" icon="i-lucide-cloud-upload" @click="publish">今すぐ公開</UButton>
-					<UButton icon="i-lucide-settings" @click="editing = true">公開先を変更</UButton>
-					<UButton variant="ghost" color="error" @click="disconnect">連携を解除</UButton>
-				</div>
-			</template>
-		</div>
+			<div class="actions">
+				<UButton v-if="hosting.active" icon="i-lucide-cloud-upload" @click="publish">今すぐ公開</UButton>
+				<UButton icon="i-lucide-settings" @click="editing = true">公開先を変更</UButton>
+				<UButton variant="ghost" color="error" @click="disconnect">連携を解除</UButton>
+			</div>
+		</template>
 	</div>
 </template>
