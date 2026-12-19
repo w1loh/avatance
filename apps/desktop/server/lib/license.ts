@@ -2,7 +2,7 @@ import { License, licenseLevel, VN3_LETTERS, type Vn3Letter } from "@avatance/sh
 import { ZipReader } from "./archive"
 import { pdfLines, type TextLine } from "./pdf"
 
-const PDF_LIMIT = 16 * 1024 * 1024
+export const PDF_LIMIT = 16 * 1024 * 1024
 const CANDIDATE_LIMIT = 6
 const TRANSLATED = /(^|[^a-z])(en|eng|english|ko|kr|korean|zh|cn|tw|chinese)([^a-z]|$)/i
 const NONE = /^(なし|無し|特になし|ありません)?$/
@@ -10,7 +10,12 @@ const NONE = /^(なし|無し|特になし|ありません)?$/
 const join = (lines: TextLine[]) => lines.map((l) => l.text.trim()).join("")
 
 export function readVn3(pdf: Buffer): License | null {
-	const lines = pdfLines(pdf).filter((l) => l.text.trim())
+	let lines: TextLine[]
+	try {
+		lines = pdfLines(pdf).filter((l) => l.text.trim())
+	} catch {
+		return null
+	}
 	const footer = /VN3ライセンス\s*Ver\.?\s*(\d+(?:\.\d+)*)\s*に準拠/.exec(lines.map((l) => l.text).join(""))
 	if (!footer) return null
 	const values = new Map<string, TextLine[]>()

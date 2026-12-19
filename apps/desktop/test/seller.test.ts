@@ -8,12 +8,13 @@ import { byContent, byGuid, Filter } from "../server/lib/fingerprint"
 import { sha256 as hashOf } from "../server/lib/hash"
 import { Indexes } from "../server/lib/indexes"
 import { Library } from "../server/lib/library"
+import { productLicense } from "../server/lib/library/licenses"
 import { Seller } from "../server/lib/seller"
 import { ProfileInput } from "../server/lib/seller/inputs"
 import { restore } from "../server/lib/seller/restore"
 import { open, parseCard } from "../server/lib/signing"
 import { Subscriptions } from "../server/lib/subscriptions"
-import { guidOf, stream, tempDir, unityPackage, zip } from "./fixtures"
+import { guidOf, stream, tempDir, unityPackage, vn3Pdf, zip } from "./fixtures"
 
 const PASS = "十二文字以上の合言葉 test"
 const BASE = "https://example.github.io/shop/"
@@ -476,5 +477,32 @@ it("対応アバターを入力しない種類では、対応アバターを書�
 	await seller.publisher.export()
 	expect(variant(id).state).toBe("exported")
 	lib.labels.setAvatarScope(category, "wearable")
+	expect(variant(id).state).toBe("ready")
+})
+
+it("同梱の VN3 ライセンスを読み込み、配布インデックスで購入者に示す", async () => {
+	const item = seller.catalog.addItem({ name: "Outfit" })
+	const id = seller.catalog.addVariant(item, { name: "standard" })
+	const data = await zip({
+		"outfit/a.unitypackage": await unityPackage({ "Assets/a.png": "a" }),
+		"outfit/利用規約_ja.pdf": vn3Pdf(),
+	})
+	const { hash } = await lib.files.importStream(stream(data), "outfit.zip")
+	await draft(id, "1.0.0", [{ sha256: hash, url: link(1) }])
+	const found = seller.overview().items[0]!.license
+	expect(found).toMatchObject({ base: "1.10", document: { sha256: hash, path: "outfit/利用規約_ja.pdf" } })
+	await seller.publisher.export()
+	publishAll()
+	const buyer = new Library(join(dir, "buyer"))
+	const indexes = new Indexes(buyer, load)
+	const offers = new Subscriptions(buyer, indexes)
+	const { packageId } = offers.receive((await unpack(await seller.publisher.card(id)))!)
+	const product = await offers.accept(packageId)
+	expect(productLicense(buyer, product)).toMatchObject({ source: "seller", base: "1.10", fileName: null })
+	buyer.close()
+
+	seller.catalog.setLicense(item, { ...found!, document: undefined, version: "手動" })
+	await draft(id, "1.0.0", [{ sha256: hash, url: link(1) }])
+	expect(seller.overview().items[0]!.license?.version).toBe("手動")
 	expect(variant(id).state).toBe("ready")
 })

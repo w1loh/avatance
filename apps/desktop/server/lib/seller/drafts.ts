@@ -128,6 +128,8 @@ export class Drafts {
 			name: before.get(sha256) ?? this.lib.files.get(sha256).name,
 			url: boothUrl(url) || (before.has(sha256) ? "" : (linked.get(sha256) ?? "")),
 		}))
+		const bundled = files.map((f) => this.lib.files.get(f.sha256).inspection.license).find((license) => license)
+		if (bundled) this.seller.catalog.adoptLicense(variant.item_id, bundled)
 		const id = input.id ?? newId()
 		this.lib.run(
 			`INSERT INTO seller_versions (id, variant_id, version, description, deps, files, placement, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?)

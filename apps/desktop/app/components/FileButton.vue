@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const emit = defineEmits<{ choose: [files: File[]] }>()
-defineProps<{ accept?: string }>()
+defineProps<{ accept?: string; single?: boolean }>()
 
 function change(event: Event) {
 	const input = event.target as HTMLInputElement
@@ -12,6 +12,6 @@ function change(event: Event) {
 
 <template>
 	<UButton icon="i-lucide-file-plus" as="label" class="file-button"
-		>ファイルを選択<input type="file" multiple :accept="accept" @change="change"
+		><slot>ファイルを選択</slot><input type="file" :multiple="!single" :accept="accept" @change="change"
 	/></UButton>
 </template>

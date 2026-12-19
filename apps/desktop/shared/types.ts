@@ -435,6 +435,7 @@ export interface SellerItem {
 	tags: string[]
 	adult: boolean
 	thumbnail: string | null
+	license: License | null
 	variants: SellerVariant[]
 }
 export interface SellerData {

@@ -4,6 +4,7 @@ import { z } from "zod"
 import type { Revisions, SellerData } from "../../shared/types"
 import { UserError } from "../lib/errors"
 import { Id } from "../lib/ids"
+import { PDF_LIMIT, readVn3 } from "../lib/license"
 import { DraftVersion, ItemInput, KeyName, Passphrase, ProfileInput, VariantInput } from "../lib/seller/inputs"
 import { restore } from "../lib/seller/restore"
 import type { Route } from "../utils/route"
@@ -62,6 +63,15 @@ export default (route: Route) => {
 		useApp().seller.catalog.patchItem(param(event), ItemInput.parse(await readJson(event))),
 	)
 	route("delete", "/seller/items/:id", (event) => useApp().seller.catalog.removeItem(param(event)))
+	route("post", "/seller/items/:id/license", async (event) => {
+		const license = readVn3(await readBytes(event, PDF_LIMIT))
+		if (!license)
+			throw new UserError(
+				"VN3 ライセンスの PDF として読み取れませんでした。ジェネレータで作成した日本語の PDF を選択してください。",
+			)
+		useApp().seller.catalog.setLicense(param(event), license)
+	})
+	route("delete", "/seller/items/:id/license", (event) => useApp().seller.catalog.setLicense(param(event), null))
 	route("post", "/seller/items/:id/variants", async (event) => ({
 		id: useApp().seller.catalog.addVariant(param(event), VariantInput.parse(await readJson(event))),
 	}))

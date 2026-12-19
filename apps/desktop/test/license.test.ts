@@ -5,38 +5,7 @@ import { Library } from "../server/lib/library"
 import { productLicense } from "../server/lib/library/licenses"
 import { readVn3 } from "../server/lib/license"
 import { pdfLines } from "../server/lib/pdf"
-import { stream, tempDir, textPdf, zip } from "./fixtures"
-
-const VALUES: Record<string, string> = {
-	A: "営利・非営利の目的問わず利用を許可します",
-	B: "非営利の目的に限り利用を許可します",
-	E: "許可しません",
-	F: "許可します（ただし棲み分けはおこなうこと）",
-	R: "権利者に個別に問い合わせて下さい",
-	S: "営利・非営利の目的問わず配布等（頒布、送信を含む）を許可します",
-	V: "不要ですがあると嬉しいです",
-}
-
-const vn3 = (special = "なし") =>
-	textPdf([
-		{ text: "架空の衣装利用規約" },
-		{ text: "個別条件" },
-		...VN3_LETTERS.flatMap((letter) => [
-			{ text: `${letter}. 架空の項目の説明` },
-			{ text: "（続き）" },
-			{ text: VALUES[letter] ?? "許可します", colored: true },
-		]),
-		{ text: "3. 特記事項" },
-		{ text: "X. 特記事項" },
-		{ text: special, colored: true },
-		{ text: "8. 利用規約のバージョン" },
-		{ text: "1.02", colored: true },
-		{
-			text: "この利用規約は、VN3ライセンスVer.1.10に準拠したVN3ライセンス利用規約ジェネレータVer.1.11を利用して、",
-		},
-		{ text: "架空のショップ", colored: true },
-		{ text: "によって作成されました。" },
-	])
+import { LICENSE_VALUES as VALUES, stream, tempDir, textPdf, vn3Pdf as vn3, zip } from "./fixtures"
 
 describe("VN3 ライセンスの読み取り", () => {
 	it("個別条件の値と許可の程度を読み取る", () => {

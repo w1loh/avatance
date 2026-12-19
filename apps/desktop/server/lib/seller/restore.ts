@@ -57,7 +57,7 @@ export async function restore(seller: Seller): Promise<{ restored: number; skipp
 		transaction(lib.db, () => {
 			const thumbnail = seller.images.save(image)
 			lib.run(
-				"INSERT OR IGNORE INTO seller_items (id, name, slug, booth_item_id, category, tags, adult, thumbnail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				"INSERT OR IGNORE INTO seller_items (id, name, slug, booth_item_id, category, tags, adult, thumbnail, license, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 				newId(),
 				product,
 				itemSlug,
@@ -66,6 +66,7 @@ export async function restore(seller: Seller): Promise<{ restored: number; skipp
 				JSON.stringify(details?.tags ?? []),
 				Number(details?.adult ?? false),
 				thumbnail,
+				details?.license ? JSON.stringify(details.license) : null,
 				now(),
 			)
 			const item = lib.one("SELECT * FROM seller_items WHERE slug = ?", itemSlug)!

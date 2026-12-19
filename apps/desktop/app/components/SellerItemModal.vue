@@ -43,6 +43,7 @@ async function save() {
 				><SelectField v-model="form.keyId" :items="itemKeys"
 			/></FieldRow>
 		</form>
+		<FieldRow label="利用規約" :tip="LICENSE_TIP"><SellerLicense :item /></FieldRow>
 		<template #footer
 			><UButton class="ml-auto" @click="emit('close')">キャンセル</UButton
 			><UButton icon="i-lucide-save" variant="solid" type="submit" form="seller-item">保存</UButton></template

@@ -1,3 +1,4 @@
+import type { License } from "@avatance/shared"
 import type { z } from "zod"
 import type { Seller } from "."
 import { transaction } from "../db"
@@ -86,6 +87,17 @@ export class Catalog {
 			id,
 		)
 		this.seller.images.clean()
+	}
+
+	setLicense(id: string, license: License | null): void {
+		this.seller.find("seller_items", id)
+		this.lib.run("UPDATE seller_items SET license = ? WHERE id = ?", license && JSON.stringify(license), id)
+	}
+
+	adoptLicense(id: string, license: License): void {
+		const current = this.seller.find("seller_items", id).license
+		if (current && !(JSON.parse(current) as License).document) return
+		this.setLicense(id, license)
 	}
 
 	removeItem(id: string): void {
