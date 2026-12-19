@@ -550,10 +550,26 @@ export interface Pulse {
 	waiting: Waiting[]
 }
 
+export interface SetItem {
+	productId: string
+	releaseId: string | null
+	entries: string[]
+}
+export interface SetSummary {
+	id: string
+	name: string
+	count: number
+}
+export interface AssetSet extends SetSummary {
+	note: string
+	items: SetItem[]
+}
+
 export interface AppState {
 	revisions: Revisions
 	products: ProductSummary[]
 	folders: Folder[]
+	sets: SetSummary[]
 	categories: Definition[]
 	tags: Definition[]
 	inbox: InboxFile[]

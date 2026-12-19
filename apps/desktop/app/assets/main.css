@@ -817,7 +817,7 @@
 	.project-note {
 		font-size: 12px;
 	}
-	.project-memo {
+	.page-memo {
 		width: min(100%, 480px);
 		margin-left: -10px;
 	}

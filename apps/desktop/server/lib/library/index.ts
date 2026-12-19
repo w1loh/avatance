@@ -20,6 +20,7 @@ import { Labels } from "./labels"
 import { Packages } from "./packages"
 import { Products } from "./products"
 import { Releases } from "./releases"
+import { Sets } from "./sets"
 import { Sharing } from "./sharing"
 import { Thumbnails } from "./thumbnails"
 
@@ -34,6 +35,7 @@ export class Library {
 	readonly thumbnails = new Thumbnails(this)
 	readonly labels = new Labels(this)
 	readonly folders = new Folders(this)
+	readonly sets = new Sets(this)
 	readonly avatars = new Avatars(this)
 	readonly packages = new Packages(this)
 	readonly releases = new Releases(this)

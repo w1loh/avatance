@@ -131,6 +131,7 @@ export function readState(app: App): AppState {
 		return {
 			products: lib.products.list(),
 			folders: lib.folders.list(),
+			sets: lib.sets.list(),
 			categories: lib.labels.list("categories"),
 			tags: lib.labels.list("tags"),
 			inbox: lib.files.inbox(),

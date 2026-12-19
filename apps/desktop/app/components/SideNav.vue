@@ -121,6 +121,8 @@ function showTrash() {
 			/>
 		</div>
 
+		<SetNav />
+
 		<FacetList
 			facet="avatars"
 			:products="live"

@@ -37,7 +37,25 @@ const unknown = computed(
 	() => detail.value?.unknown.map((p) => ({ key: p.name, label: p.name, value: `${p.files}件` })) ?? [],
 )
 const blank = computed(() => ({ projectId: props.id }))
-const more = computed(() => [{ label: "構成を複製", icon: "i-lucide-copy", disabled: !copyable.value, onSelect: copy }])
+const naming = ref(false)
+const { create } = useSets()
+const more = computed(() => [
+	{ label: "構成を複製", icon: "i-lucide-copy", disabled: !copyable.value, onSelect: copy },
+	{
+		label: "セットとして保存",
+		icon: "i-lucide-layers",
+		disabled: !copyable.value,
+		onSelect: () => {
+			naming.value = true
+		},
+	},
+])
+async function saveSet(name: string) {
+	const items = (detail.value?.items ?? [])
+		.filter(isCopyable)
+		.map((i) => ({ productId: i.productId, releaseId: i.releaseIds[0]!, entries: i.entries }))
+	if (await create(name, items)) naming.value = false
+}
 
 function act(item: ProjectItem, kind: ItemAction) {
 	if (kind === "update") installRequest.value = updateRequest(props.id, [item])
@@ -123,7 +141,7 @@ async function openUnity() {
 			</p>
 			<DraftInput
 				:value="detail.project.note"
-				class="project-memo"
+				class="page-memo"
 				variant="ghost"
 				placeholder="メモを入力"
 				aria-label="メモ"
@@ -221,6 +239,13 @@ async function openUnity() {
 				"
 			/>
 		</template>
+		<SetNameModal
+			v-if="naming && detail"
+			title="セットとして保存"
+			:name="detail.project.name"
+			@save="saveSet"
+			@close="naming = false"
+		/>
 	</section>
 </template>
 

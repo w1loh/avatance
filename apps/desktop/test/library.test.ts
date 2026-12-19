@@ -819,3 +819,36 @@ it("作業ファイルを書き込めないときに、応答なしにならな�
 	const source = stream(await unityPackage({ "Assets/a.png": "a", "Assets/b.png": "b" }))
 	await expect(extractAssets(source, join(tempDir(), "none"), "0")).rejects.toThrow("書き込みに失敗")
 })
+
+describe("セット", () => {
+	it("商品とバージョンの組み合わせを保存し、重複とゴミ箱の商品を除く", () => {
+		const a = lib.products.create({ name: "架空の素体", shop: "店" })
+		const b = lib.products.create({ name: "架空の衣装", shop: "店" })
+		const id = lib.sets.create("架空のコーデ", [{ productId: a, releaseId: null, entries: [] }])
+		expect(
+			lib.sets.add(id, [
+				{ productId: a, releaseId: null, entries: [] },
+				{ productId: b, releaseId: "r1", entries: ["Outfit"] },
+			]),
+		).toBe(1)
+		expect(lib.sets.get(id)).toMatchObject({
+			name: "架空のコーデ",
+			count: 2,
+			items: [
+				{ productId: a, releaseId: null },
+				{ productId: b, releaseId: "r1", entries: ["Outfit"] },
+			],
+		})
+		lib.sets.pin(id, b, null)
+		expect(lib.sets.get(id).items[1]).toEqual({ productId: b, releaseId: null, entries: [] })
+		lib.run("UPDATE products SET deleted_at = '2026-01-01' WHERE id = ?", b)
+		expect(lib.sets.list()).toEqual([{ id, name: "架空のコーデ", count: 1 }])
+		lib.sets.update(id, { name: "改名", note: "撮影用" })
+		expect(lib.sets.get(id)).toMatchObject({ name: "改名", note: "撮影用", count: 1 })
+		lib.sets.remove(id, a)
+		expect(lib.sets.get(id).items).toEqual([])
+		lib.sets.delete(id)
+		expect(() => lib.sets.get(id)).toThrow("見つかりません")
+		expect(() => lib.sets.add(id, [])).toThrow("見つかりません")
+	})
+})
