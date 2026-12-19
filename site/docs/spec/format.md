@@ -147,7 +147,7 @@ BOOTH の商品に追加するファイルです。購入者の Avatance はこ�
 | `movedTo` | 任意 | 公開先を移転した場合の新しい URL |
 | `name`、`author` | 必須 | 購入者に表示する商品名と作者名 |
 | `product`、`variation` | 任意 | 商品とバリエーションの名前。販売者が別の PC で復元する場合に使用 |
-| `details` | 任意 | 購入者の画面での分類の初期値と利用規約 |
+| `details` | 任意 | 購入者の画面での分類の初期値 |
 | `versions` | 必須 | バージョンの一覧。2,000件まで。番号の重複は不可 |
 
 #### details
@@ -160,11 +160,28 @@ BOOTH の商品に追加するファイルです。購入者の Avatance はこ�
 | `avatars` | 対応アバター。200件まで |
 | `adult` | R-18 の商品の場合は `true` |
 | `thumbnail` | `thumbnail.webp` の SHA-256 |
-| `license` | 利用規約。形式は下記 |
 
-#### details.license
+#### versions
 
-[VN3 ライセンス](https://www.vn3.org/)の個別条件を記載します。購入者の Avatance は商品詳細に参考として表示します。正式な内容は販売者が配布する本文です。
+| 項目 | 必須 | 内容 |
+|---|---|---|
+| `version` | 必須 | [Semantic Versioning](https://semver.org/lang/ja/) の形式 |
+| `description` | 必須 | 更新内容。5,000文字まで。空欄も可能 |
+| `unity` | 必須 | 対応する Unity のバージョン |
+| `dependencies` | 必須 | 依存パッケージの名前と、バージョンの範囲 |
+| `placement` | 任意 | Unity での配置先。`packages`（Packages 導入推奨）、`assets`（Assets 導入推奨）、`assets-only`（Assets 導入。Packages 導入を使用しない）のいずれか。省略時は指定なし |
+| `fingerprint` | 任意 | 素材の照合用のブルームフィルタ。[後述](#fingerprint) |
+| `license` | 任意 | このバージョンの利用規約。[後述](#license) |
+| `files` | 必須 | 商品のファイル。1件から50件まで |
+| `files[].url` | 必須 | `https://booth.pm/downloadables/` と数字のみで構成する URL |
+| `files[].filename` | 必須 | 表示用のファイル名 |
+| `files[].sha256` | 必須 | ファイルの SHA-256。半角の小文字 |
+
+1つのバージョンに複数のファイルを指定できます。購入者の PC ではすべてのファイルのハッシュ値を照合し、1つのパッケージに組み立てます。`placement` が `assets-only` の場合は組み立てず、ファイルを個別に保管します。1つでも不足または不一致の場合は、導入を中止します。
+
+### license
+
+[VN3 ライセンス](https://www.vn3.org/)の個別条件です。バージョンごとに全体を記載し、ほかのバージョンへの参照はしません。購入者の Avatance はバージョンの一覧と商品の詳細に参考として表示します。正式な内容は販売者が配布する本文です。
 
 | 項目 | 必須 | 内容 |
 |---|---|---|
@@ -183,23 +200,6 @@ BOOTH の商品に追加するファイルです。購入者の Avatance はこ�
 | `limited` | 条件付きで許可 |
 | `ask` | 権利者への問い合わせが必要 |
 | `deny` | 不許可 |
-
-#### versions
-
-| 項目 | 必須 | 内容 |
-|---|---|---|
-| `version` | 必須 | [Semantic Versioning](https://semver.org/lang/ja/) の形式 |
-| `description` | 必須 | 更新内容。5,000文字まで。空欄も可能 |
-| `unity` | 必須 | 対応する Unity のバージョン |
-| `dependencies` | 必須 | 依存パッケージの名前と、バージョンの範囲 |
-| `placement` | 任意 | Unity での配置先。`packages`（Packages 導入推奨）、`assets`（Assets 導入推奨）、`assets-only`（Assets 導入。Packages 導入を使用しない）のいずれか。省略時は指定なし |
-| `fingerprint` | 任意 | 素材の照合用のブルームフィルタ。[後述](#fingerprint) |
-| `files` | 必須 | 商品のファイル。1件から50件まで |
-| `files[].url` | 必須 | `https://booth.pm/downloadables/` と数字のみで構成する URL |
-| `files[].filename` | 必須 | 表示用のファイル名 |
-| `files[].sha256` | 必須 | ファイルの SHA-256。半角の小文字 |
-
-1つのバージョンに複数のファイルを指定できます。購入者の PC ではすべてのファイルのハッシュ値を照合し、1つのパッケージに組み立てます。`placement` が `assets-only` の場合は組み立てず、ファイルを個別に保管します。1つでも不足または不一致の場合は、導入を中止します。
 
 ### fingerprint
 
