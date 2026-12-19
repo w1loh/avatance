@@ -79,6 +79,7 @@ export class Seller {
 		const profile = this.profile.get()
 		const keys = this.keyRows()
 		const shopKeyId = this.keys.shopKey()
+		const takesAvatars = this.lib.labels.avatarRule("name")
 		const variants = grouped(this.lib.all("SELECT * FROM seller_variants ORDER BY created_at, rowid"), "item_id")
 		const versions = grouped(
 			this.lib.all("SELECT * FROM seller_versions ORDER BY created_at DESC, rowid DESC"),
@@ -95,6 +96,7 @@ export class Seller {
 						versions: this.drafts.versions(row, versions(row.id)),
 						shopKeyId,
 						keys,
+						takesAvatars,
 					}),
 				),
 			),
@@ -130,6 +132,7 @@ export class Seller {
 			versions: this.drafts.versions(row),
 			shopKeyId: this.keys.shopKey(),
 			keys: this.keyRows(),
+			takesAvatars: this.lib.labels.avatarRule("name"),
 		})
 		return { item: toItem(item, [variant]), variant }
 	}

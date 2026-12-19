@@ -105,7 +105,7 @@ export default async ({ b, O, root, dataDir, call, up, mk, shot, crop, draw, ico
 	await shot("seller")
 	await b.run(`document.querySelector('.placement').scrollIntoView({ block: 'center' })`)
 	await crop("seller-placement", ".placement", { pad: 12 })
-	await b.tab("署名管理")
+	await b.tab("ショップ設定")
 	await b.sleep(400)
 	await mask()
 	await crop("seller-keys", ".prefs", { pad: 18, py: -5, h: 462 })

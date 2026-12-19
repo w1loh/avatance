@@ -464,3 +464,17 @@ it("バックアップのない鍵に変更した場合は、書き出しの前�
 	await seller.publisher.card(id)
 	expect(variant(id).state).toBe("exported")
 })
+
+it("対応アバターを入力しない種類では、対応アバターを書き出さない", async () => {
+	const { item, id } = await outfit()
+	seller.catalog.patchItem(item, { category: "衣装" })
+	seller.catalog.patchVariant(id, { avatars: ["架空のアバター"] })
+	await seller.publisher.export()
+	const category = lib.labels.list("categories").find((c) => c.name === "衣装")!.id
+	lib.labels.setAvatarScope(category, "none")
+	expect(variant(id).state).toBe("ready")
+	await seller.publisher.export()
+	expect(variant(id).state).toBe("exported")
+	lib.labels.setAvatarScope(category, "wearable")
+	expect(variant(id).state).toBe("ready")
+})

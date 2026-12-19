@@ -38,11 +38,13 @@ export class Labels {
 		return id
 	}
 
-	avatarRule(): (categoryId: string | null) => boolean {
+	avatarRule(by: "id" | "name" = "id"): (key: string | null) => boolean {
 		const scopes = new Map(
-			this.lib.all("SELECT id, avatar_scope FROM categories").map((c) => [c.id as string, c.avatar_scope]),
+			this.lib
+				.all(`SELECT ${by} key, avatar_scope FROM categories`)
+				.map((c) => [c.key as string, c.avatar_scope]),
 		)
-		return (categoryId) => (scopes.get(categoryId ?? "") ?? DEFAULT_AVATAR_SCOPE) === DEFAULT_AVATAR_SCOPE
+		return (key) => (scopes.get(key ?? "") ?? DEFAULT_AVATAR_SCOPE) === DEFAULT_AVATAR_SCOPE
 	}
 
 	takesAvatars(categoryId: string | null): boolean {

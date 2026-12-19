@@ -16,6 +16,7 @@ const product = reactive({
 })
 const form = reactive({ variant: props.item ? "" : "通常版", slug: "", packageId: "", avatars: [] as string[] })
 const busy = ref(false)
+const takes = computed(() => takesAvatarsNamed(props.item?.category ?? product.category))
 const packageId = computed(
 	() =>
 		form.packageId ||
@@ -30,7 +31,7 @@ async function save() {
 		name: form.variant,
 		slug: form.slug || undefined,
 		packageId: form.packageId || undefined,
-		avatars: form.avatars,
+		avatars: takes.value ? form.avatars : [],
 	})
 	busy.value = false
 	if (!result.ok) return
@@ -42,7 +43,8 @@ async function save() {
 <template>
 	<BaseModal :title="item ? `「${item.name}」にバリエーションを追加` : '商品を追加'" @close="emit('close')">
 		<form id="seller-create" class="form" @submit.prevent="save">
-			<template v-if="!item">
+			<fieldset v-if="!item">
+				<legend>商品</legend>
 				<FieldRow label="画像"
 					><SellerImage :src="product.thumbnail" @change="product.thumbnail = $event"
 				/></FieldRow>
@@ -50,26 +52,29 @@ async function save() {
 					<FieldRow label="商品名" tip="BOOTH の商品名と同じ名前を推奨します。購入者の一覧に表示されます。"
 						><UInput v-model="product.name" required maxlength="200" autofocus
 					/></FieldRow>
-					<FieldRow label="商品の英語表記（任意）" :tip="SLUG_CREATE_TIP"
+					<FieldRow label="英語表記（任意）" :tip="SLUG_CREATE_TIP"
 						><UInput v-model="product.slug" maxlength="60" placeholder="winter-outfit"
 					/></FieldRow>
 				</div>
 				<SellerItemFields v-model="product" />
-			</template>
-			<div class="columns">
-				<FieldRow
-					label="バリエーション名"
-					tip="BOOTH のバリエーションと同じ単位で登録してください。バリエーションが1つの場合は「通常版」のままで問題ありません。"
-					><UInput v-model="form.variant" required maxlength="200" :autofocus="!!item"
+			</fieldset>
+			<fieldset>
+				<legend v-if="!item">バリエーション</legend>
+				<div class="columns">
+					<FieldRow
+						label="バリエーション名"
+						tip="BOOTH のバリエーションと同じ単位で登録してください。バリエーションが1つの場合は「通常版」のままで問題ありません。"
+						><UInput v-model="form.variant" required maxlength="200" :autofocus="!!item"
+					/></FieldRow>
+					<FieldRow label="英語表記（任意）" :tip="SLUG_CREATE_TIP"
+						><UInput v-model="form.slug" maxlength="60" placeholder="standard"
+					/></FieldRow>
+				</div>
+				<FieldRow v-if="takes" label="対応アバター" :tip="AVATAR_SELLER_TIP"
+					><TagInput v-model="form.avatars" label="対応アバター" :suggestions="avatarNames"
 				/></FieldRow>
-				<FieldRow label="バリエーションの英語表記（任意）" :tip="SLUG_CREATE_TIP"
-					><UInput v-model="form.slug" maxlength="60" placeholder="standard"
-				/></FieldRow>
-			</div>
-			<p class="note wrap-anywhere">パッケージ ID: {{ packageId }}</p>
-			<FieldRow label="対応アバター" :tip="AVATAR_SELLER_TIP"
-				><TagInput v-model="form.avatars" label="対応アバター" :suggestions="avatarNames"
-			/></FieldRow>
+				<p class="note wrap-anywhere">パッケージ ID: {{ packageId }}</p>
+			</fieldset>
 			<FoldSection title="詳細設定">
 				<div class="form justify-self-stretch">
 					<FieldRow

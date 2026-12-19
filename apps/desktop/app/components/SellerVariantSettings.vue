@@ -2,6 +2,7 @@
 import type { SellerItem, SellerVariant } from "~~/shared/types"
 
 const props = defineProps<{ variant: SellerVariant; item: SellerItem }>()
+const { avatarNames } = useSync()
 const { data, variantId, act } = useSeller()
 const { ask } = useModals()
 const reset = ref(0)
@@ -30,6 +31,7 @@ async function patch(field: keyof typeof EFFECTS, value: string | null) {
 		await act(() => api("PATCH", `/seller/variants/${props.variant.id}`, { [field]: value }))
 	reset.value++
 }
+const setAvatars = (avatars: string[]) => act(() => api("PATCH", `/seller/variants/${props.variant.id}`, { avatars }))
 async function remove() {
 	if (
 		(await ask(`「${props.variant.name}」を削除します。公開済みのファイルは公開先に残ります。`, "削除")) &&
@@ -41,8 +43,15 @@ async function remove() {
 
 <template>
 	<section>
-		<FoldSection title="詳細設定">
+		<FoldSection title="バリエーションの設定">
 			<div :key="reset" class="form justify-self-stretch">
+				<FieldRow v-if="takesAvatarsNamed(item.category)" label="対応アバター" :tip="SELLER_VARIANT_AVATAR_TIP"
+					><TagInput
+						:model-value="variant.avatars"
+						label="対応アバター"
+						:suggestions="avatarNames"
+						@update:model-value="setAvatars"
+				/></FieldRow>
 				<FieldRow label="バリエーション名"
 					><DraftInput :value="variant.name" required maxlength="200" @change="patch('name', $event)"
 				/></FieldRow>

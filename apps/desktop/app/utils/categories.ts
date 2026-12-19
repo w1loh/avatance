@@ -28,3 +28,5 @@ const scopeOf = (categoryId: string | null): AvatarScope | null =>
 
 export const takesAvatars = (categoryId: string | null) => (scopeOf(categoryId) ?? "wearable") === "wearable"
 export const isAvatar = (categoryId: string | null) => scopeOf(categoryId) === "self"
+export const takesAvatarsNamed = (name: string) =>
+	takesAvatars(useSync().state.value?.categories.find((c) => c.name === name)?.id ?? null)

@@ -10,6 +10,7 @@ import { cardOf, contentDigest, detailsOf, fullName, imagePath } from "./format"
 
 export async function restore(seller: Seller): Promise<{ restored: number; skipped: number }> {
 	const { lib } = seller
+	const takesAvatars = lib.labels.avatarRule("name")
 	const { url: base, author } = seller.profile.require()
 	const output = await seller.profile.output()
 	const keys = lib.all("SELECT id, public_key FROM seller_keys")
@@ -109,7 +110,7 @@ export async function restore(seller: Seller): Promise<{ restored: number; skipp
 					publicKey: key.public_key,
 					name: fullName(item.name, variation),
 					author,
-					details: detailsOf(item, seller.find("seller_variants", id)),
+					details: detailsOf(item, seller.find("seller_variants", id), takesAvatars),
 					versions: seller.drafts.versions({ id, package_id: packageId }),
 				}),
 				id,

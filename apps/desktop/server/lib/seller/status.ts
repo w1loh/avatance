@@ -12,9 +12,18 @@ export interface VariantSource {
 	versions: SellerVersion[]
 	shopKeyId: string | null
 	keys: Map<string, Row>
+	takesAvatars: (category: string) => boolean
 }
 
-export function variantOf({ profile, item, row, versions, shopKeyId, keys }: VariantSource): SellerVariant {
+export function variantOf({
+	profile,
+	item,
+	row,
+	versions,
+	shopKeyId,
+	keys,
+	takesAvatars,
+}: VariantSource): SellerVariant {
 	const usedKeyId: string | null = row.key_id ?? item.key_id ?? shopKeyId
 	const key = usedKeyId ? keys.get(usedKeyId) : undefined
 	const url = urlOf(profile, item, row)
@@ -34,7 +43,7 @@ export function variantOf({ profile, item, row, versions, shopKeyId, keys }: Var
 				publicKey: key.public_key,
 				name: fullName(item.name, row.name),
 				author: profile?.author ?? "",
-				details: detailsOf(item, row),
+				details: detailsOf(item, row, takesAvatars),
 				versions,
 			}) !== row.digest)
 	const replace =

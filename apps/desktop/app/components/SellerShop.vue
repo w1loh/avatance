@@ -19,24 +19,16 @@ async function restore() {
 
 <template>
 	<div class="prefs">
-		<SellerProfileForm :data="data" />
-		<SellerHosting :hosting="data.hosting" :available="data.hostingAvailable" :prefix="data.profile?.prefix" />
+		<SellerProfileForm :profile="data.profile" />
 		<SellerKeyTable :data="data" />
-		<div class="pref">
-			<h3>
-				トップページ<HelpTip
-					text="公開 URL をブラウザで開いた場合に表示するページです。自分で作成した index.html が出力先にある場合は、上書きしません。"
-				/>
-			</h3>
-			<div>
-				<CheckField
-					:model-value="data.page"
-					label="商品の一覧を表示する index.html を作成"
-					@update:model-value="act(() => api('POST', '/seller/page', { enabled: $event }))"
-				/>
-			</div>
-		</div>
-		<div v-if="data.profile?.output" class="pref">
+		<SellerPublishing
+			v-if="data.profile"
+			:profile="data.profile"
+			:hosting="data.hosting"
+			:hosting-available="data.hostingAvailable"
+			:page="data.page"
+		/>
+		<div v-if="data.profile?.output && data.keys.length" class="pref">
 			<h3>PC の移行</h3>
 			<div>
 				<p class="note">

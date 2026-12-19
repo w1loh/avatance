@@ -25,7 +25,7 @@ export const AVATAR_SCOPE_TIP =
 	"種類ごとに、入力する項目が変わります。「アバター用」は対応アバター、「アバター本体」はアバター名を入力します。「対象なし」はどちらも入力しません。"
 export const PACKAGE_TIP = "VCC・ALCOM に表示される単位です。"
 export const DEPS_TIP = "lilToon など、動作に必要なパッケージです。Packages 導入時に同時に追加されます。"
-export const HOSTING_TIP =
-	"Cloudflare の Workers に出力先フォルダと同じ内容を公開します。Cloudflare のアカウントは無料で作成できます。連携はいつでも解除できます。"
+export const INDEX_TIP =
+	"購入者の Avatance と VCC・ALCOM が更新の確認に読み込むファイルです。署名済みの更新情報だけを含み、商品のファイルは含みません。"
 export const SUBDOMAIN_TIP =
 	"workers.dev のサブドメインはアカウント全体の名前で、URL に表示されます。後から Cloudflare で変更できますが、公開 URL が変わるため BOOTH の .avatance の差し替えと移転情報の維持が必要になります。"

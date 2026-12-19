@@ -956,9 +956,17 @@
 		min-width: 0;
 		padding-top: 4px;
 	}
-	.pref > div > :is(.row, .list, .fold, .columns),
+	.pref > div > :is(.row, .list, .fold, .columns, .hosting, .form),
 	.pref > form > .columns {
 		justify-self: stretch;
+	}
+	.hosting {
+		display: grid;
+		gap: 10px;
+		justify-items: start;
+		> .columns {
+			justify-self: stretch;
+		}
 	}
 	.definitions ul {
 		justify-self: stretch;

@@ -1,7 +1,16 @@
 import { compareVersions, guessName, isSemver, type Placement } from "@avatance/shared"
-import type { ExportResult, Revisions, SellerData, SellerItem, SellerVariant, SellerVersion } from "~~/shared/types"
+import type {
+	ExportResult,
+	Revisions,
+	SellerData,
+	SellerItem,
+	SellerProfile,
+	SellerVariant,
+	SellerVersion,
+} from "~~/shared/types"
+import type { Outcome } from "~/types"
 
-export type SellerTab = "items" | "keys"
+export type SellerTab = "items" | "shop"
 export interface NewItem {
 	name: string
 	slug?: string
@@ -96,6 +105,25 @@ async function confirmUrl(next: string): Promise<{ ok: boolean; replace: boolean
 		false,
 	)
 	return { ok, replace }
+}
+
+async function saveProfile(patch: Partial<SellerProfile>): Promise<Outcome<unknown>> {
+	const url = patch.url?.trim()
+	if (url !== undefined && !(await confirmUrl(url && url.replace(/\/*$/, "/"))).ok) return { ok: false }
+	const next = { name: "", author: "", prefix: "", url: "", output: "", ...data.value?.profile, ...patch }
+	return act(() => api("POST", "/seller", next), "保存しました。")
+}
+
+function openShop(section?: string) {
+	tab.value = "shop"
+	if (section) void nextTick(() => document.getElementById(section)?.scrollIntoView({ block: "start" }))
+}
+
+async function disconnect(
+	message = "Cloudflare との連携を解除します。公開済みのファイルは Cloudflare に残ります。",
+): Promise<Outcome<unknown>> {
+	if (!(await useModals().ask(message, "解除", false))) return { ok: false }
+	return act(() => api("DELETE", "/seller/hosting"), "連携を解除しました。")
 }
 
 const publish = () => act(() => api("POST", "/seller/hosting/deploy"), "Cloudflare に公開しました。")
@@ -244,6 +272,9 @@ export const useSeller = () => ({
 	isFresh,
 	act,
 	confirmUrl,
+	saveProfile,
+	openShop,
+	disconnect,
 	publish,
 	saveDraft,
 	addVariant,

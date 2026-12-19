@@ -5,7 +5,7 @@ import type { SellerRequest } from "~/types"
 const props = defineProps<{ request: SellerRequest; data: SellerData }>()
 const { sellerRequest } = useRequests()
 const { toast } = useNotice()
-const { tab, variantId, variants, addVariant, addHashes } = useSeller()
+const { tab, variantId, variants, addVariant, addHashes, openShop } = useSeller()
 const NEW = ""
 const form = reactive({ target: NEW, name: props.request.name, variant: "通常版" })
 const busy = ref(false)
@@ -22,7 +22,7 @@ form.target = variants.value.find((v) => v.packageId === vpm?.name)?.id ?? NEW
 onMounted(() => {
 	if (props.data.profile) return
 	toast("先にショップ情報を入力してください。", true)
-	tab.value = "keys"
+	openShop("seller-profile")
 	sellerRequest.value = null
 })
 async function save() {
