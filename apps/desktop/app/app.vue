@@ -117,6 +117,7 @@ watch([view, projectId, settingsTab], scrollMainToTop)
 						<SetView v-else-if="view === 'set'" />
 						<IndexesView v-else-if="view === 'indexes'" />
 						<SellerView v-else-if="view === 'seller'" />
+						<AboutView v-else-if="view === 'about'" />
 						<SettingsView v-else-if="view === 'settings'" />
 						<ProductsView v-else />
 					</template>

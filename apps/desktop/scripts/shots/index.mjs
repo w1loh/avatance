@@ -9,6 +9,7 @@ import { gzipSync } from "node:zlib"
 import { pack } from "tar-stream"
 import { ZipFile } from "yazl"
 import { browser, sleep } from "./browser.mjs"
+import { vn3Pdf } from "./license.mjs"
 import { figure, material } from "./model.mjs"
 import { makeProjects } from "./projects.mjs"
 import seller from "./seller.mjs"
@@ -88,17 +89,23 @@ const call = async (path, body, method = "POST") => {
 }
 const up = async (name, data) =>
 	(await fetch(`${O}/api/files?name=${encodeURIComponent(name)}`, { method: "POST", body: data })).json()
-const mk = async (n, v, script) =>
-	zip({
+const LICENSED = { 夏祭りの浴衣: ["zip", "ショップB"], 魔法の杖: ["package", "ショップE"] }
+const mk = async (n, v, script) => {
+	const [place, shop] = LICENSED[n] ?? []
+	const terms = place && { [`${place === "zip" ? n : `Assets/${n}`}/利用規約.pdf`]: vn3Pdf(n, shop) }
+	return zip({
 		[`${n}/${n}.unitypackage`]: await unityPackage({
 			[`Assets/${n}/Model.fbx`]: figure + `; ${n}${v}\n`,
 			[`Assets/${n}/Prefab/${n}.prefab`]: v,
 			[`Assets/${n}/Material/Main.mat`]: material(0.66, 0.74, 0.86) + `# ${n}${v}\n`,
 			...(script ? { "Assets/Tool/Editor/Setup.cs": "x" } : {}),
+			...(place === "package" ? terms : {}),
 		}),
+		...(place === "zip" ? terms : {}),
 		[`${n}/Texture/Main.psd`]: "psd" + n,
 		[`${n}/はじめにお読みください.txt`]: `${n}\n\n導入方法\n1. Unity でプロジェクトを開きます。\n2. Prefab をシーンに配置します。\n\n利用規約\n・個人での使用を許可します。\n・再配布は禁止します。\n`,
 	})
+}
 
 const A = "アバターA"
 const B = "アバターB"
@@ -204,13 +211,14 @@ const esc = async () => {
 		await b.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
 	await b.sleep(400)
 }
-const press = async (q) => {
+const tap = async (element) => {
 	const [x, y] = await b.run(
-		`(r => [r.x + r.width / 2, r.y + r.height / 2])(${FIND}(${JSON.stringify(q)}).getBoundingClientRect())`,
+		`(e => { e.scrollIntoView({ block: "nearest", inline: "nearest" }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })(${element})`,
 	)
 	await b.mouse(x, y)
 	await b.sleep(500)
 }
+const press = (q) => tap(`${FIND}(${JSON.stringify(q)})`)
 const draw = (body, bg, fg) =>
 	b.run(`new Promise(done => {
 		const i = new Image()
@@ -225,11 +233,13 @@ try {
 		deviceScaleFactor: 2,
 		mobile: false,
 	})
+	await call("/settings", { checkUpdates: false })
 	await b.goto(O + "/")
 	await shot("empty")
 
 	const state = await (await fetch(O + "/api/state")).json()
 	const ids = {}
+	const rel = {}
 	for (const [name, shop, avatars, versions, cat, icon, bg, fg] of [...PRODUCTS].reverse()) {
 		let productId
 		for (const v of versions) {
@@ -245,6 +255,7 @@ try {
 				files: [{ hash: f.hash, kind: "unity" }],
 			})
 			await call(`/releases/${id}/finalize`, { allowUnbuilt: true })
+			rel[`${String(name)} ${String(v)}`] = id
 			productId ??= (await (await fetch(`${O}/api/releases/${id}`)).json()).product.id
 		}
 		ids[name] = productId
@@ -267,6 +278,28 @@ try {
 	})
 	await call("/products/bulk", { ids: [ids["アバターB"]], folderId: editing })
 	await call("/products/bulk", { ids: [ids["アバターA"], ids["丸眼鏡"]], folderId: "0000000000000001" })
+	for (const n of [A, B]) await call("/avatar-links", { name: n, productId: ids[n] })
+	const outfit = (
+		await call("/sets", {
+			name: "学生服コーデ",
+			items: [
+				{ productId: ids[A], releaseId: null },
+				{ productId: ids["セーラー服セット"], releaseId: rel["セーラー服セット 1.1"] },
+				{ productId: ids["ツインテール"], releaseId: null },
+				{ productId: ids["編み上げブーツ"], releaseId: null },
+				{ productId: ids["丸眼鏡"], releaseId: null },
+			],
+		})
+	).id
+	await call(
+		`/sets/${outfit}`,
+		{ note: "アバターA の撮影会用の組み合わせです。衣装は 1.1 に固定しています。" },
+		"PATCH",
+	)
+	await call("/sets", {
+		name: "撮影の小物",
+		items: ["魔法の杖", "座りポーズ集", "革の肩掛け鞄"].map((n) => ({ productId: ids[n], releaseId: null })),
+	})
 	await up("冬の制服_ver1.0.zip", await mk("冬の制服", "1.0"))
 	await up("ロングコート_v1.1.0.zip", await mk("ロングコート", "1.1.0"))
 	await up("星のイヤリング_202512.zip", await mk("星のイヤリング", "1"))
@@ -293,6 +326,10 @@ try {
 	await b.sleep(300)
 	await shot("versions")
 	await crop("panel-versions", ".panel", { h: 370, rings: [".panel button::Assets 導入"] })
+	await b.run(
+		`[...document.querySelectorAll('.panel button[aria-expanded]')].find(e => e.textContent.includes('1.1.0')).click()`,
+	)
+	await b.sleep(500)
 	await press('.panel [aria-label$="その他の操作"]')
 	await crop("release-menu", ".panel", { h: 490 })
 	await esc()
@@ -320,16 +357,25 @@ try {
 	await b.sleep(400)
 	await crop("unbuildable", ".panel", { h: 330 })
 	await b.run(`document.querySelector('.panel > header button').click()`)
+	await b.sleep(300)
+	await open("夏祭りの浴衣")
+	await b.sleep(400)
+	await b.tab("バージョン")
+	await b.sleep(500)
+	await crop("panel-license", ".panel", { h: 370, rings: ['.panel [aria-label="利用規約を表示"]'] })
+	await press('.panel [aria-label="利用規約を表示"]')
+	await b.sleep(700)
+	await crop("license", "[role=dialog]")
+	await closeModal()
+	await b.run(`document.querySelector('.panel > header button').click()`)
+	await b.sleep(300)
 
 	for (const i of [1, 2, 5, 6]) await b.run(`document.querySelectorAll('.cards .row-check')[${i}].click()`)
 	await b.sleep(400)
-	const bar = async (t) => {
-		const [x, y] = await b.run(
-			`(r => [r.x + r.width / 2, r.y + r.height / 2])([...document.querySelectorAll('main button')].findLast(e => e.textContent.trim() === '${t}' || e.getAttribute('aria-label') === '${t}').getBoundingClientRect())`,
+	const bar = (t) =>
+		tap(
+			`[...document.querySelectorAll('main button')].findLast(e => e.textContent.trim() === '${t}' || e.getAttribute('aria-label') === '${t}')`,
 		)
-		await b.mouse(x, y)
-		await b.sleep(500)
-	}
 	await bar("対応アバター")
 	await b.send("Input.insertText", { text: "アバターC" })
 	await shot("bulk-avatar")
@@ -337,6 +383,10 @@ try {
 	await b.sleep(400)
 	await bar("Packages")
 	await shot("bulk-alcom")
+	await esc()
+	await b.sleep(400)
+	await bar("セット")
+	await shot("bulk-set")
 	await esc()
 	await b.sleep(400)
 	for (let i = 0; i < 3 && !(await b.run(`!!document.querySelector('[role=dialog]')`)); i++) {
@@ -401,6 +451,11 @@ try {
 	await b.sleep(300)
 	await crop("by-period", "main", { h: 620 })
 	await esc()
+	await press(".menus button::利用規約")
+	await b.sleep(400)
+	await b.run("document.activeElement.blur()")
+	await crop("filter-license", "main", { h: 620 })
+	await esc()
 	const find = (t) =>
 		b.run(
 			`(() => { const e = document.querySelector('.search input'); e.value = ${JSON.stringify("")} + '${t}'; e.dispatchEvent(new Event('input', { bubbles: true })) })()`,
@@ -450,13 +505,32 @@ try {
 			if (!(await (await fetch(O + "/api/projects/" + p.id)).json()).scanning) break
 		}
 	}
-	await b.click("プロジェクト")
+	const listed = (await (await fetch(O + "/api/projects")).json()).projects
+	const project = (n) => "/projects/" + listed.find((p) => p.name === n).id
+	await call(project("アバターB 夏祭り"), { favorite: true, note: "夏のイベント用に改変しています。" }, "PATCH")
+	await call(project("アバターA 学生服"), { note: "撮影会の衣装を調整中" }, "PATCH")
+	await b.click("プロジェクト", "button.justify-between")
 	await b.sleep(3500)
 	await mask()
 	await shot("projects")
+	await crop("projects-columns", "main", { h: 330 })
+	await press('main [aria-label="並び順"]')
+	await b.sleep(400)
+	await crop("projects-sort", "main", { h: 330 })
+	await esc()
+	await b.tab("更新が必要")
+	await b.sleep(2000)
+	await mask()
+	await shot("project-updates")
+	await b.tab("一覧")
+	await b.sleep(800)
 	await b.run(`${row("アバターA 学生服")}.click()`)
 	await b.sleep(2500)
 	await mask()
+	await press('.project-head [aria-label="そのほかの操作"]')
+	await b.sleep(500)
+	await shot("project-more")
+	await esc()
 	await b.run(`document.querySelectorAll('.page > .fold button')[1].click()`)
 	await b.sleep(500)
 	await press(".project-items .row-name::セーラー服セット")
@@ -514,6 +588,28 @@ try {
 	await crop("project-uses", ".panel", { h: 300 })
 	await b.run(`document.querySelector('.panel > header button').click()`)
 
+	await b.click("学生服コーデ", "button.justify-between")
+	await b.sleep(1500)
+	await shot("set")
+	await press('main [aria-label="ツインテール のバージョン"]')
+	await b.sleep(500)
+	await crop("set-version", "main", { h: 420 })
+	await esc()
+	for (let i = 0; i < 3 && !(await b.run(`!!document.querySelector('[role=dialog]')`)); i++) {
+		await press("main button::まとめて導入")
+		await b.sleep(1000)
+	}
+	await b.sleep(2000)
+	await crop("set-install", "[role=dialog]")
+	await closeModal()
+	await b.click("すべての商品", "button.justify-between")
+	await b.sleep(800)
+	await press(".menus button::プロジェクト")
+	await b.sleep(400)
+	await b.run("document.activeElement.blur()")
+	await crop("filter-project", "main", { h: 620 })
+	await esc()
+
 	await seller({ b, O, root, dataDir, call, up, mk, shot, crop, draw, icons })
 
 	await b.click("設定")
@@ -549,6 +645,10 @@ try {
 	await b.tab("アバター辞書")
 	await b.sleep(400)
 	await crop("dictionary", ".prefs", { pad: 18, h: 420 })
+	await crop("app-version", ".app-name", { pad: 10, py: 6, rings: [".app-version"] })
+	await b.click("About", "button.justify-between")
+	await b.sleep(2500)
+	await shot("about")
 
 	if (!dry) {
 		const all = { ...JSON.parse(readFileSync(sizesFile, "utf8")), ...sizes }

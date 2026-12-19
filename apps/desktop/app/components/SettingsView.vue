@@ -16,7 +16,6 @@ const tabs = [
 	{ label: "ブラウザの拡張", value: "link", icon: "i-lucide-puzzle" },
 	{ label: "種類とタグ", value: "labels", icon: "i-lucide-shapes" },
 	{ label: "アバター辞書", value: "avatars", icon: "i-lucide-book-user" },
-	{ label: "About", value: "about", icon: "i-lucide-info" },
 ]
 const reminders = [
 	{ label: "通知しない", value: 0 },
@@ -214,11 +213,6 @@ async function move() {
 					<DefinitionList kind="tags" label="タグ" />
 				</div>
 			</template>
-			<AboutSettings
-				v-else-if="settingsTab === 'about'"
-				:check-updates="state!.settings.checkUpdates"
-				@save="save"
-			/>
 			<template v-else>
 				<div class="pref">
 					<h3>

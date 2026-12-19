@@ -30,6 +30,7 @@ export function useUpdate() {
 		}
 	}
 	async function check() {
+		if (checking.value) return
 		manual = true
 		checking.value = true
 		const result = await tryRead(() => api<UpdateInfo>("GET", "/update?force=1"))

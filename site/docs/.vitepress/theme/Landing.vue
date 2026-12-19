@@ -225,7 +225,7 @@ onBeforeUnmount(() => stop?.())
 				</div>
 				<div>
 					<dt>ライセンス</dt>
-					<dd>MIT License<a :href="withBase('/reference/about')">非公式の表記とライセンス</a></dd>
+					<dd>MIT License<a :href="withBase('/reference/about')">免責とライセンス</a></dd>
 				</div>
 				<div>
 					<dt>作者</dt>

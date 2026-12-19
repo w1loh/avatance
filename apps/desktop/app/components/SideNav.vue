@@ -167,6 +167,7 @@ function showTrash() {
 				@dragleave="over = ''"
 				@drop="droppedTrash"
 			/>
+			<NavButton icon="i-lucide-info" label="About" :active="view === 'about'" @click="go('about')" />
 			<NavButton icon="i-lucide-settings" label="設定" :active="view === 'settings'" @click="go('settings')" />
 		</div>
 

@@ -27,13 +27,10 @@ const status = computed(() => {
 					>更新する</UButton
 				>
 			</div>
-			<FoldSection v-if="info?.notes" :title="`バージョン ${info.latest} の変更点`" :open="info.newer">
-				<ReleaseNotes :text="info.notes" />
-			</FoldSection>
 			<CheckField
 				:model-value="enabled"
 				label="起動時に更新を確認"
-				tip="起動時に GitHub から最新のバージョンの番号と変更点を取得します。素材や商品の情報は送信しません。"
+				tip="起動時に GitHub からバージョンの番号と変更点を取得します。素材や商品の情報は送信しません。"
 				@update:model-value="emit('toggle', $event)"
 			/>
 		</div>

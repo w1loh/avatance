@@ -1,7 +1,17 @@
 import type { IndexSource, MigrationSource, Package, Product, ProjectUse, Release, SourceFile } from "~~/shared/types"
 
-export type View = "all" | "inbox" | "check" | "projects" | "set" | "trash" | "indexes" | "seller" | "settings"
-export type SettingsTab = "general" | "alcom" | "link" | "labels" | "avatars" | "about"
+export type View =
+	| "all"
+	| "inbox"
+	| "check"
+	| "projects"
+	| "set"
+	| "trash"
+	| "indexes"
+	| "seller"
+	| "about"
+	| "settings"
+export type SettingsTab = "general" | "alcom" | "link" | "labels" | "avatars"
 export type PanelTab = "detail" | "versions"
 
 export interface ProductDetail {
