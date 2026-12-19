@@ -8,7 +8,7 @@ export type Fetch = typeof fetch
 const API = "https://api.cloudflare.com/client/v4"
 const OAUTH = "https://dash.cloudflare.com/oauth2"
 export const clientId = (): string => process.env.AVATANCE_CLOUDFLARE_CLIENT_ID ?? ""
-const SCOPES = ["account-settings.read", "workers-scripts.write", "offline_access"]
+const SCOPES = ["account-settings.read", "workers-scripts.admin", "offline_access"]
 const COMPATIBILITY_DATE = "2026-12-01"
 const TYPES: Record<string, string> = {
 	".json": "application/json",

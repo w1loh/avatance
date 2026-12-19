@@ -119,7 +119,7 @@ Cloudflare と連携すると「すべて書き出す」と同時に、Avatance 
 
 ### 権限と解除
 
-Avatance が使用するのは、Cloudflare のアカウント情報の読み取りと Workers の書き込みの権限です。連携の情報はこの PC だけで復号できる形で保存しています。
+Avatance が使用するのは、Cloudflare のアカウント設定の読み取り（Account Settings Read）と Workers の管理（Workers Admin）の権限です。Workers Editor の権限では新しい Worker の作成が拒否されるため、Workers Admin を使用しています。操作するのは「自動公開」で設定した名前の Worker だけです。連携の情報はこの PC だけで復号できる形で保存しています。
 
 「自動公開」の「連携を解除」で、Avatance に与えた権限を取り消します。公開済みのファイルは Cloudflare に残ります。
 

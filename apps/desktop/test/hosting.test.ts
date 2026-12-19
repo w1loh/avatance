@@ -169,6 +169,16 @@ it("公開先を設定し、書き出しと同時に差分だけを公開する"
 	const result = await seller.publisher.export()
 	expect(result.hosted).toMatchObject({ ok: false, message: expect.stringContaining("HTTP 500") })
 	expect(seller.overview().items[0]!.variants[0]!.state).toBe("exported")
+
+	await seller.hosting.configure({ accountId: ACCOUNT, subdomain: "shop", worker: "other", replaceUrl: true })
+	expect(
+		await seller.hosting.configure({
+			accountId: ACCOUNT,
+			subdomain: "shop",
+			worker: "shop-index",
+			replaceUrl: true,
+		}),
+	).toBe("https://shop-index.shop.workers.dev/")
 })
 
 it("同名の Worker と、公開済みの URL の変更は確認する", async () => {
@@ -176,6 +186,10 @@ it("同名の Worker と、公開済みの URL の変更は確認する", async 
 	scripts = ["taken"]
 	await expect(seller.hosting.configure({ accountId: ACCOUNT, subdomain: "shop", worker: "taken" })).rejects.toThrow(
 		"同じ名前",
+	)
+	await seller.profile.save({ ...seller.profile.require(), url: "https://taken.shop.workers.dev/" })
+	expect(await seller.hosting.configure({ accountId: ACCOUNT, subdomain: "shop", worker: "taken" })).toBe(
+		"https://taken.shop.workers.dev/",
 	)
 	await expect(
 		seller.hosting.configure({ accountId: ACCOUNT, subdomain: "shop", worker: "Bad_Name" }),

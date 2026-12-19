@@ -176,7 +176,12 @@ export class Hosting {
 			).subdomain
 		}
 		const saved = this.saved()!
-		if (saved.worker !== input.worker || saved.accountId !== account.id) {
+		const url = urlOfWorker(input.worker, subdomain)
+		const ours =
+			url === profile.url ||
+			(saved.worker === input.worker && saved.accountId === account.id) ||
+			this.publishedAt(url)
+		if (!ours) {
 			const scripts = await call<{ id: string }[]>(
 				this.request,
 				await this.token(),
@@ -186,13 +191,18 @@ export class Hosting {
 			if (scripts.some((s) => s.id === input.worker))
 				throw new UserError("同じ名前の Worker がすでにあります。別の名前を入力してください。", 409)
 		}
-		const url = urlOfWorker(input.worker, subdomain)
 		const published = this.lib.one("SELECT 1 FROM seller_variants WHERE envelope IS NOT NULL")
 		if (profile.url && profile.url !== url && published && !input.replaceUrl)
 			throw new UserError("公開済みの商品があるため、公開 URL の変更の確認が必要です。", 409)
 		await this.seller.profile.save(ProfileInput.parse({ ...profile, url }))
 		this.save({ ...saved, accountId: account.id, accountName: account.name, subdomain, worker: input.worker })
 		return url
+	}
+
+	private publishedAt(url: string): boolean {
+		return this.lib
+			.all("SELECT envelope FROM seller_variants WHERE envelope IS NOT NULL")
+			.some((row) => Object.keys(JSON.parse(row.envelope as string)).some((u) => u.startsWith(url)))
 	}
 
 	async deploy(files: Files): Promise<void> {
