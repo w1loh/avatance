@@ -69,8 +69,18 @@ export const VN3_GROUPS = [
 
 export const VN3_LETTERS = VN3_GROUPS.flatMap((g) => g.items.map(([letter]) => letter))
 export type Vn3Letter = (typeof VN3_LETTERS)[number]
+const VN3_ITEMS = VN3_GROUPS.flatMap((g): readonly (readonly [string, string])[] => g.items) as readonly (readonly [
+	Vn3Letter,
+	string,
+])[]
 export const LICENSE_LEVELS = ["allow", "limited", "ask", "deny"] as const
 export type LicenseLevel = (typeof LICENSE_LEVELS)[number]
+export const LEVEL_LABELS: Record<LicenseLevel, string> = {
+	allow: "許可",
+	limited: "条件付き",
+	ask: "要問い合わせ",
+	deny: "禁止",
+}
 
 const text = (max: number) =>
 	z
@@ -101,6 +111,18 @@ export const License = z.object({
 		.optional(),
 })
 export type License = z.infer<typeof License>
+
+const termLabel = (label: string, level: LicenseLevel) => `${label} ${LEVEL_LABELS[level]}`
+export const LICENSE_TERM_OPTIONS = new Map(
+	VN3_ITEMS.flatMap(([, item]) => LICENSE_LEVELS.map((level) => [item, level] as const)).map(
+		([item, level], order) => [termLabel(item, level), { item, level: LEVEL_LABELS[level], order }],
+	),
+)
+export const licenseTermLabels = (license: Pick<License, "terms">): string[] =>
+	VN3_ITEMS.flatMap(([letter, label]) => {
+		const term = license.terms[letter]
+		return term ? [termLabel(label, term.level)] : []
+	})
 
 export function licenseLevel(letter: string, value: string): LicenseLevel {
 	if (value.includes("許可しません")) return "deny"

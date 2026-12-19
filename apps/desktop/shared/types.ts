@@ -232,6 +232,7 @@ export interface ProductSummary extends Product {
 	packageCount: number
 	hasDraft: boolean
 	hasError: boolean
+	licenses: string[]
 }
 
 export const GENERIC_AVATAR = "汎用"
