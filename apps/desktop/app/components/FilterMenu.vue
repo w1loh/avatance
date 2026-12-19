@@ -2,7 +2,7 @@
 import type { ProductSummary } from "~~/shared/types"
 
 const props = defineProps<{ facet: Facet; products: ProductSummary[] }>()
-const { filters, modes, toggle, values, matches } = useFilters()
+const { filters, modes, toggle, values, matches, needUsage } = useFilters()
 const text = ref("")
 const open = ref(false)
 
@@ -30,8 +30,9 @@ const groups = computed(() => {
 	return list
 })
 
-watch(open, () => {
+watch(open, (on) => {
 	text.value = ""
+	if (on && props.facet === "projects") needUsage()
 })
 </script>
 

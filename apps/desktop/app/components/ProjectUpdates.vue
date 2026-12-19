@@ -13,7 +13,7 @@ async function load() {
 	})
 }
 onMounted(load)
-watch(revisionOf(["projects", "library", "indexes"]), load)
+watch(projectRevision, load)
 
 const update = ({ projectId, item }: ProjectUpdate) => {
 	installRequest.value = updateRequest(projectId, [item])

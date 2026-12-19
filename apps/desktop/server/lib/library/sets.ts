@@ -17,9 +17,14 @@ export class Sets {
 			.map((row) => ({ id: row.id, name: row.name, count: row.count }))
 	}
 
-	get(id: string): AssetSet {
+	private row(id: string) {
 		const row = this.lib.one("SELECT id, name, note FROM sets WHERE id = ?", id)
 		if (!row) throw new UserError("セットが見つかりません。", 404)
+		return row
+	}
+
+	get(id: string): AssetSet {
+		const row = this.row(id)
 		const items = this.lib
 			.all(
 				`SELECT i.product_id, i.release_id, i.entries FROM set_items i JOIN products p ON p.id = i.product_id
@@ -44,7 +49,7 @@ export class Sets {
 	}
 
 	update(id: string, change: { name?: string; note?: string }): void {
-		this.get(id)
+		this.row(id)
 		if (change.name !== undefined) this.lib.run("UPDATE sets SET name = ? WHERE id = ?", change.name, id)
 		if (change.note !== undefined) this.lib.run("UPDATE sets SET note = ? WHERE id = ?", change.note, id)
 	}
@@ -54,7 +59,7 @@ export class Sets {
 	}
 
 	add(id: string, items: SetItem[]): number {
-		this.get(id)
+		this.row(id)
 		let position = this.lib.one("SELECT COALESCE(MAX(position), -1) n FROM set_items WHERE set_id = ?", id)!.n
 		let added = 0
 		for (const item of items) {

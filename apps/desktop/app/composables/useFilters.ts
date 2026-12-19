@@ -66,7 +66,7 @@ const words = computed(() =>
 )
 
 const { state, products } = useSync()
-const usage = useProjectUsage()
+const { usage, need: needUsage } = useProjectUsage()
 const categories = computed(() => state.value?.categories ?? [])
 const avatars = computed(() => state.value?.avatars ?? [])
 const indexes = computed(() => state.value?.indexes ?? [])
@@ -175,6 +175,7 @@ export function useFilters() {
 		query,
 		values,
 		matches,
+		needUsage,
 		indexStates,
 		categoryNames,
 		avatarAliases,

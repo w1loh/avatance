@@ -7,10 +7,13 @@ async function load() {
 }
 
 export function useProjectUsage() {
-	if (!started) {
-		started = true
-		void load()
-		watch(revisionOf(["projects", "library", "indexes"]), () => void load())
+	return {
+		usage,
+		need() {
+			if (started) return
+			started = true
+			void load()
+			watch(projectRevision, () => void load())
+		},
 	}
-	return usage
 }

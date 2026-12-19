@@ -36,33 +36,33 @@ export function useProjectList(query: Ref<string>, active: () => boolean) {
 		)
 	})
 
-	async function load() {
-		const read = async (query: string) => {
+	async function read(query = "") {
+		try {
 			const result = await api<{ projects: ProjectSummary[]; error: string | null }>("GET", `/projects${query}`)
 			projects.value = result.projects
 			problem.value = result.error
-		}
-		try {
-			await read("")
-			await read("?running=1")
 		} catch (error) {
 			toast((error as Error).message, true)
 		}
 	}
+	async function load() {
+		await read()
+		await read("?running=1")
+	}
 	watch(active, (on) => on && load(), { immediate: true })
-	watch(revisionOf(["projects", "library", "indexes"]), () => active() && load())
 
 	const scanning = computed(() => !!projects.value?.some((p) => p.busy))
+	watch(projectRevision, () => active() && !scanning.value && read())
 	let poll: ReturnType<typeof setTimeout> | undefined
 	watch(scanning, function follow(on) {
 		clearTimeout(poll)
-		if (on && active()) poll = setTimeout(() => load().then(() => follow(scanning.value)), POLL)
+		if (on && active()) poll = setTimeout(() => read().then(() => follow(scanning.value)), POLL)
 	})
 	onBeforeUnmount(() => clearTimeout(poll))
 
 	async function scanAll() {
 		const result = await attempt(() => api<{ count: number }>("POST", "/projects/scan"))
-		if (result.ok && result.value.count) await load()
+		if (result.ok && result.value.count) await read()
 	}
 
 	return { projects, problem, shown, sort, sorts: SORTS, scanning, load, scanAll }
