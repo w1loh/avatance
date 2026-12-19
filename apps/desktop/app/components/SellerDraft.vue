@@ -28,23 +28,21 @@ const dropDep = (name: string) =>
 	saveDraft(props.variant, props.draft, {
 		deps: Object.fromEntries(Object.entries(props.draft.deps).filter(([key]) => key !== name)),
 	})
-const placement = computed(() => (props.draft.unlinked ? "assets-only" : (props.draft.placement ?? "none")))
-const placements = computed(() =>
-	[
-		{ label: "指定しない", value: "none", description: "購入者が導入の方法を選択します。" },
-		{
-			label: PLACEMENT_LABELS.packages,
-			value: "packages",
-			description: "Packages 導入を案内します。Assets 導入も可能です。",
-		},
-		{
-			label: PLACEMENT_LABELS.assets,
-			value: "assets",
-			description: "Assets 導入を案内します。Packages 導入も可能です。",
-		},
-		{ label: PLACEMENT_LABELS["assets-only"], value: "assets-only", description: "Packages 導入を無効にします。" },
-	].map((item) => ({ ...item, disabled: !!props.draft.unlinked && item.value !== "assets-only" })),
-)
+const placement = computed(() => props.draft.placement ?? "none")
+const placements = [
+	{ label: "指定しない", value: "none", description: "購入者が導入の方法を選択します。" },
+	{
+		label: PLACEMENT_LABELS.packages,
+		value: "packages",
+		description: "Packages 導入を案内します。Assets 導入も可能です。",
+	},
+	{
+		label: PLACEMENT_LABELS.assets,
+		value: "assets",
+		description: "Assets 導入を案内します。Packages 導入も可能です。",
+	},
+	{ label: PLACEMENT_LABELS["assets-only"], value: "assets-only", description: "Packages 導入を無効にします。" },
+]
 const setPlacement = (value: string) =>
 	saveDraft(props.variant, props.draft, { placement: value === "none" ? null : (value as Placement) })
 async function removeDraft() {
@@ -139,7 +137,7 @@ async function removeDraft() {
 				/><UButton icon="i-lucide-plus" type="submit" aria-label="依存パッケージを追加" />
 			</form>
 		</FoldSection>
-		<div class="placement">
+		<div v-if="!draft.checking && !draft.unlinked" class="placement">
 			<URadioGroup
 				:model-value="placement"
 				:items="placements"

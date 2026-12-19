@@ -60,7 +60,7 @@ const menu = [
 			<thead>
 				<tr>
 					<th data-grow>バリエーション</th>
-					<th data-width="120">最新のバージョン</th>
+					<th data-width="140">最新のバージョン</th>
 					<th data-width="160">状態</th>
 				</tr>
 			</thead>
