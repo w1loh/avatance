@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LICENSE_TERM_LABELS } from "@avatance/shared"
 import type { ProductSummary } from "~~/shared/types"
 
 const props = defineProps<{ facet: Facet; products: ProductSummary[] }>()
@@ -20,7 +21,11 @@ const items = computed(() => {
 		.sort(
 			(a, b) =>
 				Number(!a.name) - Number(!b.name) ||
-				(props.facet === "states" ? 0 : a.name.localeCompare(b.name, "ja")),
+				(props.facet === "states"
+					? 0
+					: props.facet === "licenses"
+						? LICENSE_TERM_LABELS.indexOf(a.name) - LICENSE_TERM_LABELS.indexOf(b.name)
+						: a.name.localeCompare(b.name, "ja")),
 		)
 })
 const found = computed(() =>

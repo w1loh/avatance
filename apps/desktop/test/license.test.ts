@@ -60,6 +60,11 @@ describe("同梱の利用規約", () => {
 			files: [{ hash: file.hash, kind: "archive" }],
 		})
 		expect(lib.releases.get(releaseId).files[0]!.inspection.license).toMatchObject({ base: "1.10" })
+		await lib.releases.finalize(releaseId, true)
+		const { licenses } = lib.products.list()[0]!
+		expect(licenses).toContain("性的表現 条件付き")
+		expect(licenses).toContain("オンラインサービス内での第三者への利用の許諾 禁止")
+		expect(licenses).toContain("個人利用 許可")
 	})
 
 	it("PDF のない ZIP には利用規約を記録しない", async () => {

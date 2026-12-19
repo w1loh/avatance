@@ -1,17 +1,19 @@
 import type { ProductSummary } from "~~/shared/types"
 
-export type Facet = "avatars" | "tags" | "shops" | "states"
+export type Facet = "avatars" | "tags" | "shops" | "licenses" | "states"
 export type Mode = "any" | "all"
 export const FACETS: Record<Facet, string> = {
 	avatars: "対応アバター",
 	tags: "タグ",
 	shops: "ショップ",
+	licenses: "利用規約",
 	states: "状態",
 }
 export const FACET_ICONS: Record<Facet, string> = {
 	avatars: "i-lucide-user-round",
 	tags: "i-lucide-tag",
 	shops: "i-lucide-store",
+	licenses: "i-lucide-scale",
 	states: "i-lucide-circle-dot",
 }
 export const facetNames = Object.keys(FACETS) as Facet[]
@@ -32,9 +34,15 @@ export const PERIODS: Record<number, string> = {
 	365: "1年以内",
 }
 
-const empty = () => ({ avatars: [], tags: [], shops: [], states: [] })
+const empty = () => ({ avatars: [], tags: [], shops: [], licenses: [], states: [] })
 const filters = reactive<Record<Facet, string[]>>(empty())
-const modes = reactive<Record<Facet, Mode>>({ avatars: "any", tags: "all", shops: "any", states: "all" })
+const modes = reactive<Record<Facet, Mode>>({
+	avatars: "any",
+	tags: "all",
+	shops: "any",
+	licenses: "all",
+	states: "all",
+})
 const category = ref<string | null>(null)
 const period = ref(0)
 const scope = ref<keyof typeof SCOPES>("all")
@@ -89,6 +97,7 @@ function values(p: ProductSummary, facet: Facet): string[] {
 	if (facet === "avatars") return p.avatars
 	if (facet === "tags") return p.tags
 	if (facet === "shops") return p.shop ? [p.shop] : []
+	if (facet === "licenses") return p.licenses
 	const index = indexStates.value.get(p.id)
 	return [
 		...(index ? [index] : []),
