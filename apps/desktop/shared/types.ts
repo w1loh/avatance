@@ -32,6 +32,7 @@ export interface ProjectSummary {
 	avatars: string[]
 	favorite: boolean
 	note: string
+	busy: boolean
 }
 export interface ProjectItem {
 	packageId: string
@@ -502,6 +503,7 @@ export interface Settings {
 	remindDays: number
 	seller: boolean
 	checkUpdates: boolean
+	autoScan: boolean
 }
 
 export interface UpdateInfo {

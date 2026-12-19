@@ -23,7 +23,9 @@ const emit = defineEmits<{ open: []; remove: [] }>()
 		<td class="date">
 			<span v-if="project.updates" class="state" data-tone="warn">{{ project.updates }}件</span>
 		</td>
-		<td class="date">{{ project.scannedAt ? formatDate(project.scannedAt) : "未照合" }}</td>
+		<td class="date">
+			{{ project.busy ? "処理中" : project.scannedAt ? formatDate(project.scannedAt) : "未照合" }}
+		</td>
 		<td>
 			<UTooltip v-if="project.manual" text="手動で追加したプロジェクトを一覧から除外します。"
 				><UButton

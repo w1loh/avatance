@@ -110,6 +110,17 @@ async function move() {
 					</div>
 				</div>
 				<div class="pref">
+					<h3>プロジェクト</h3>
+					<div>
+						<CheckField
+							:model-value="state!.settings.autoScan"
+							label="使っていないときにプロジェクトを自動で照合"
+							tip="Unity を起動しておらず、パソコンの負荷が低いときに、前回の照合から6時間以上経過したプロジェクトを1件ずつ照合します。"
+							@update:model-value="save({ autoScan: $event })"
+						/>
+					</div>
+				</div>
+				<div class="pref">
 					<h3>
 						保存先<HelpTip
 							text="素材と商品情報を保存するフォルダです。空き容量の多いドライブに変更可能です。"

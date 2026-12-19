@@ -5,6 +5,7 @@ import { isAbsolute, join, resolve } from "node:path"
 import type { AppState, Pulse, Settings } from "../../shared/types"
 import { Bundler } from "../lib/bundle"
 import { nameConflicts, takeConflicts } from "../lib/conflicts"
+import { cpuLoad } from "../lib/cpu"
 import { Delivery } from "../lib/delivery"
 import { UserError } from "../lib/errors"
 import { Indexes } from "../lib/indexes"
@@ -118,6 +119,7 @@ export const readSettings = ({ lib, seller }: App): Settings => ({
 	remindDays: Number(lib.setting("remindDays") ?? 30),
 	seller: seller.profile.enabled(),
 	checkUpdates: lib.setting("checkUpdates") !== "0",
+	autoScan: lib.setting("autoScan") !== "0",
 })
 
 export const changeCount = (lib: Library): number => lib.one("SELECT total_changes() n")!.n
@@ -151,6 +153,21 @@ export const readPulse = ({ lib, delivery }: App): Pulse => ({
 	revisions: lib.revisions(),
 	waiting: delivery.waiting(),
 })
+
+const IDLE_LOAD = 0.3
+const STALE_SCAN = 6 * 3_600_000
+let idleScanning = false
+
+export async function idleScan(): Promise<void> {
+	const app = useApp()
+	if (idleScanning || app.projects.busy || !readSettings(app).autoScan) return
+	idleScanning = true
+	try {
+		if ((await cpuLoad()) < IDLE_LOAD) await app.projects.startIdle(STALE_SCAN)
+	} finally {
+		idleScanning = false
+	}
+}
 
 export function checkConflicts(): void {
 	const found = takeConflicts(useApp().lib)

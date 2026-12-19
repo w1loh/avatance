@@ -190,6 +190,23 @@ it("一覧に更新の件数、アバター、お気に入り、メモを示す"
 	await expect(projects.mark("0000000000000000", { favorite: true })).rejects.toThrow("見つかりません")
 })
 
+it("Unity が起動していないときに、照合が古いプロジェクトから1件ずつ照合する", async () => {
+	mkdirSync(join(dir, "q", "Assets"), { recursive: true })
+	const [p, q] = [join(dir, "p"), join(dir, "q")]
+	settings([p, q])
+	let running: UnityProject[] = [{ name: "p", path: p }]
+	projects = new Projects(lib, join(dir, "alcom"), async () => running)
+	expect(await projects.startIdle(0)).toBe(false)
+	running = []
+	await projects.start(projectId(p))
+	expect(await projects.startIdle(60_000)).toBe(true)
+	const scanned = async () => (await projects.list()).projects.map((x) => !!x.scannedAt)
+	expect(await scanned()).toEqual([true, true])
+	expect(await projects.startIdle(60_000)).toBe(false)
+	expect(await projects.startAll()).toBe(2)
+	while (projects.busy) await new Promise((resolve) => setTimeout(resolve, 10))
+})
+
 it("ALCOM の一覧、起動中、手動の追加を1件にまとめる", async () => {
 	const root = join(dir, "p")
 	projects = new Projects(lib, join(dir, "alcom"), async () => [

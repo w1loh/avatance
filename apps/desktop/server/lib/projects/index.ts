@@ -168,6 +168,7 @@ export class Projects {
 			avatars: overview?.avatars ?? [],
 			favorite: !!row?.favorite,
 			note: row?.note ?? "",
+			busy: this.jobs.has(place.id),
 		}
 	}
 
@@ -308,6 +309,26 @@ export class Projects {
 			this.errors.set(id, error instanceof UserError ? error.message : "照合に失敗しました。")
 			if (!(error instanceof UserError)) throw error
 		})
+	}
+
+	async startAll(): Promise<number> {
+		const { places } = await this.places()
+		const targets = places.filter((p) => existsSync(join(p.path, "Assets")) && !this.jobs.has(p.id))
+		for (const { id } of targets) this.start(id).catch(() => {})
+		return targets.length
+	}
+
+	async startIdle(stale: number): Promise<boolean> {
+		if (this.busy) return false
+		const running = await this.refreshRunning()
+		if (!running || running.length) return false
+		const { projects } = await this.list()
+		const next = projects
+			.filter((p) => !p.missing && (!p.scannedAt || Date.now() - Date.parse(p.scannedAt) > stale))
+			.sort((a, b) => (a.scannedAt ?? "").localeCompare(b.scannedAt ?? ""))[0]
+		if (!next) return false
+		await this.start(next.id)
+		return true
 	}
 
 	async watch(id: string): Promise<{ scanning: boolean; scannedAt: string | null }> {

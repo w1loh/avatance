@@ -28,6 +28,7 @@ export default (route: Route) => {
 			z.object({ path: z.string().trim().min(1).max(1000) }).parse(await readJson(event)).path,
 		),
 	}))
+	route("post", "/projects/scan", async () => ({ count: await useApp().projects.startAll() }))
 	route("get", "/projects/:id", (event) => useApp().projects.detail(param(event)))
 	route("delete", "/projects/:id", (event) => useApp().projects.remove(param(event)))
 	route("patch", "/projects/:id", async (event) =>

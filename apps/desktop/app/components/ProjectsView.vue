@@ -2,58 +2,13 @@
 import type { ProjectSummary } from "~~/shared/types"
 
 const { projectId, projectVisit } = useNav()
-const { attempt, toast } = useNotice()
+const { attempt } = useNotice()
 const { ask } = useModals()
-const projects = ref<ProjectSummary[] | null>(null)
-const problem = ref<string | null>(null)
 const query = ref("")
 const adding = ref(false)
 const path = ref("")
 const busy = ref(false)
-const sort = ref(localStorage.getItem("projectSort") ?? "name")
-watch(sort, (value) => localStorage.setItem("projectSort", value))
-const sorts = [
-	{ label: "名前順", value: "name" },
-	{ label: "更新が多い順", value: "updates" },
-	{ label: "照合が新しい順", value: "scanned" },
-	{ label: "照合が古い順", value: "stale" },
-]
-const text = new Intl.Collator("ja", { numeric: true }).compare
-const orders: Record<string, (a: ProjectSummary, b: ProjectSummary) => number> = {
-	name: (a, b) => text(a.name, b.name),
-	updates: (a, b) => (b.updates ?? -1) - (a.updates ?? -1),
-	scanned: (a, b) => text(b.scannedAt ?? "", a.scannedAt ?? ""),
-	stale: (a, b) => text(a.scannedAt ?? "", b.scannedAt ?? ""),
-}
-const shown = computed(() => {
-	const words = query.value.toLowerCase().split(/\s+/).filter(Boolean)
-	const order = orders[sort.value] ?? orders.name!
-	return (
-		projects.value
-			?.filter((p) =>
-				words.every((word) =>
-					`${p.name} ${p.path} ${p.note} ${p.avatars.join(" ")}`.toLowerCase().includes(word),
-				),
-			)
-			.sort((a, b) => Number(b.favorite) - Number(a.favorite) || order(a, b) || orders.name!(a, b)) ?? []
-	)
-})
-
-async function load() {
-	const read = async (query: string) => {
-		const result = await api<{ projects: ProjectSummary[]; error: string | null }>("GET", `/projects${query}`)
-		projects.value = result.projects
-		problem.value = result.error
-	}
-	try {
-		await read("")
-		await read("?running=1")
-	} catch (error) {
-		toast((error as Error).message, true)
-	}
-}
-watch(projectId, (id) => id || load(), { immediate: true })
-watch(revisionOf(["projects", "library", "indexes"]), () => projectId.value || load())
+const { projects, problem, shown, sort, sorts, scanning, load, scanAll } = useProjectList(query, () => !projectId.value)
 
 async function add() {
 	busy.value = true
@@ -97,6 +52,11 @@ async function remove(project: ProjectSummary) {
 					placeholder="プロジェクトを検索"
 					aria-label="プロジェクトを検索"
 				/>
+				<UTooltip text="一覧のすべてのプロジェクトを順に照合します。"
+					><UButton icon="i-lucide-refresh-cw" :loading="scanning" :disabled="scanning" @click="scanAll"
+						>すべて照合</UButton
+					></UTooltip
+				>
 				<UTooltip text="VCC・ALCOM に登録していないプロジェクトをこの一覧に追加します。"
 					><UButton icon="i-lucide-folder-plus" @click="adding = true"
 						>フォルダを指定して追加</UButton
