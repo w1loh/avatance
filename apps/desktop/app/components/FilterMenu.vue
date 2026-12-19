@@ -2,7 +2,7 @@
 import type { ProductSummary } from "~~/shared/types"
 
 const props = defineProps<{ facet: Facet; products: ProductSummary[] }>()
-const { filters, modes, toggle, values, matches } = useFilters()
+const { filters, modes, toggle, values, matches, needUsage } = useFilters()
 const text = ref("")
 const open = ref(false)
 
@@ -18,7 +18,7 @@ const items = computed(() => {
 	return facetOptions(props.facet, counts)
 })
 const found = computed(() =>
-	items.value.filter((i) => foldText(i.name || "未設定").includes(foldText(text.value.trim()))),
+	items.value.filter((i) => foldText(i.name || i.label).includes(foldText(text.value.trim()))),
 )
 const groups = computed(() => {
 	const list: { title: string; items: FacetOption[] }[] = []
@@ -30,8 +30,9 @@ const groups = computed(() => {
 	return list
 })
 
-watch(open, () => {
+watch(open, (on) => {
 	text.value = ""
+	if (on && props.facet === "projects") needUsage()
 })
 </script>
 

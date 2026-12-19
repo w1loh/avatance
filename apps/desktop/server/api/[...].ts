@@ -5,6 +5,7 @@ import products from "../handlers/products"
 import projects from "../handlers/projects"
 import releases from "../handlers/releases"
 import seller from "../handlers/seller"
+import sets from "../handlers/sets"
 import system from "../handlers/system"
 import { UserError } from "../lib/errors"
 import type { Route } from "../utils/route"
@@ -13,7 +14,7 @@ const router = createRouter()
 const route: Route = (method, path, run) => {
 	router[method](path, handle(run))
 }
-for (const register of [system, files, projects, products, labels, releases, indexes, seller]) register(route)
+for (const register of [system, files, projects, products, labels, sets, releases, indexes, seller]) register(route)
 router.use(
 	"/**",
 	handle(() => {

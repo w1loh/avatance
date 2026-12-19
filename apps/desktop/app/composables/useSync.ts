@@ -54,6 +54,7 @@ function sync(): Promise<void> {
 }
 
 export const revisionOf = (domains: readonly Domain[]) => () => domains.map((d) => revisions.value?.[d] ?? 0).join()
+export const projectRevision = revisionOf(["projects", "library", "indexes"])
 
 export const useSync = () => ({
 	state,

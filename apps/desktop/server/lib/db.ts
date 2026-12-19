@@ -10,6 +10,8 @@ import {
 	rereadLicenses,
 	addPlacement,
 	addProjectAssets,
+	addProjectMarks,
+	addSets,
 	addProjectItems,
 	create,
 } from "./schema"
@@ -27,6 +29,8 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
 	addAvatarScope,
 	addLicenses,
 	rereadLicenses,
+	addProjectMarks,
+	addSets,
 ]
 const LATEST = BASE + MIGRATIONS.length
 

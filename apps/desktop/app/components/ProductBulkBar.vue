@@ -6,6 +6,27 @@ const { organize, restore, trash, purge } = useProductActions()
 const ADDABLE = ["avatars", "tags"] as const
 const names = computed(() => ({ avatars: [...new Set(avatarNames.value)], tags: [...new Set(tagNames.value)] }))
 const request = computed(() => ({ productIds: [...marked.value] }))
+const { create, add, latest } = useSets()
+const naming = ref(false)
+const sets = computed(() => [
+	...state.value!.sets.map((s) => ({
+		label: s.name,
+		icon: "i-lucide-layers",
+		onSelect: () => {
+			add(s.id, s.name, latest(marked.value))
+		},
+	})),
+	{
+		label: "新しいセット",
+		icon: "i-lucide-plus",
+		onSelect: () => {
+			naming.value = true
+		},
+	},
+])
+async function createSet(name: string) {
+	if (await create(name, latest(marked.value), false)) naming.value = false
+}
 function bulk(change: Record<string, unknown>, done: string) {
 	return organize(marked.value, change, done)
 }
@@ -68,6 +89,9 @@ const kinds = computed(() =>
 				><UButton icon="i-lucide-shapes" variant="ghost" class="px-2">種類</UButton></UDropdownMenu
 			>
 			<BulkAdd v-for="facet in ADDABLE" :key="facet" :facet="facet" :names="names[facet]" :ids="marked" />
+			<UDropdownMenu :items="sets" :ui="{ content: 'max-h-80' }"
+				><UButton icon="i-lucide-layers" variant="ghost" class="px-2">セット</UButton></UDropdownMenu
+			>
 			<UDropdownMenu :items="links" :ui="{ content: 'max-w-80' }"
 				><UButton icon="i-lucide-link" variant="ghost" class="px-2">Packages</UButton></UDropdownMenu
 			>
@@ -83,5 +107,6 @@ const kinds = computed(() =>
 					@click="trash(marked)"
 			/></UTooltip>
 		</template>
+		<SetNameModal v-if="naming" title="新しいセット" @save="createSet" @close="naming = false" />
 	</SideScroll>
 </template>

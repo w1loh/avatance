@@ -814,6 +814,13 @@
 		height: 16px;
 		margin: 7px -2px 0 8px;
 	}
+	.project-note {
+		font-size: 12px;
+	}
+	.page-memo {
+		width: min(100%, 480px);
+		margin-left: -10px;
+	}
 	.row-name {
 		text-align: left;
 		overflow-wrap: anywhere;

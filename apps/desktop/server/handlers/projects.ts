@@ -28,8 +28,19 @@ export default (route: Route) => {
 			z.object({ path: z.string().trim().min(1).max(1000) }).parse(await readJson(event)).path,
 		),
 	}))
+	route("get", "/projects/usage", () => useApp().projects.usage())
+	route("get", "/projects/updates", () => useApp().projects.updates())
+	route("post", "/projects/scan", async () => ({ count: await useApp().projects.startAll() }))
 	route("get", "/projects/:id", (event) => useApp().projects.detail(param(event)))
 	route("delete", "/projects/:id", (event) => useApp().projects.remove(param(event)))
+	route("patch", "/projects/:id", async (event) =>
+		useApp().projects.mark(
+			param(event),
+			z
+				.object({ favorite: z.boolean().optional(), note: z.string().trim().max(200).optional() })
+				.parse(await readJson(event)),
+		),
+	)
 	route("post", "/projects/:id/scan", async (event) => {
 		const { projects } = useApp()
 		const { id } = await projects.find(param(event))

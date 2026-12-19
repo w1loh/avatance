@@ -7,6 +7,7 @@ import {
 	type ProjectFile,
 	type ProjectKind,
 	type ProjectSummary,
+	type ProjectUpdate,
 	type ProjectUse,
 	type UnityProject,
 } from "../../../shared/types"
@@ -20,6 +21,7 @@ import { readObject } from "./files"
 import { Installer } from "./installer"
 import { ItemBuilder } from "./items"
 import type { Scan } from "./judge"
+import { Overview } from "./overview"
 import { Remover } from "./remover"
 import { Scanner } from "./scanner"
 import { Watcher } from "./watcher"
@@ -56,6 +58,7 @@ export class Projects {
 	readonly remover: Remover
 	private readonly scanner: Scanner
 	private readonly builder: ItemBuilder
+	readonly overview: Overview
 	private readonly jobs = new Map<string, { progress: ProgressLog; done: Promise<unknown> }>()
 	private readonly errors = new Map<string, string>()
 	private queue: Promise<unknown> = Promise.resolve()
@@ -70,6 +73,7 @@ export class Projects {
 	) {
 		this.scanner = new Scanner(lib)
 		this.builder = new ItemBuilder(lib)
+		this.overview = new Overview(lib, this.builder)
 		this.installer = new Installer(lib, this)
 		this.remover = new Remover(lib, this)
 	}
@@ -148,7 +152,12 @@ export class Projects {
 		const version = await readFile(join(place.path, "ProjectSettings", "ProjectVersion.txt"), "utf8").catch(
 			() => "",
 		)
-		const scannedAt = this.scannedAt(place.id)
+		const row = this.lib.one(
+			"SELECT scanned_at, scan IS NOT NULL scanned, favorite, note FROM projects WHERE id = ?",
+			place.id,
+		)
+		const scannedAt: string | null = row?.scanned ? row.scanned_at : null
+		const overview = scannedAt ? this.overview.of(place.id) : null
 		return {
 			...place,
 			unity: version.match(/^m_EditorVersion:\s*(\S+)/m)?.[1] ?? "",
@@ -156,6 +165,11 @@ export class Projects {
 			missing: !existsSync(join(place.path, "Assets")),
 			scannedAt,
 			count: scannedAt ? (counts.get(place.id) ?? 0) : null,
+			updates: overview?.updates.length ?? null,
+			avatars: overview?.avatars ?? [],
+			favorite: !!row?.favorite,
+			note: row?.note ?? "",
+			busy: this.jobs.has(place.id),
 		}
 	}
 
@@ -184,6 +198,14 @@ export class Projects {
 		return id
 	}
 
+	async mark(id: string, change: { favorite?: boolean; note?: string }): Promise<void> {
+		const { path } = await this.find(id)
+		this.lib.run("INSERT INTO projects (id, path) VALUES (?, ?) ON CONFLICT(id) DO NOTHING", id, path)
+		if (change.favorite !== undefined)
+			this.lib.run("UPDATE projects SET favorite = ? WHERE id = ?", Number(change.favorite), id)
+		if (change.note !== undefined) this.lib.run("UPDATE projects SET note = ? WHERE id = ?", change.note, id)
+	}
+
 	remove(id: string): void {
 		if (!this.lib.run("UPDATE projects SET manual = 0 WHERE id = ? AND manual = 1", id))
 			throw new UserError("手動で追加したプロジェクトのみ、一覧からの除外が可能です。", 409)
@@ -193,7 +215,7 @@ export class Projects {
 	async detail(id: string): Promise<ProjectDetail> {
 		const place = await this.find(id)
 		const saved = this.saved(id)
-		const items = saved ? this.builder.items(saved.scan) : []
+		const items = saved ? this.overview.of(id)!.items : []
 		const known = new Set(
 			saved?.scan.packages
 				.filter(
@@ -224,40 +246,47 @@ export class Projects {
 	}
 
 	async uses(productId: string): Promise<ProjectUse[]> {
-		const ids = new Set(
-			this.lib
-				.all(
-					`SELECT DISTINCT project_id FROM project_items WHERE package_id IN (
-          SELECT id FROM packages WHERE ?1 IN (product_id, migrated_to) UNION SELECT vpm_name FROM packages WHERE ?1 IN (product_id, migrated_to)
-          UNION SELECT package_id FROM indexes WHERE product_id = ?1)`,
-					productId,
-				)
-				.map((row) => row.project_id as string),
-		)
-		if (!ids.size) return []
-		const { places } = await this.places()
 		const found = await Promise.all(
-			places
-				.filter((place) => ids.has(place.id))
-				.map(async (place) => {
-					const saved = this.saved(place.id)
-					const items = saved ? this.builder.items(saved.scan).filter((i) => i.productId === productId) : []
-					if (!saved || !items.length) return []
-					const kind = await kindOf(place.path)
-					return items.map((i) => ({
-						id: place.id,
-						name: place.name,
-						kind,
-						packageName: i.packageName,
-						versions: i.versions,
-						place: i.place,
-						state: i.state,
-						migrated: i.migrated,
-						scannedAt: saved.scannedAt,
-					}))
-				}),
+			(await this.scanned()).map(async ({ place, overview }) => {
+				const items = overview.items.filter((i) => i.productId === productId)
+				if (!items.length) return []
+				const kind = await kindOf(place.path)
+				const scannedAt = this.scannedAt(place.id)!
+				return items.map((i) => ({
+					id: place.id,
+					name: place.name,
+					kind,
+					packageName: i.packageName,
+					versions: i.versions,
+					place: i.place,
+					state: i.state,
+					migrated: i.migrated,
+					scannedAt,
+				}))
+			}),
 		)
 		return found.flat()
+	}
+
+	private async scanned() {
+		const { places } = await this.places()
+		return places.flatMap((place) => {
+			const overview = this.overview.of(place.id)
+			return overview ? [{ place, overview }] : []
+		})
+	}
+
+	async usage(): Promise<Record<string, string[]>> {
+		const usage: Record<string, string[]> = {}
+		for (const { place, overview } of await this.scanned())
+			for (const id of new Set(overview.items.map((i) => i.productId))) (usage[id] ??= []).push(place.name)
+		return usage
+	}
+
+	async updates(): Promise<ProjectUpdate[]> {
+		return (await this.scanned()).flatMap(({ place, overview }) =>
+			overview.updates.map((item) => ({ projectId: place.id, projectName: place.name, item })),
+		)
 	}
 
 	progress(id: string, after: number): BuildProgress {
@@ -288,6 +317,26 @@ export class Projects {
 			this.errors.set(id, error instanceof UserError ? error.message : "照合に失敗しました。")
 			if (!(error instanceof UserError)) throw error
 		})
+	}
+
+	async startAll(): Promise<number> {
+		const { places } = await this.places()
+		const targets = places.filter((p) => existsSync(join(p.path, "Assets")) && !this.jobs.has(p.id))
+		for (const { id } of targets) this.start(id).catch(() => {})
+		return targets.length
+	}
+
+	async startIdle(stale: number): Promise<boolean> {
+		if (this.busy) return false
+		const running = await this.refreshRunning()
+		if (!running || running.length) return false
+		const { projects } = await this.list()
+		const next = projects
+			.filter((p) => !p.missing && (!p.scannedAt || Date.now() - Date.parse(p.scannedAt) > stale))
+			.sort((a, b) => (a.scannedAt ?? "").localeCompare(b.scannedAt ?? ""))[0]
+		if (!next) return false
+		await this.start(next.id)
+		return true
 	}
 
 	async watch(id: string): Promise<{ scanning: boolean; scannedAt: string | null }> {

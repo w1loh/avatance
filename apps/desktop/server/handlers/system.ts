@@ -22,6 +22,7 @@ export default (route: Route) => {
 				remindDays: z.int().min(0).max(3650),
 				seller: z.boolean(),
 				checkUpdates: z.boolean(),
+				autoScan: z.boolean(),
 			})
 			.partial()
 			.parse(await readJson(event))

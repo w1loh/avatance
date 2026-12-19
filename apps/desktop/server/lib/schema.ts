@@ -263,6 +263,29 @@ export function rereadLicenses(db: DatabaseSync): void {
     AND (lower(name) LIKE '%.pdf' OR json_array_length(inspection, '$.unityPackages') > 0)`)
 }
 
+export function addProjectMarks(db: DatabaseSync): void {
+	dropRevisionTriggers(db)
+	db.exec(`
+ALTER TABLE projects ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE projects ADD COLUMN note TEXT NOT NULL DEFAULT '';
+`)
+	syncRevisionTriggers(db)
+}
+
+export function addSets(db: DatabaseSync): void {
+	db.exec(`
+CREATE TABLE sets (id TEXT PRIMARY KEY, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL) STRICT;
+CREATE TABLE set_items (
+  set_id TEXT NOT NULL REFERENCES sets(id) ON DELETE CASCADE,
+  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  release_id TEXT, entries TEXT NOT NULL DEFAULT '[]', position INTEGER NOT NULL,
+  PRIMARY KEY (set_id, product_id)
+) STRICT;
+CREATE INDEX set_items_product ON set_items(product_id);
+`)
+	syncRevisionTriggers(db)
+}
+
 export function addAvatarScope(db: DatabaseSync): void {
 	dropRevisionTriggers(db)
 	db.exec(

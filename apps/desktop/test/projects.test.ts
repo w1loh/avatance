@@ -168,6 +168,47 @@ it("プロジェクトの素材を、移動と変更の有無を含めて照合�
 	expect(readFileSync(join(root, "Assets/Moved/b.mat"), "utf8")).toBe("edited")
 })
 
+it("一覧に更新の件数、アバター、お気に入り、メモを示す", async () => {
+	const root = join(dir, "p")
+	settings([root])
+	const pkg = await register("素体", "1.0.0", { "Assets/B/a.png": "1" })
+	await register("素体", "2.0.0", { "Assets/B/a.png": "2" }, { productId: pkg.productId })
+	lib.avatars.link("架空のアバター", pkg.productId)
+	put("p/Assets", "B/a.png", "1", guidOf("Assets/B/a.png"))
+	const id = projectId(root)
+	expect((await projects.list()).projects[0]).toMatchObject({ updates: null, avatars: [], favorite: false })
+	await projects.start(id)
+	await projects.mark(id, { favorite: true, note: "撮影用" })
+	expect((await projects.list()).projects[0]).toMatchObject({
+		updates: 1,
+		avatars: ["架空のアバター"],
+		favorite: true,
+		note: "撮影用",
+	})
+	expect(await projects.usage()).toEqual({ [pkg.productId]: ["p"] })
+	expect(await projects.updates()).toMatchObject([{ projectId: id, projectName: "p", item: { newer: "2.0.0" } }])
+	await projects.mark(id, { favorite: false })
+	expect((await projects.list()).projects[0]).toMatchObject({ favorite: false, note: "撮影用" })
+	await expect(projects.mark("0000000000000000", { favorite: true })).rejects.toThrow("見つかりません")
+})
+
+it("Unity が起動していないときに、照合が古いプロジェクトから1件ずつ照合する", async () => {
+	mkdirSync(join(dir, "q", "Assets"), { recursive: true })
+	const [p, q] = [join(dir, "p"), join(dir, "q")]
+	settings([p, q])
+	let running: UnityProject[] = [{ name: "p", path: p }]
+	projects = new Projects(lib, join(dir, "alcom"), async () => running)
+	expect(await projects.startIdle(0)).toBe(false)
+	running = []
+	await projects.start(projectId(p))
+	expect(await projects.startIdle(60_000)).toBe(true)
+	const scanned = async () => (await projects.list()).projects.map((x) => !!x.scannedAt)
+	expect(await scanned()).toEqual([true, true])
+	expect(await projects.startIdle(60_000)).toBe(false)
+	expect(await projects.startAll()).toBe(2)
+	while (projects.busy) await new Promise((resolve) => setTimeout(resolve, 10))
+})
+
 it("ALCOM の一覧、起動中、手動の追加を1件にまとめる", async () => {
 	const root = join(dir, "p")
 	projects = new Projects(lib, join(dir, "alcom"), async () => [

@@ -37,7 +37,25 @@ const unknown = computed(
 	() => detail.value?.unknown.map((p) => ({ key: p.name, label: p.name, value: `${p.files}件` })) ?? [],
 )
 const blank = computed(() => ({ projectId: props.id }))
-const more = computed(() => [{ label: "構成を複製", icon: "i-lucide-copy", disabled: !copyable.value, onSelect: copy }])
+const naming = ref(false)
+const { create } = useSets()
+const more = computed(() => [
+	{ label: "構成を複製", icon: "i-lucide-copy", disabled: !copyable.value, onSelect: copy },
+	{
+		label: "セットとして保存",
+		icon: "i-lucide-layers",
+		disabled: !copyable.value,
+		onSelect: () => {
+			naming.value = true
+		},
+	},
+])
+async function saveSet(name: string) {
+	const items = (detail.value?.items ?? [])
+		.filter(isCopyable)
+		.map((i) => ({ productId: i.productId, releaseId: i.releaseIds[0]!, entries: i.entries }))
+	if (await create(name, items)) naming.value = false
+}
 
 function act(item: ProjectItem, kind: ItemAction) {
 	if (kind === "update") installRequest.value = updateRequest(props.id, [item])
@@ -52,6 +70,8 @@ const updateAll = () => {
 function copy() {
 	installRequest.value = copyRequest(detail.value?.items ?? [])
 }
+
+const saveNote = (note: string) => attempt(() => api("PATCH", `/projects/${props.id}`, { note }))
 
 const launching = ref(false)
 async function openUnity() {
@@ -76,6 +96,12 @@ async function openUnity() {
 					"
 				/>
 				<h2><ProjectIcon v-if="detail" :kind="detail.project.kind" />{{ detail?.project.name }}</h2>
+				<ProjectFavorite
+					v-if="detail"
+					:id="detail.project.id"
+					:name="detail.project.name"
+					:favorite="detail.project.favorite"
+				/>
 				<small>{{ detail?.project.unity }}</small
 				><span v-if="detail?.project.running" class="state" data-tone="ok">起動中</span>
 				<span class="spacer" />
@@ -113,6 +139,14 @@ async function openUnity() {
 				<span>{{ detail.project.path }}</span>
 				<span role="status">{{ progress ? `${progress.label}（${progress.percent}%）` : scannedAt }}</span>
 			</p>
+			<DraftInput
+				:value="detail.project.note"
+				class="page-memo"
+				variant="ghost"
+				placeholder="メモを入力"
+				aria-label="メモ"
+				:on-change="saveNote"
+			/>
 			<p v-if="detail.project.missing" class="problem">プロジェクトのフォルダが見つかりません。</p>
 			<p v-if="detail.error" class="problem">{{ detail.error }}</p>
 			<template v-if="detail.project.scannedAt">
@@ -205,6 +239,13 @@ async function openUnity() {
 				"
 			/>
 		</template>
+		<SetNameModal
+			v-if="naming && detail"
+			title="セットとして保存"
+			:name="detail.project.name"
+			@save="saveSet"
+			@close="naming = false"
+		/>
 	</section>
 </template>
 

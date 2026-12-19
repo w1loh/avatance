@@ -2,35 +2,19 @@
 import type { ProjectSummary } from "~~/shared/types"
 
 const { projectId, projectVisit } = useNav()
-const { attempt, toast } = useNotice()
+const { attempt } = useNotice()
 const { ask } = useModals()
-const projects = ref<ProjectSummary[] | null>(null)
-const problem = ref<string | null>(null)
 const query = ref("")
 const adding = ref(false)
 const path = ref("")
 const busy = ref(false)
-const shown = computed(() => {
-	const words = query.value.toLowerCase().split(/\s+/).filter(Boolean)
-	return (
-		projects.value?.filter((p) => words.every((word) => `${p.name} ${p.path}`.toLowerCase().includes(word))) ?? []
-	)
-})
-
-async function load() {
-	const read = async (query: string) => {
-		const result = await api<{ projects: ProjectSummary[]; error: string | null }>("GET", `/projects${query}`)
-		projects.value = result.projects
-		problem.value = result.error
-	}
-	try {
-		await read("")
-		await read("?running=1")
-	} catch (error) {
-		toast((error as Error).message, true)
-	}
-}
-watch(projectId, (id) => id || load(), { immediate: true })
+const tab = ref<"list" | "updates">("list")
+const { projects, problem, shown, sort, sorts, scanning, load, scanAll } = useProjectList(query, () => !projectId.value)
+const updateCount = computed(() => projects.value?.reduce((n, p) => n + (p.updates ?? 0), 0) ?? 0)
+const tabs = computed(() => [
+	{ label: "一覧", value: "list", icon: "i-lucide-list" },
+	{ label: `更新が必要（${updateCount.value}）`, value: "updates", icon: "i-lucide-circle-arrow-up" },
+])
 
 async function add() {
 	busy.value = true
@@ -56,9 +40,19 @@ async function remove(project: ProjectSummary) {
 			<header class="page-head">
 				<h2>プロジェクト<small v-if="projects">{{ projects.length }}</small></h2>
 				<HelpTip
-					text="Unity のプロジェクトに導入済みの商品とバージョンを確認するための画面です。VCC・ALCOM に登録済みのプロジェクトと、Unity で起動中のプロジェクトを表示します。"
+					text="Unity のプロジェクトに導入済みの商品とバージョンを確認するための画面です。VCC・ALCOM に登録済みのプロジェクトと、Unity で起動中のプロジェクトを表示します。選択すると内容を照合します。プロジェクトの作成とパッケージの管理は VCC または ALCOM で行ってください。"
 				/><span class="spacer" />
+				<SelectField
+					v-if="tab === 'list'"
+					v-model="sort"
+					:items="sorts"
+					icon="i-lucide-arrow-up-down"
+					variant="ghost"
+					class="w-44"
+					aria-label="並び順"
+				/>
 				<UInput
+					v-if="tab === 'list'"
 					v-model="query"
 					icon="i-lucide-search"
 					type="search"
@@ -66,55 +60,43 @@ async function remove(project: ProjectSummary) {
 					placeholder="プロジェクトを検索"
 					aria-label="プロジェクトを検索"
 				/>
+				<UTooltip text="一覧のすべてのプロジェクトを順に照合します。"
+					><UButton icon="i-lucide-refresh-cw" :loading="scanning" :disabled="scanning" @click="scanAll"
+						>すべて照合</UButton
+					></UTooltip
+				>
 				<UTooltip text="VCC・ALCOM に登録していないプロジェクトをこの一覧に追加します。"
 					><UButton icon="i-lucide-folder-plus" @click="adding = true"
 						>フォルダを指定して追加</UButton
 					></UTooltip
 				>
 			</header>
-			<p class="note">
-				選択すると、プロジェクトの内容を照合します。プロジェクトの作成とパッケージの管理は VCC または ALCOM
-				で行ってください。
-			</p>
+			<div class="filter-bar">
+				<SideScroll
+					><UTabs v-model="tab" :items="tabs" :content="false" variant="link" aria-label="表示の切り替え"
+				/></SideScroll>
+			</div>
 		</PageBar>
 		<p v-if="problem" class="banner">{{ problem }}</p>
-		<p v-if="projects && !shown.length" class="empty">
+		<ProjectUpdates v-if="tab === 'updates'" />
+		<p v-else-if="projects && !shown.length" class="empty">
 			{{ query ? "該当するプロジェクトはありません。" : "プロジェクトはありません。" }}
 		</p>
-		<table v-else-if="projects" v-columns="'projects'" class="list">
+		<table v-else-if="projects" v-columns="'project-list'" class="list">
 			<thead>
 				<tr>
+					<th data-width="44" />
 					<th data-grow>プロジェクト</th>
 					<th data-width="120">Unity</th>
-					<th data-width="120">登録済みの商品</th>
+					<th data-width="140">アバター</th>
+					<th data-width="100">登録済みの商品</th>
+					<th data-width="80">更新</th>
 					<th data-width="110">前回の照合</th>
 					<th data-width="44" />
 				</tr>
 			</thead>
 			<tbody>
-				<tr v-for="p in shown" :key="p.id" @click="projectId = p.id">
-					<td>
-						<button type="button" class="row-name"><ProjectIcon :kind="p.kind" />{{ p.name }}</button>
-						<p class="note">{{ p.path }}</p>
-					</td>
-					<td class="date">
-						{{ p.unity }}
-						<p v-if="p.running" class="state" data-tone="ok">起動中</p>
-						<p v-else-if="p.missing" class="problem">見つかりません</p>
-					</td>
-					<td class="date">{{ p.count === null ? "" : `${p.count}件` }}</td>
-					<td class="date">{{ p.scannedAt ? formatDate(p.scannedAt) : "未照合" }}</td>
-					<td>
-						<UTooltip v-if="p.manual" text="手動で追加したプロジェクトを一覧から除外します。"
-							><UButton
-								icon="i-lucide-x"
-								variant="ghost"
-								class="text-muted"
-								:aria-label="`${p.name} を一覧から除外`"
-								@click.stop="remove(p)"
-						/></UTooltip>
-					</td>
-				</tr>
+				<ProjectRow v-for="p in shown" :key="p.id" :project="p" @open="projectId = p.id" @remove="remove(p)" />
 			</tbody>
 		</table>
 		<p v-else class="empty">読込中…</p>

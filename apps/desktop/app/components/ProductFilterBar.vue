@@ -96,9 +96,9 @@ function dropCategory(event: DragEvent) {
 			variant="soft"
 			trailing-icon="i-lucide-x"
 			:key="f.facet + f.value"
-			:aria-label="`${FACETS[f.facet]}: ${f.value || '未設定'} を解除`"
+			:aria-label="`${FACETS[f.facet]}: ${facetLabel(f.facet, f.value)} を解除`"
 			@click="toggle(f.facet, f.value)"
-			><small>{{ FACETS[f.facet] }}</small>{{ f.value || "未設定" }}</UButton
+			><small>{{ FACETS[f.facet] }}</small>{{ facetLabel(f.facet, f.value) }}</UButton
 		>
 		<UButton variant="link" class="text-muted" @click="clear">すべて解除</UButton>
 	</SideScroll>

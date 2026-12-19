@@ -15,9 +15,17 @@ interface Watch {
 const BOOKKEEPING_SETTINGS = `$.key NOT IN ('alcomFetchedAt', 'remindedAt') AND $.key NOT LIKE 'inspecting:%'`
 
 const WATCHES: Watch[] = [
-	...["folders", "categories", "tags", "avatars", "product_tags", "product_avatars", "avatar_products"].map(
-		(table) => ({ table, domain: "library" as const }),
-	),
+	...[
+		"folders",
+		"categories",
+		"tags",
+		"avatars",
+		"product_tags",
+		"product_avatars",
+		"avatar_products",
+		"sets",
+		"set_items",
+	].map((table) => ({ table, domain: "library" as const })),
 	{ table: "products", domain: "library", ignore: ["checked_at"] },
 	{ table: "booth_items", domain: "library", ignore: ["checked_at"] },
 	...["packages", "package_avatars", "releases", "release_files"].map((table) => ({
@@ -60,7 +68,7 @@ export function dropRevisionTriggers(db: DatabaseSync): void {
 		db.exec(`DROP TRIGGER ${name as string}`)
 }
 
-const ADDED_LATER = new Set(["booth_items"])
+const ADDED_LATER = new Set(["booth_items", "sets", "set_items"])
 
 export function syncRevisionTriggers(db: DatabaseSync): void {
 	dropRevisionTriggers(db)

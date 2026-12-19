@@ -28,6 +28,11 @@ export interface ProjectSummary {
 	missing: boolean
 	scannedAt: string | null
 	count: number | null
+	updates: number | null
+	avatars: string[]
+	favorite: boolean
+	note: string
+	busy: boolean
 }
 export interface ProjectItem {
 	packageId: string
@@ -52,6 +57,13 @@ export interface ProjectItem {
 	unowned: boolean
 	placement: Placement | null
 	needs: { name: string; label: string; range: string; version: string | null }[]
+}
+export const hasUpdate = (item: Pick<ProjectItem, "newer" | "place" | "duplicate">) =>
+	!!item.newer && !(item.place === "assets" && item.duplicate)
+export interface ProjectUpdate {
+	projectId: string
+	projectName: string
+	item: ProjectItem
 }
 export interface ProjectFile {
 	path: string
@@ -496,6 +508,7 @@ export interface Settings {
 	remindDays: number
 	seller: boolean
 	checkUpdates: boolean
+	autoScan: boolean
 }
 
 export interface UpdateInfo {
@@ -537,10 +550,26 @@ export interface Pulse {
 	waiting: Waiting[]
 }
 
+export interface SetItem {
+	productId: string
+	releaseId: string | null
+	entries: string[]
+}
+export interface SetSummary {
+	id: string
+	name: string
+	count: number
+}
+export interface AssetSet extends SetSummary {
+	note: string
+	items: SetItem[]
+}
+
 export interface AppState {
 	revisions: Revisions
 	products: ProductSummary[]
 	folders: Folder[]
+	sets: SetSummary[]
 	categories: Definition[]
 	tags: Definition[]
 	inbox: InboxFile[]
