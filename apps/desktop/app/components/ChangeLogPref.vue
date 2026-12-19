@@ -19,11 +19,7 @@ const entries = computed(() =>
 	<div class="pref">
 		<h3>Change Log</h3>
 		<div class="change-log">
-			<FoldSection
-				v-for="(r, i) in info?.releases"
-				:key="r.version"
-				:open="i === 0 || isNewer(r.version, version)"
-			>
+			<FoldSection v-for="r in entries" :key="r.version" :open="r.open">
 				<template #title
 					><span>バージョン {{ r.version }}<small>{{ formatDate(r.date) }}</small></span
 					><span v-if="r.badge" class="badge">{{ r.badge }}</span></template
