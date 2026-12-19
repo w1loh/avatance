@@ -134,12 +134,13 @@ export class Indexes {
 		transaction(this.lib.db, () => {
 			if (keepOrder && sequence < (this.row(packageId)?.sequence ?? 0)) return
 			this.lib.run(
-				"UPDATE indexes SET url = ?, name = ?, author = ?, sequence = ?, image = ?, fetched_at = ?, error = NULL WHERE package_id = ?",
+				"UPDATE indexes SET url = ?, name = ?, author = ?, sequence = ?, image = ?, license = ?, fetched_at = ?, error = NULL WHERE package_id = ?",
 				url,
 				name,
 				author,
 				sequence,
 				details?.thumbnail ?? null,
+				details?.license ? JSON.stringify(details.license) : null,
 				now(),
 				packageId,
 			)

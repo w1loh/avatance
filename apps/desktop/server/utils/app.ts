@@ -9,6 +9,7 @@ import { Delivery } from "../lib/delivery"
 import { UserError } from "../lib/errors"
 import { Indexes } from "../lib/indexes"
 import { Library } from "../lib/library"
+import { fillLicenses } from "../lib/library/licenses"
 import { isDrivePath, isInside } from "../lib/paths"
 import { Projects } from "../lib/projects"
 import { repositoryNames } from "../lib/repository-names"
@@ -163,6 +164,7 @@ export function checkConflicts(): void {
 export async function routine(): Promise<void> {
 	const { lib, indexes } = useApp()
 	await lib.backup()
+	await fillLicenses(lib)
 	await indexes.refreshDaily()
 	const updates = indexes.takeUpdates()
 	if (updates.length) {

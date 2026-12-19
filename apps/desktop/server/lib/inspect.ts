@@ -4,6 +4,7 @@ import { z } from "zod"
 import type { Inspection, UnityPackageInfo } from "../../shared/types"
 import { ZipReader } from "./archive"
 import { parseJson } from "./json"
+import { findLicense } from "./license"
 import { importBudget, listPathnames, SCRIPT } from "./unitypackage"
 
 const RESERVED = /^com\.(vrchat|unity)\./
@@ -71,12 +72,13 @@ const describe = (path: string, pathnames: string[]): UnityPackageInfo => ({
 	hasScripts: pathnames.some((name) => SCRIPT.test(name)),
 })
 
-export async function inspectFile(path: string, name: string): Promise<Inspection> {
+export async function inspectFile(path: string, name: string, hash: string): Promise<Inspection> {
 	const result: Inspection = {
 		type: "other",
 		unityPackages: [],
 		vpm: null,
 		docs: [],
+		license: null,
 		suggestedKind: "archive",
 		error: null,
 	}
@@ -102,6 +104,7 @@ export async function inspectFile(path: string, name: string): Promise<Inspectio
 						result.docs.push(entry.path)
 					}
 				}
+				result.license = await findLicense(zip, hash)
 			})
 		}
 	} catch (error) {

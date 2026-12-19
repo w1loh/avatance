@@ -1,4 +1,13 @@
-import type { IndexSource, MigrationSource, Package, Product, ProjectUse, Release, SourceFile } from "~~/shared/types"
+import type {
+	IndexSource,
+	MigrationSource,
+	Package,
+	Product,
+	ProductLicense,
+	ProjectUse,
+	Release,
+	SourceFile,
+} from "~~/shared/types"
 
 export type View = "all" | "inbox" | "check" | "projects" | "trash" | "indexes" | "seller" | "settings"
 export type SettingsTab = "general" | "alcom" | "link" | "labels" | "avatars" | "about"
@@ -10,6 +19,7 @@ export interface ProductDetail {
 	index: IndexSource | null
 	source: (MigrationSource & { vpmName: string }) | null
 	projects: ProjectUse[]
+	license: ProductLicense | null
 }
 export interface ReleaseRequest {
 	releaseId?: string

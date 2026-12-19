@@ -1,4 +1,4 @@
-import type { Placement } from "@avatance/shared"
+import type { License, Placement } from "@avatance/shared"
 import type { VpmManifest } from "../server/lib/inspect"
 
 export const FIRST_VERSION = "1.0.0"
@@ -110,9 +110,12 @@ export interface Inspection {
 	unityPackages: UnityPackageInfo[]
 	vpm: VpmManifest | null
 	docs: string[]
+	license?: License | null
 	suggestedKind: "unity" | "archive"
 	error: string | null
 }
+
+export type ProductLicense = License & { source: "seller" | "file"; fileName: string | null }
 
 export interface SourceFile {
 	hash: string

@@ -246,5 +246,6 @@ async function separate() {
 			/>
 		</p>
 	</section>
+	<ProductLicense v-if="detail.license" :license="detail.license" />
 	<SourceModal v-if="choosing" :id="id" :name="detail.product.name" @close="choosing = false" />
 </template>

@@ -46,10 +46,11 @@ export class Files {
 						unityPackages: [],
 						vpm: null,
 						docs: [],
+						license: null,
 						suggestedKind: "archive",
 						error: "前回、内容の確認中にアプリが終了しました。削除して再度追加すると、もう一度確認します。",
 					}
-				: await inspectFile(this.lib.store.blobPath(hash), name)
+				: await inspectFile(this.lib.store.blobPath(hash), name, hash)
 			this.inspecting.delete(hash)
 			this.lib.setSetting(mark, null)
 			this.lib.run(
