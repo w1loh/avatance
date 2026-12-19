@@ -7,6 +7,7 @@ import {
 	type ProjectFile,
 	type ProjectKind,
 	type ProjectSummary,
+	type ProjectUpdate,
 	type ProjectUse,
 	type UnityProject,
 } from "../../../shared/types"
@@ -245,40 +246,47 @@ export class Projects {
 	}
 
 	async uses(productId: string): Promise<ProjectUse[]> {
-		const ids = new Set(
-			this.lib
-				.all(
-					`SELECT DISTINCT project_id FROM project_items WHERE package_id IN (
-          SELECT id FROM packages WHERE ?1 IN (product_id, migrated_to) UNION SELECT vpm_name FROM packages WHERE ?1 IN (product_id, migrated_to)
-          UNION SELECT package_id FROM indexes WHERE product_id = ?1)`,
-					productId,
-				)
-				.map((row) => row.project_id as string),
-		)
-		if (!ids.size) return []
-		const { places } = await this.places()
 		const found = await Promise.all(
-			places
-				.filter((place) => ids.has(place.id))
-				.map(async (place) => {
-					const scannedAt = this.scannedAt(place.id)
-					const items = this.overview.of(place.id)?.items.filter((i) => i.productId === productId) ?? []
-					if (!scannedAt || !items.length) return []
-					const kind = await kindOf(place.path)
-					return items.map((i) => ({
-						id: place.id,
-						name: place.name,
-						kind,
-						packageName: i.packageName,
-						versions: i.versions,
-						place: i.place,
-						state: i.state,
-						migrated: i.migrated,
-						scannedAt,
-					}))
-				}),
+			(await this.scanned()).map(async ({ place, overview }) => {
+				const items = overview.items.filter((i) => i.productId === productId)
+				if (!items.length) return []
+				const kind = await kindOf(place.path)
+				const scannedAt = this.scannedAt(place.id)!
+				return items.map((i) => ({
+					id: place.id,
+					name: place.name,
+					kind,
+					packageName: i.packageName,
+					versions: i.versions,
+					place: i.place,
+					state: i.state,
+					migrated: i.migrated,
+					scannedAt,
+				}))
+			}),
 		)
 		return found.flat()
+	}
+
+	private async scanned() {
+		const { places } = await this.places()
+		return places.flatMap((place) => {
+			const overview = this.overview.of(place.id)
+			return overview ? [{ place, overview }] : []
+		})
+	}
+
+	async usage(): Promise<Record<string, string[]>> {
+		const usage: Record<string, string[]> = {}
+		for (const { place, overview } of await this.scanned())
+			for (const id of new Set(overview.items.map((i) => i.productId))) (usage[id] ??= []).push(place.name)
+		return usage
+	}
+
+	async updates(): Promise<ProjectUpdate[]> {
+		return (await this.scanned()).flatMap(({ place, overview }) =>
+			overview.updates.map((item) => ({ projectId: place.id, projectName: place.name, item })),
+		)
 	}
 
 	progress(id: string, after: number): BuildProgress {

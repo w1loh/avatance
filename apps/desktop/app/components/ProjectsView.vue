@@ -8,7 +8,13 @@ const query = ref("")
 const adding = ref(false)
 const path = ref("")
 const busy = ref(false)
+const tab = ref<"list" | "updates">("list")
 const { projects, problem, shown, sort, sorts, scanning, load, scanAll } = useProjectList(query, () => !projectId.value)
+const updateCount = computed(() => projects.value?.reduce((n, p) => n + (p.updates ?? 0), 0) ?? 0)
+const tabs = computed(() => [
+	{ label: "一覧", value: "list", icon: "i-lucide-list" },
+	{ label: `更新が必要（${updateCount.value}）`, value: "updates", icon: "i-lucide-circle-arrow-up" },
+])
 
 async function add() {
 	busy.value = true
@@ -34,9 +40,10 @@ async function remove(project: ProjectSummary) {
 			<header class="page-head">
 				<h2>プロジェクト<small v-if="projects">{{ projects.length }}</small></h2>
 				<HelpTip
-					text="Unity のプロジェクトに導入済みの商品とバージョンを確認するための画面です。VCC・ALCOM に登録済みのプロジェクトと、Unity で起動中のプロジェクトを表示します。"
+					text="Unity のプロジェクトに導入済みの商品とバージョンを確認するための画面です。VCC・ALCOM に登録済みのプロジェクトと、Unity で起動中のプロジェクトを表示します。選択すると内容を照合します。プロジェクトの作成とパッケージの管理は VCC または ALCOM で行ってください。"
 				/><span class="spacer" />
 				<SelectField
+					v-if="tab === 'list'"
 					v-model="sort"
 					:items="sorts"
 					icon="i-lucide-arrow-up-down"
@@ -45,6 +52,7 @@ async function remove(project: ProjectSummary) {
 					aria-label="並び順"
 				/>
 				<UInput
+					v-if="tab === 'list'"
 					v-model="query"
 					icon="i-lucide-search"
 					type="search"
@@ -63,13 +71,15 @@ async function remove(project: ProjectSummary) {
 					></UTooltip
 				>
 			</header>
-			<p class="note">
-				選択すると、プロジェクトの内容を照合します。プロジェクトの作成とパッケージの管理は VCC または ALCOM
-				で行ってください。
-			</p>
+			<div class="filter-bar">
+				<SideScroll
+					><UTabs v-model="tab" :items="tabs" :content="false" variant="link" aria-label="表示の切り替え"
+				/></SideScroll>
+			</div>
 		</PageBar>
 		<p v-if="problem" class="banner">{{ problem }}</p>
-		<p v-if="projects && !shown.length" class="empty">
+		<ProjectUpdates v-if="tab === 'updates'" />
+		<p v-else-if="projects && !shown.length" class="empty">
 			{{ query ? "該当するプロジェクトはありません。" : "プロジェクトはありません。" }}
 		</p>
 		<table v-else-if="projects" v-columns="'project-list'" class="list">

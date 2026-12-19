@@ -18,7 +18,7 @@ const items = computed(() => {
 	return facetOptions(props.facet, counts)
 })
 const found = computed(() =>
-	items.value.filter((i) => foldText(i.name || "未設定").includes(foldText(text.value.trim()))),
+	items.value.filter((i) => foldText(i.name || i.label).includes(foldText(text.value.trim()))),
 )
 const groups = computed(() => {
 	const list: { title: string; items: FacetOption[] }[] = []

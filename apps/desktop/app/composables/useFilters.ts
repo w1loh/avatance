@@ -1,13 +1,14 @@
 import { LICENSE_TERM_OPTIONS } from "@avatance/shared"
 import type { ProductSummary } from "~~/shared/types"
 
-export type Facet = "avatars" | "tags" | "shops" | "licenses" | "states"
+export type Facet = "avatars" | "tags" | "shops" | "licenses" | "projects" | "states"
 export type Mode = "any" | "all"
 export const FACETS: Record<Facet, string> = {
 	avatars: "対応アバター",
 	tags: "タグ",
 	shops: "ショップ",
 	licenses: "利用規約",
+	projects: "プロジェクト",
 	states: "状態",
 }
 export const FACET_ICONS: Record<Facet, string> = {
@@ -15,6 +16,7 @@ export const FACET_ICONS: Record<Facet, string> = {
 	tags: "i-lucide-tag",
 	shops: "i-lucide-store",
 	licenses: "i-lucide-scale",
+	projects: "i-lucide-box",
 	states: "i-lucide-circle-dot",
 }
 export const facetNames = Object.keys(FACETS) as Facet[]
@@ -35,13 +37,17 @@ export const PERIODS: Record<number, string> = {
 	365: "1年以内",
 }
 
-const empty = () => ({ avatars: [], tags: [], shops: [], licenses: [], states: [] })
+const EMPTY_LABELS: Partial<Record<Facet, string>> = { projects: "未使用" }
+export const facetLabel = (facet: Facet, value: string) => value || (EMPTY_LABELS[facet] ?? "未設定")
+
+const empty = () => ({ avatars: [], tags: [], shops: [], licenses: [], projects: [], states: [] })
 const filters = reactive<Record<Facet, string[]>>(empty())
 const modes = reactive<Record<Facet, Mode>>({
 	avatars: "any",
 	tags: "all",
 	shops: "any",
 	licenses: "all",
+	projects: "any",
 	states: "all",
 })
 const category = ref<string | null>(null)
@@ -60,6 +66,7 @@ const words = computed(() =>
 )
 
 const { state, products } = useSync()
+const usage = useProjectUsage()
 const categories = computed(() => state.value?.categories ?? [])
 const avatars = computed(() => state.value?.avatars ?? [])
 const indexes = computed(() => state.value?.indexes ?? [])
@@ -99,6 +106,7 @@ function values(p: ProductSummary, facet: Facet): string[] {
 	if (facet === "tags") return p.tags
 	if (facet === "shops") return p.shop ? [p.shop] : []
 	if (facet === "licenses") return p.licenses
+	if (facet === "projects") return usage.value.get(p.id) ?? []
 	const index = indexStates.value.get(p.id)
 	return [
 		...(index ? [index] : []),
@@ -127,7 +135,7 @@ export function facetOptions(facet: Facet, counts: Map<string, number>): FacetOp
 	return [...counts]
 		.map(([name, count]) => {
 			const term = facet === "licenses" ? LICENSE_TERM_OPTIONS.get(name) : undefined
-			return { name, count, group: term?.item ?? "", label: term?.level ?? (name || "未設定") }
+			return { name, count, group: term?.item ?? "", label: term?.level ?? facetLabel(facet, name) }
 		})
 		.sort(
 			(a, b) =>

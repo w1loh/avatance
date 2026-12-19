@@ -60,6 +60,11 @@ export interface ProjectItem {
 }
 export const hasUpdate = (item: Pick<ProjectItem, "newer" | "place" | "duplicate">) =>
 	!!item.newer && !(item.place === "assets" && item.duplicate)
+export interface ProjectUpdate {
+	projectId: string
+	projectName: string
+	item: ProjectItem
+}
 export interface ProjectFile {
 	path: string
 	guid: string

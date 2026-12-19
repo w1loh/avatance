@@ -185,6 +185,8 @@ it("一覧に更新の件数、アバター、お気に入り、メモを示す"
 		favorite: true,
 		note: "撮影用",
 	})
+	expect(await projects.usage()).toEqual({ [pkg.productId]: ["p"] })
+	expect(await projects.updates()).toMatchObject([{ projectId: id, projectName: "p", item: { newer: "2.0.0" } }])
 	await projects.mark(id, { favorite: false })
 	expect((await projects.list()).projects[0]).toMatchObject({ favorite: false, note: "撮影用" })
 	await expect(projects.mark("0000000000000000", { favorite: true })).rejects.toThrow("見つかりません")
