@@ -1,5 +1,6 @@
 import { rm } from "node:fs/promises"
-import { type BoothDetails, License, licenseTermLabels } from "@avatance/shared"
+import type { BoothDetails, License } from "@avatance/shared"
+import { licenseTermLabels } from "@avatance/shared"
 import type { Library } from "."
 import type { Product, ProductSummary } from "../../../shared/types"
 import { type Row, transaction } from "../db"
@@ -90,9 +91,9 @@ export class Products {
 		for (const row of rows as Found[]) latest.set(row.source, highest([latest.get(row.source) ?? row, row])!)
 		const result = new Map<string, string[]>()
 		for (const { product_id, license } of latest.values()) {
-			const parsed = license && License.safeParse(JSON.parse(license))
-			if (!parsed || !parsed.success) continue
-			result.set(product_id, [...new Set([...(result.get(product_id) ?? []), ...licenseTermLabels(parsed.data)])])
+			if (!license) continue
+			const labels = licenseTermLabels(JSON.parse(license) as License)
+			result.set(product_id, [...new Set([...(result.get(product_id) ?? []), ...labels])])
 		}
 		return result
 	}

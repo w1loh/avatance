@@ -1,3 +1,4 @@
+import { LICENSE_TERM_OPTIONS } from "@avatance/shared"
 import type { ProductSummary } from "~~/shared/types"
 
 export type Facet = "avatars" | "tags" | "shops" | "licenses" | "states"
@@ -112,6 +113,31 @@ function values(p: ProductSummary, facet: Facet): string[] {
 			? ["30日以上未確認"]
 			: []),
 	]
+}
+
+export interface FacetOption {
+	name: string
+	count: number
+	group: string
+	label: string
+}
+
+export function facetOptions(facet: Facet, counts: Map<string, number>): FacetOption[] {
+	const order = (name: string) => LICENSE_TERM_OPTIONS.get(name)?.order ?? 0
+	return [...counts]
+		.map(([name, count]) => {
+			const term = facet === "licenses" ? LICENSE_TERM_OPTIONS.get(name) : undefined
+			return { name, count, group: term?.item ?? "", label: term?.level ?? (name || "未設定") }
+		})
+		.sort(
+			(a, b) =>
+				Number(!a.name) - Number(!b.name) ||
+				(facet === "states"
+					? 0
+					: facet === "licenses"
+						? order(a.name) - order(b.name)
+						: a.name.localeCompare(b.name, "ja")),
+		)
 }
 
 function passes(p: ProductSummary, facet: Facet): boolean {

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { LICENSE_TERM_LABELS, LICENSE_TERM_OPTIONS } from "@avatance/shared"
 import type { ProductSummary } from "~~/shared/types"
 
 const props = defineProps<{ facet: Facet; products: ProductSummary[] }>()
@@ -16,29 +15,17 @@ const items = computed(() => {
 		const own = values(p, props.facet)
 		for (const v of own.length ? own : [""]) if (counts.has(v)) counts.set(v, counts.get(v)! + 1)
 	}
-	return [...counts]
-		.map(([name, count]) => ({ name, count }))
-		.sort(
-			(a, b) =>
-				Number(!a.name) - Number(!b.name) ||
-				(props.facet === "states"
-					? 0
-					: props.facet === "licenses"
-						? LICENSE_TERM_LABELS.indexOf(a.name) - LICENSE_TERM_LABELS.indexOf(b.name)
-						: a.name.localeCompare(b.name, "ja")),
-		)
+	return facetOptions(props.facet, counts)
 })
 const found = computed(() =>
 	items.value.filter((i) => foldText(i.name || "未設定").includes(foldText(text.value.trim()))),
 )
 const groups = computed(() => {
-	const list: { title: string; items: { name: string; count: number; label: string }[] }[] = []
+	const list: { title: string; items: FacetOption[] }[] = []
 	for (const i of found.value) {
-		const option = props.facet === "licenses" ? LICENSE_TERM_OPTIONS.get(i.name) : undefined
-		const title = option?.item ?? ""
 		const last = list.at(-1)
-		const group = last && last.title === title ? last : list[list.push({ title, items: [] }) - 1]!
-		group.items.push({ ...i, label: option?.level ?? (i.name || "未設定") })
+		if (last?.title === i.group) last.items.push(i)
+		else list.push({ title: i.group, items: [i] })
 	}
 	return list
 })
