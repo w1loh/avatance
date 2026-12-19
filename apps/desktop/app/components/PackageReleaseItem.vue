@@ -41,6 +41,7 @@ async function recheck() {
 		)
 }
 const license = computed(() => releaseLicense(r.value))
+const explore = () => emit("explore", title.value || props.product.name, r.value.files)
 const removal = computed(() => (r.value.state === "draft" ? "下書きを削除" : "ゴミ箱へ"))
 const menu = computed(() => {
 	if (r.value.state === "draft") return []
@@ -106,18 +107,23 @@ const menu = computed(() => {
 		<ReleaseFiles :files="release.files" />
 		<AssetsInstallButton v-if="first && hasUnity" block :request="request" />
 		<div class="row">
+			<template v-if="release.state === 'draft'">
+				<UButton
+					class="min-w-0 flex-1 justify-center"
+					icon="i-lucide-pencil"
+					variant="solid"
+					@click="releaseRequest = { releaseId: release.id }"
+					>編集を続ける</UButton
+				>
+				<UTooltip v-if="release.files.length" text="ファイル構成"
+					><UButton icon="i-lucide-folder-tree" aria-label="ファイル構成" @click="explore"
+				/></UTooltip>
+			</template>
 			<UButton
-				v-if="release.state === 'draft'"
-				icon="i-lucide-pencil"
-				variant="solid"
-				@click="releaseRequest = { releaseId: release.id }"
-				>編集を続ける</UButton
-			>
-			<UButton
-				v-if="release.files.length"
-				class="flex-1 justify-center"
+				v-else-if="release.files.length"
+				class="min-w-0 flex-1 justify-center"
 				icon="i-lucide-folder-tree"
-				@click="emit('explore', title || product.name, release.files)"
+				@click="explore"
 				>ファイル構成</UButton
 			>
 			<span v-else class="spacer" />
