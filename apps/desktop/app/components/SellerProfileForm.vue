@@ -4,16 +4,7 @@ import type { SellerProfile } from "~~/shared/types"
 const props = defineProps<{ profile: SellerProfile | null }>()
 const { saveProfile } = useSeller()
 const form = reactive({ name: "", author: "", prefix: "" })
-watch(
-	() => props.profile,
-	(profile) =>
-		Object.assign(form, {
-			name: profile?.name ?? "",
-			author: profile?.author ?? "",
-			prefix: profile?.prefix ?? "",
-		}),
-	{ immediate: true },
-)
+useFieldSync(form, () => props.profile)
 </script>
 
 <template>

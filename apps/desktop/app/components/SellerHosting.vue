@@ -3,8 +3,7 @@ import { type HostingAccount, type HostingState, workersUrl } from "~~/shared/ty
 
 const props = defineProps<{ hosting: HostingState | null; prefix: string | undefined }>()
 const { attempt, tryRead } = useNotice()
-const { act, confirmUrl, publish } = useSeller()
-const { ask } = useModals()
+const { act, confirmUrl, publish, disconnect } = useSeller()
 const accounts = ref<HostingAccount[]>([])
 const options = computed(() => accounts.value.map((a) => ({ label: a.name, value: a.id })))
 const form = reactive({ accountId: "", subdomain: "", worker: "" })
@@ -49,12 +48,6 @@ async function configure() {
 	)
 	if (result.ok) editing.value = false
 }
-
-async function disconnect() {
-	if (!(await ask("Cloudflare との連携を解除します。公開済みのファイルは Cloudflare に残ります。", "解除", false)))
-		return
-	await act(() => api("DELETE", "/seller/hosting"), "連携を解除しました。")
-}
 </script>
 
 <template>
@@ -83,7 +76,7 @@ async function disconnect() {
 					>公開先を設定</UButton
 				>
 				<UButton v-if="hosting.url" variant="ghost" @click="editing = false">キャンセル</UButton>
-				<UButton variant="ghost" color="error" @click="disconnect">連携を解除</UButton>
+				<UButton variant="ghost" color="error" @click="disconnect()">連携を解除</UButton>
 			</div>
 		</template>
 		<template v-else>
@@ -95,7 +88,7 @@ async function disconnect() {
 			<div class="actions">
 				<UButton v-if="hosting.active" icon="i-lucide-cloud-upload" @click="publish">今すぐ公開</UButton>
 				<UButton icon="i-lucide-settings" @click="editing = true">公開先を変更</UButton>
-				<UButton variant="ghost" color="error" @click="disconnect">連携を解除</UButton>
+				<UButton variant="ghost" color="error" @click="disconnect()">連携を解除</UButton>
 			</div>
 		</template>
 	</div>

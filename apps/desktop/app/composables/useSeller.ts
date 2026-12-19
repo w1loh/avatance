@@ -119,6 +119,13 @@ function openShop(section?: string) {
 	if (section) void nextTick(() => document.getElementById(section)?.scrollIntoView({ block: "start" }))
 }
 
+async function disconnect(
+	message = "Cloudflare との連携を解除します。公開済みのファイルは Cloudflare に残ります。",
+): Promise<Outcome<unknown>> {
+	if (!(await useModals().ask(message, "解除", false))) return { ok: false }
+	return act(() => api("DELETE", "/seller/hosting"), "連携を解除しました。")
+}
+
 const publish = () => act(() => api("POST", "/seller/hosting/deploy"), "Cloudflare に公開しました。")
 
 function saveDraft(target: SellerVariant, draft: SellerVersion | undefined, change: DraftChange) {
@@ -267,6 +274,7 @@ export const useSeller = () => ({
 	confirmUrl,
 	saveProfile,
 	openShop,
+	disconnect,
 	publish,
 	saveDraft,
 	addVariant,

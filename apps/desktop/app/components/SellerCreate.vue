@@ -16,7 +16,7 @@ const product = reactive({
 })
 const form = reactive({ variant: props.item ? "" : "通常版", slug: "", packageId: "", avatars: [] as string[] })
 const busy = ref(false)
-const avatars = computed(() => takesAvatarsNamed(props.item?.category ?? product.category))
+const takes = computed(() => takesAvatarsNamed(props.item?.category ?? product.category))
 const packageId = computed(
 	() =>
 		form.packageId ||
@@ -31,7 +31,7 @@ async function save() {
 		name: form.variant,
 		slug: form.slug || undefined,
 		packageId: form.packageId || undefined,
-		avatars: avatars.value ? form.avatars : [],
+		avatars: takes.value ? form.avatars : [],
 	})
 	busy.value = false
 	if (!result.ok) return
@@ -70,7 +70,7 @@ async function save() {
 						><UInput v-model="form.slug" maxlength="60" placeholder="standard"
 					/></FieldRow>
 				</div>
-				<FieldRow v-if="avatars" label="対応アバター" :tip="AVATAR_SELLER_TIP"
+				<FieldRow v-if="takes" label="対応アバター" :tip="AVATAR_SELLER_TIP"
 					><TagInput v-model="form.avatars" label="対応アバター" :suggestions="avatarNames"
 				/></FieldRow>
 				<p class="note wrap-anywhere">パッケージ ID: {{ packageId }}</p>

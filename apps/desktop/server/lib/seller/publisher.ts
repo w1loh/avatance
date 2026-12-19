@@ -64,6 +64,7 @@ export class Publisher {
 		const details = detailsOf(
 			this.seller.find("seller_items", item.id),
 			this.seller.find("seller_variants", variant.id),
+			this.lib.labels.avatarRule("name"),
 		)
 		return {
 			name,

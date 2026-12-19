@@ -16,11 +16,11 @@ export const cardOf = (packageId: string, url: string, publicKey: string) => `${
 export const fileName = (name: string) => windowsSafeName(name.slice(0, 100), "avatance")
 export const imagePath = (path: string) => path.replace(/index\.json$/, THUMBNAIL_FILE)
 export const placesOf = (row: Row): Place[] => JSON.parse(row.places)
-export const detailsOf = (item: Row, row: Row): ItemDetails => ({
+export const detailsOf = (item: Row, row: Row, takesAvatars: (category: string) => boolean): ItemDetails => ({
 	...(item.booth_item_id ? { itemId: item.booth_item_id } : {}),
 	category: item.category,
 	tags: JSON.parse(item.tags),
-	avatars: JSON.parse(row.avatars),
+	avatars: takesAvatars(item.category) ? JSON.parse(row.avatars) : [],
 	adult: !!item.adult,
 	...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
 })

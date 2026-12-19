@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import type { SellerData } from "~~/shared/types"
+import type { HostingState, SellerProfile } from "~~/shared/types"
 
 type Method = "cloudflare" | "manual"
-const props = defineProps<{ data: SellerData }>()
+const props = defineProps<{
+	profile: SellerProfile
+	hosting: HostingState | null
+	hostingAvailable: boolean
+	page: boolean
+}>()
 const { attempt } = useNotice()
-const { act, saveProfile } = useSeller()
-const { ask } = useModals()
-const chosen = ref<Method>(props.data.hostingAvailable && !props.data.profile?.url ? "cloudflare" : "manual")
-const method = computed<Method>(() => (props.data.hosting ? "cloudflare" : chosen.value))
+const { act, saveProfile, disconnect } = useSeller()
+const chosen = ref<Method>(props.hosting || (props.hostingAvailable && !props.profile.url) ? "cloudflare" : "manual")
+const method = computed<Method>(() => (props.hosting ? "cloudflare" : chosen.value))
 const methods = [
 	{
 		label: "Cloudflare で自動公開",
@@ -21,25 +25,19 @@ const methods = [
 	},
 ]
 const form = reactive({ url: "", output: "" })
-watch(
-	() => props.data.profile,
-	(profile) => Object.assign(form, { url: profile?.url ?? "", output: profile?.output ?? "" }),
-	{ immediate: true },
-)
+useFieldSync(form, () => props.profile)
 
 async function choose(next: Method) {
 	if (next === method.value) return
-	if (props.data.hosting) {
-		if (
-			!(await ask(
+	if (
+		props.hosting &&
+		!(
+			await disconnect(
 				"Cloudflare との連携を解除して、ほかのサービスで公開します。公開 URL を変更した場合は BOOTH の .avatance の差し替えが必要です。",
-				"解除",
-				false,
-			))
-		)
-			return
-		if (!(await act(() => api("DELETE", "/seller/hosting"))).ok) return
-	}
+			)
+		).ok
+	)
+		return
 	chosen.value = next
 }
 const save = () => saveProfile(method.value === "manual" ? { ...form } : { output: form.output })
@@ -55,7 +53,7 @@ const save = () => saveProfile(method.value === "manual" ? { ...form } : { outpu
 				公開先はどのサービスでも使用できます。Cloudflare の場合だけ、Avatance が自動で公開します。
 			</p>
 			<URadioGroup
-				v-if="data.hostingAvailable"
+				v-if="hostingAvailable"
 				:model-value="method"
 				:items="methods"
 				variant="card"
@@ -73,7 +71,7 @@ const save = () => saveProfile(method.value === "manual" ? { ...form } : { outpu
 					>
 				</template>
 			</URadioGroup>
-			<SellerHosting v-if="method === 'cloudflare'" :hosting="data.hosting" :prefix="data.profile?.prefix" />
+			<SellerHosting v-if="method === 'cloudflare'" :hosting :prefix="profile.prefix" />
 			<form class="form" @submit.prevent="save">
 				<FieldRow
 					v-if="method === 'manual'"
@@ -97,7 +95,7 @@ const save = () => saveProfile(method.value === "manual" ? { ...form } : { outpu
 				<div class="actions">
 					<UButton icon="i-lucide-save" type="submit">保存</UButton
 					><UButton
-						v-if="data.profile?.output"
+						v-if="profile.output"
 						icon="i-lucide-folder-open"
 						@click="attempt(() => api('POST', '/seller/output'))"
 						>出力先を開く</UButton
@@ -105,7 +103,7 @@ const save = () => saveProfile(method.value === "manual" ? { ...form } : { outpu
 				</div>
 			</form>
 			<CheckField
-				:model-value="data.page"
+				:model-value="page"
 				label="商品の一覧を表示する index.html を作成"
 				@update:model-value="act(() => api('POST', '/seller/page', { enabled: $event }))"
 			/>

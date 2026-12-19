@@ -21,7 +21,13 @@ async function restore() {
 	<div class="prefs">
 		<SellerProfileForm :profile="data.profile" />
 		<SellerKeyTable :data="data" />
-		<SellerPublishing v-if="data.profile" :data="data" />
+		<SellerPublishing
+			v-if="data.profile"
+			:profile="data.profile"
+			:hosting="data.hosting"
+			:hosting-available="data.hostingAvailable"
+			:page="data.page"
+		/>
 		<div v-if="data.profile?.output && data.keys.length" class="pref">
 			<h3>PC の移行</h3>
 			<div>
