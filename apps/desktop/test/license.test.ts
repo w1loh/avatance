@@ -2,7 +2,6 @@ import { rmSync } from "node:fs"
 import { VN3_LETTERS } from "@avatance/shared"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { Library } from "../server/lib/library"
-import { productLicense } from "../server/lib/library/licenses"
 import { readVn3 } from "../server/lib/license"
 import { pdfLines } from "../server/lib/pdf"
 import { LICENSE_VALUES as VALUES, stream, tempDir, textPdf, vn3Pdf as vn3, zip } from "./fixtures"
@@ -46,7 +45,7 @@ describe("同梱の利用規約", () => {
 		rmSync(lib.dataDir, { recursive: true, force: true })
 	})
 
-	it("ZIP の日本語の PDF を読み取り、商品詳細に表示する", async () => {
+	it("ZIP の日本語の PDF を読み取り、リリースのファイルに記録する", async () => {
 		const english = textPdf([{ text: "Terms" }])
 		const data = await zip({ "docs/license_en.pdf": english, "docs/license_ja.pdf": vn3(), "a.txt": "x" })
 		const file = await lib.files.importStream(stream(data), "outfit.zip")
@@ -60,8 +59,7 @@ describe("同梱の利用規約", () => {
 			version: "1.0.0",
 			files: [{ hash: file.hash, kind: "archive" }],
 		})
-		const productId = lib.packages.get(lib.releases.get(releaseId).packageId).productId
-		expect(productLicense(lib, productId)).toMatchObject({ source: "file", fileName: "outfit.zip" })
+		expect(lib.releases.get(releaseId).files[0]!.inspection.license).toMatchObject({ base: "1.10" })
 	})
 
 	it("PDF のない ZIP には利用規約を記録しない", async () => {

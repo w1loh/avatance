@@ -63,15 +63,14 @@ export default (route: Route) => {
 		useApp().seller.catalog.patchItem(param(event), ItemInput.parse(await readJson(event))),
 	)
 	route("delete", "/seller/items/:id", (event) => useApp().seller.catalog.removeItem(param(event)))
-	route("post", "/seller/items/:id/license", async (event) => {
+	route("post", "/seller/versions/:id/license", async (event) => {
 		const license = readVn3(await readBytes(event, PDF_LIMIT))
 		if (!license)
 			throw new UserError(
 				"VN3 ライセンスの PDF として読み取れませんでした。ジェネレータで作成した日本語の PDF を選択してください。",
 			)
-		useApp().seller.catalog.setLicense(param(event), license)
+		useApp().seller.drafts.setLicense(param(event), license)
 	})
-	route("delete", "/seller/items/:id/license", (event) => useApp().seller.catalog.setLicense(param(event), null))
 	route("post", "/seller/items/:id/variants", async (event) => ({
 		id: useApp().seller.catalog.addVariant(param(event), VariantInput.parse(await readJson(event))),
 	}))
@@ -94,6 +93,7 @@ export default (route: Route) => {
 		),
 	)
 	route("delete", "/seller/versions/:id", (event) => useApp().seller.drafts.remove(param(event)))
+	route("delete", "/seller/versions/:id/license", (event) => useApp().seller.drafts.setLicense(param(event), null))
 
 	route("post", "/seller/export", async (event) =>
 		useApp().seller.publisher.export(

@@ -57,7 +57,7 @@ export async function restore(seller: Seller): Promise<{ restored: number; skipp
 		transaction(lib.db, () => {
 			const thumbnail = seller.images.save(image)
 			lib.run(
-				"INSERT OR IGNORE INTO seller_items (id, name, slug, booth_item_id, category, tags, adult, thumbnail, license, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				"INSERT OR IGNORE INTO seller_items (id, name, slug, booth_item_id, category, tags, adult, thumbnail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
 				newId(),
 				product,
 				itemSlug,
@@ -66,7 +66,6 @@ export async function restore(seller: Seller): Promise<{ restored: number; skipp
 				JSON.stringify(details?.tags ?? []),
 				Number(details?.adult ?? false),
 				thumbnail,
-				details?.license ? JSON.stringify(details.license) : null,
 				now(),
 			)
 			const item = lib.one("SELECT * FROM seller_items WHERE slug = ?", itemSlug)!
@@ -91,7 +90,7 @@ export async function restore(seller: Seller): Promise<{ restored: number; skipp
 			)
 			for (const v of versions) {
 				lib.run(
-					"INSERT INTO seller_versions (id, variant_id, version, description, deps, files, state, placement, created_at, published_at) VALUES (?, ?, ?, ?, ?, ?, 'published', ?, ?, ?)",
+					"INSERT INTO seller_versions (id, variant_id, version, description, deps, files, state, placement, license, created_at, published_at) VALUES (?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?)",
 					newId(),
 					id,
 					v.version,
@@ -99,6 +98,7 @@ export async function restore(seller: Seller): Promise<{ restored: number; skipp
 					JSON.stringify(v.dependencies),
 					JSON.stringify(v.files.map((f) => ({ sha256: f.sha256, name: f.filename, url: f.url }))),
 					v.placement ?? null,
+					v.license ? JSON.stringify(v.license) : null,
 					issuedAt,
 					issuedAt,
 				)

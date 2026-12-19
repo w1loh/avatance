@@ -33,7 +33,7 @@ async function withdraw(version: SellerVersion) {
 					PLACEMENT_LABELS[v.placement]
 				}}</span
 				><span v-if="v.state === 'withdrawn'" class="state">配布終了</span
-				><UButton size="xs" @click="withdraw(v)">{{
+				><LicenseButton v-if="v.license" :view="sellerLicense(v)" /><UButton size="xs" @click="withdraw(v)">{{
 					v.state === "withdrawn" ? "配布を再開" : "配布を終了"
 				}}</UButton>
 				<p v-if="v.description" class="note">{{ v.description }}</p>

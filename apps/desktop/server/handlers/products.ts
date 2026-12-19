@@ -4,7 +4,6 @@ import { CHECK_LIMIT } from "../../shared/types"
 import { UserError } from "../lib/errors"
 import { Id } from "../lib/ids"
 import { AvatarName, ProductPatch, TagName } from "../lib/library/inputs"
-import { productLicense } from "../lib/library/licenses"
 import { replaceSource, sourceOf, sourcesOf } from "../lib/migration"
 import type { Route } from "../utils/route"
 
@@ -17,7 +16,6 @@ export default (route: Route) => {
 			index: indexes.forProduct(id),
 			source: sourceOf(lib, id),
 			projects: await projects.uses(id),
-			license: productLicense(lib, id),
 		}
 	}
 	route("post", "/products", async (event) => ({

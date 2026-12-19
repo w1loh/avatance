@@ -71,6 +71,7 @@ export const IndexVersion = z.object({
 	dependencies: Deps,
 	placement: Placement.optional(),
 	fingerprint: Fingerprint.optional(),
+	license: License.optional(),
 	files: z
 		.array(
 			z.object({
@@ -94,7 +95,6 @@ export const ItemDetails = z.object({
 	avatars: z.array(title(100)).max(200).default([]),
 	adult: z.boolean().default(false),
 	thumbnail: Sha256.optional(),
-	license: License.optional(),
 })
 export type ItemDetails = z.infer<typeof ItemDetails>
 

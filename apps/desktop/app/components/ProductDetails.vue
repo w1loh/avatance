@@ -4,30 +4,32 @@ import type { ProductDetail } from "~/types"
 const props = defineProps<{ detail: ProductDetail; avatars: string[]; unlinked: boolean }>()
 const packageId = defineModel<string>("packageId", { required: true })
 const { avatarNames, tagNames, detectAvatars } = useSync()
-const { selected, panelTab } = useNav()
+const { panelTab } = useNav()
 const { attempt } = useNotice()
 const { organize, linkedAvatars, linkAvatars } = useProductActions()
 const { ask } = useModals()
 const choosing = ref(false)
 const id = computed(() => props.detail.product.id)
-const pkg = computed(() => props.detail.packages.find((p) => p.id === packageId.value))
 const hints = computed(() =>
 	tagHints(props.detail.product.sourceTags, props.detail.product.tags).filter((t) => !avatarHints.value.includes(t)),
 )
 const avatarHints = computed(() => {
 	const { product, packages } = props.detail
 	if (!takes.value) return []
-	const set = new Set(packages.flatMap((p) => p.avatars))
+	const set = new Set([...props.avatars, ...packages.flatMap((p) => p.avatars)])
 	return detectAvatars.value([product.name, ...product.sourceTags]).filter((a) => !set.has(a))
 })
 const linked = computed(() => linkedAvatars(id.value))
+const latestIndex = computed(() => props.detail.index?.releases.find((r) => !r.removed && !r.blocked))
+function showVersions(id: string) {
+	packageId.value = id
+	panelTab.value = "versions"
+}
 
 const { folders, kinds } = useProductOptions()
 const takes = computed(() => takesAvatars(props.detail.product.categoryId))
 
 const patch = (change: Record<string, unknown>) => attempt(() => api("PATCH", `/products/${id.value}`, change))
-const patchPackage = (id: string, change: Record<string, unknown>) =>
-	attempt(() => api("PATCH", `/packages/${id}`, change))
 
 const setImage = (file: File) =>
 	attempt(async () => api("POST", `/products/${id.value}/thumbnail`, { image: await toThumbnail(file) }))
@@ -120,14 +122,6 @@ async function separate() {
 				@update:model-value="organize([id], { addAvatars: $event }, '対応アバターを追加しました。')"
 		/></FieldRow>
 		<template v-if="detail.index">
-			<FieldRow v-if="takes" inline label="対応アバター" :tip="AVATAR_INDEX_TIP"
-				><TagInput
-					variant="ghost"
-					:model-value="avatars"
-					label="対応アバター"
-					:suggestions="avatarNames"
-					@update:model-value="patch({ avatars: $event })"
-			/></FieldRow>
 			<FieldRow
 				inline
 				label="移行元"
@@ -191,61 +185,49 @@ async function separate() {
 			</p>
 		</div>
 	</div>
-	<section v-if="pkg">
-		<PackageSelect v-model="packageId" :packages="detail.packages" />
-		<div v-if="pkg.migratedTo" class="row">
-			<p class="note">配布インデックスの商品へ移行済みです。</p>
-			<span class="spacer" /><UButton icon="i-lucide-arrow-right" @click="selected = pkg.migratedTo"
-				>移行先を表示</UButton
-			>
-		</div>
-		<div v-else :key="pkg.id" class="props">
-			<FieldRow
-				inline
-				label="パッケージ名"
-				tip="VCC・ALCOM での表示に使用する名前です。1つの商品に複数のパッケージがある場合に区別します。"
-				><DraftInput
-					variant="ghost"
-					:value="pkg.name"
-					aria-label="パッケージ名"
-					maxlength="200"
-					@change="patchPackage(pkg.id, { name: $event })"
-			/></FieldRow>
-			<template v-if="!pkg.shared">
-				<FieldRow v-if="takes" inline label="対応アバター" :tip="AVATAR_TIP"
-					><TagInput
-						variant="ghost"
-						:model-value="pkg.avatars"
-						label="対応アバター"
-						:suggestions="avatarNames"
-						@update:model-value="patchPackage(pkg.id, { avatars: $event })"
-				/></FieldRow>
-				<FieldRow
-					v-if="avatarHints.length"
-					inline
-					label="候補"
-					tip="商品名と BOOTH のタグから検出したアバターです。クリックすると追加します。"
-					><HintButtons
-						:items="avatarHints"
-						all
-						@add="patchPackage(pkg.id, { avatars: [...pkg.avatars, ...$event] })"
-				/></FieldRow>
-				<div v-if="detail.packages.length > 1 || !pkg.published" class="checks">
-					<CheckField
-						:model-value="pkg.published"
-						label="VCC・ALCOM に表示"
-						tip="このパッケージを VCC・ALCOM に表示するかどうかです。商品全体の「Packages 導入」も有効な場合に表示されます。"
-						@update:model-value="patchPackage(pkg.id, { published: $event })"
-					/>
+	<section v-if="detail.index || detail.packages.length">
+		<h3>パッケージ<HelpTip :text="PACKAGE_TIP" /></h3>
+		<ul class="package-cards">
+			<li v-if="detail.index" class="package-card">
+				<div class="row">
+					<strong>{{ detail.index.name }}</strong>
 				</div>
-			</template>
-		</div>
-		<p v-if="pkg.shared" class="note">
-			共有<HelpTip
-				text="複数のパッケージが使用する共通ファイルです。必要とするパッケージの導入時に自動で追加されます。"
+				<p class="note">
+					{{ latestIndex ? `最新 ${latestIndex.version}` : "配布中のバージョンはありません。" }}
+				</p>
+				<div v-if="takes" class="props">
+					<FieldRow inline label="対応アバター" :tip="AVATAR_INDEX_TIP"
+						><TagInput
+							variant="ghost"
+							:model-value="avatars"
+							label="対応アバター"
+							:suggestions="avatarNames"
+							@update:model-value="patch({ avatars: $event })"
+					/></FieldRow>
+					<FieldRow
+						v-if="avatarHints.length"
+						inline
+						label="候補"
+						tip="商品名と BOOTH のタグから検出したアバターです。クリックすると追加します。"
+						><HintButtons :items="avatarHints" all @add="patch({ avatars: [...avatars, ...$event] })"
+					/></FieldRow>
+				</div>
+				<div class="row">
+					<UButton icon="i-lucide-history" @click="panelTab = 'versions'">バージョン</UButton>
+					<LicenseButton :view="latestIndex ? indexLicense(latestIndex) : null" label="利用規約" />
+				</div>
+			</li>
+			<PackageCard
+				v-for="p in detail.packages"
+				:key="p.id"
+				:pkg="p"
+				:product="detail.product"
+				:takes
+				:hints="avatarHints"
+				:many="detail.packages.length > 1"
+				@versions="showVersions(p.id)"
 			/>
-		</p>
+		</ul>
 	</section>
-	<ProductLicense v-if="detail.license" :license="detail.license" />
 	<SourceModal v-if="choosing" :id="id" :name="detail.product.name" @close="choosing = false" />
 </template>

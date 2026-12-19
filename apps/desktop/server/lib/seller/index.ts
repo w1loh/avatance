@@ -33,7 +33,6 @@ const toItem = (item: Row, variants: SellerVariant[]): SellerItem => ({
 	tags: JSON.parse(item.tags),
 	adult: !!item.adult,
 	thumbnail: item.thumbnail,
-	license: item.license ? JSON.parse(item.license) : null,
 	variants,
 })
 

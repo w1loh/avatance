@@ -23,7 +23,6 @@ export const detailsOf = (item: Row, row: Row, takesAvatars: (category: string) 
 	avatars: takesAvatars(item.category) ? JSON.parse(row.avatars) : [],
 	adult: !!item.adult,
 	...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
-	...(item.license ? { license: JSON.parse(item.license) } : {}),
 })
 
 const placementOf = ({ unlinked, placement }: SellerVersion) => {
@@ -42,6 +41,7 @@ export const publicVersions = (versions: SellerVersion[], prints = new Map<strin
 			dependencies: v.deps,
 			...placementOf(v),
 			...(prints.has(v.id) ? { fingerprint: prints.get(v.id)! } : {}),
+			...(v.license ? { license: v.license } : {}),
 			files: v.files.map((f) => ({ url: f.url, filename: f.name, sha256: f.sha256 })),
 		}))
 

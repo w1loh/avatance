@@ -40,54 +40,37 @@ async function recheck() {
 			!!result.value.error,
 		)
 }
+const license = computed(() => releaseLicense(r.value))
+const removal = computed(() => (r.value.state === "draft" ? "下書きを削除" : "ゴミ箱へ"))
 const menu = computed(() => {
-	const remove = {
-		label: r.value.state === "draft" ? "下書きを削除" : "ゴミ箱へ",
-		icon: "i-lucide-trash-2",
-		color: "error" as const,
-		onSelect: () => {
-			removeRelease(r.value)
-		},
-	}
-	if (r.value.state === "draft") return [[remove]]
+	if (r.value.state === "draft") return []
 	const publishable = state.value!.settings.seller && !props.pkg.shared && r.value.files.length
 	return [
-		[
-			...(hasUnity.value && !props.first
-				? [
-						{
-							label: "Assets 導入",
-							description: "Unity プロジェクトに直接導入します。",
-							icon: "i-lucide-folder-input",
-							onSelect: () => {
-								installRequest.value = request.value
-							},
+		...(hasUnity.value && !props.first
+			? [
+					{
+						label: "Assets 導入",
+						description: "Unity プロジェクトに直接導入します。",
+						icon: "i-lucide-folder-input",
+						onSelect: () => {
+							installRequest.value = request.value
 						},
-					]
-				: []),
-			{
-				label: "内容を修正",
-				description: "同じ内容の下書きを作成し、確定すると新しい改訂として追加します。",
-				icon: "i-lucide-pencil",
-				onSelect: () => {
-					revise()
-				},
-			},
-			...(publishable
-				? [
-						{
-							label: "配布インデックスに掲載",
-							description: "販売者向けの機能です。自分の商品の更新情報に、このリリースを追加します。",
-							icon: "i-lucide-rss",
-							onSelect: () => {
-								go("seller")
-								sellerRequest.value = { release: r.value, name: props.product.name }
-							},
+					},
+				]
+			: []),
+		...(publishable
+			? [
+					{
+						label: "配布インデックスに掲載",
+						description: "販売者向けの機能です。自分の商品の更新情報に、このリリースを追加します。",
+						icon: "i-lucide-rss",
+						onSelect: () => {
+							go("seller")
+							sellerRequest.value = { release: r.value, name: props.product.name }
 						},
-					]
-				: []),
-		],
-		[remove],
+					},
+				]
+			: []),
 	]
 })
 </script>
@@ -138,7 +121,14 @@ const menu = computed(() => {
 				>ファイル構成</UButton
 			>
 			<span v-else class="spacer" />
-			<UDropdownMenu :items="menu" :content="{ align: 'end' }" :ui="{ content: 'max-w-80' }"
+			<LicenseButton :view="license" />
+			<UTooltip v-if="release.state === 'finalized'" text="内容を修正"
+				><UButton icon="i-lucide-pencil" aria-label="内容を修正" @click="revise"
+			/></UTooltip>
+			<UTooltip :text="removal"
+				><UButton icon="i-lucide-trash-2" :aria-label="removal" @click="removeRelease(release)"
+			/></UTooltip>
+			<UDropdownMenu v-if="menu.length" :items="menu" :content="{ align: 'end' }" :ui="{ content: 'max-w-80' }"
 				><UButton icon="i-lucide-ellipsis" :aria-label="`${title} のその他の操作`"
 			/></UDropdownMenu>
 		</div>

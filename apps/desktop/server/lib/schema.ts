@@ -249,8 +249,8 @@ CREATE INDEX project_items_package ON project_items(package_id);
 export function addLicenses(db: DatabaseSync): void {
 	dropRevisionTriggers(db)
 	db.exec(`
-ALTER TABLE seller_items ADD COLUMN license TEXT;
-ALTER TABLE indexes ADD COLUMN license TEXT;
+ALTER TABLE seller_versions ADD COLUMN license TEXT;
+ALTER TABLE index_releases ADD COLUMN license TEXT;
 UPDATE source_files SET inspection = json_set(inspection, '$.license', json('null'))
   WHERE NOT EXISTS (SELECT 1 FROM json_each(inspection, '$.docs') WHERE lower(value) LIKE '%.pdf');
 `)

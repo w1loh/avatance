@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto"
 import { rm } from "node:fs/promises"
-import { compareVersions, downloadUrl, isSemver, parseDownloadUrl, parseManageUrl } from "@avatance/shared"
+import {
+	compareVersions,
+	downloadUrl,
+	isSemver,
+	type License,
+	parseDownloadUrl,
+	parseManageUrl,
+} from "@avatance/shared"
 import type { z } from "zod"
 import type { Seller } from "."
 import type { SellerFile, SellerVersion } from "../../../shared/types"
@@ -59,6 +66,7 @@ export class Drafts {
 					publishedAt: row.published_at,
 					unlinked: row.unlinked,
 					placement: row.placement,
+					license: row.license ? JSON.parse(row.license) : null,
 					problems: draft
 						? this.problems(
 								row,
@@ -128,12 +136,11 @@ export class Drafts {
 			name: before.get(sha256) ?? this.lib.files.get(sha256).name,
 			url: boothUrl(url) || (before.has(sha256) ? "" : (linked.get(sha256) ?? "")),
 		}))
-		const bundled = files.map((f) => this.lib.files.get(f.sha256).inspection.license).find((license) => license)
-		if (bundled) this.seller.catalog.adoptLicense(variant.item_id, bundled)
 		const id = input.id ?? newId()
+		const license = this.licenseOf(variantId, id, old, files)
 		this.lib.run(
-			`INSERT INTO seller_versions (id, variant_id, version, description, deps, files, placement, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?)
-      ON CONFLICT(id) DO UPDATE SET version = excluded.version, description = excluded.description, deps = excluded.deps, files = excluded.files, placement = excluded.placement`,
+			`INSERT INTO seller_versions (id, variant_id, version, description, deps, files, placement, license, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)
+      ON CONFLICT(id) DO UPDATE SET version = excluded.version, description = excluded.description, deps = excluded.deps, files = excluded.files, placement = excluded.placement, license = excluded.license`,
 			id,
 			variantId,
 			input.version,
@@ -141,9 +148,30 @@ export class Drafts {
 			JSON.stringify(input.deps),
 			JSON.stringify(files),
 			input.placement,
+			license && JSON.stringify(license),
 			now(),
 		)
 		return id
+	}
+
+	private licenseOf(variantId: string, id: string, old: Row | null, files: { sha256: string }[]): License | null {
+		const current: License | null = old?.license ? JSON.parse(old.license) : null
+		if (current && !current.document) return current
+		const bundled = files.map((f) => this.lib.files.get(f.sha256).inspection.license).find((license) => license)
+		if (bundled) return bundled
+		const previous = this.lib.one(
+			"SELECT license FROM seller_versions WHERE variant_id = ? AND id != ? AND license IS NOT NULL ORDER BY created_at DESC LIMIT 1",
+			variantId,
+			id,
+		)
+		return previous ? JSON.parse(previous.license) : null
+	}
+
+	setLicense(id: string, license: License | null): void {
+		const row = this.seller.find("seller_versions", id)
+		if (row.state !== "draft")
+			throw new UserError("公開済みのバージョンは変更不可です。新しいバージョンを追加してください。", 409)
+		this.lib.run("UPDATE seller_versions SET license = ? WHERE id = ?", license && JSON.stringify(license), id)
 	}
 
 	async checkAll(): Promise<void> {

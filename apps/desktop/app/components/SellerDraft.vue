@@ -118,6 +118,7 @@ async function removeDraft() {
 				maxlength="5000"
 				@change="saveDraft(variant, draft, { description: $event })"
 		/></FieldRow>
+		<FieldRow label="利用規約" :tip="LICENSE_TIP"><SellerLicense :draft /></FieldRow>
 		<FoldSection :title="`依存パッケージ（${Object.keys(draft.deps).length}）`" :tip="DEPS_TIP">
 			<div v-for="(range, name) in draft.deps" :key="name" class="row">
 				<span class="file-name">{{ name }}</span><small>{{ range }}</small><span class="spacer" /><UButton

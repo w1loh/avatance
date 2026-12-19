@@ -8,7 +8,6 @@ import { byContent, byGuid, Filter } from "../server/lib/fingerprint"
 import { sha256 as hashOf } from "../server/lib/hash"
 import { Indexes } from "../server/lib/indexes"
 import { Library } from "../server/lib/library"
-import { productLicense } from "../server/lib/library/licenses"
 import { Seller } from "../server/lib/seller"
 import { ProfileInput } from "../server/lib/seller/inputs"
 import { restore } from "../server/lib/seller/restore"
@@ -480,7 +479,7 @@ it("対応アバターを入力しない種類では、対応アバターを書�
 	expect(variant(id).state).toBe("ready")
 })
 
-it("同梱の VN3 ライセンスを読み込み、配布インデックスで購入者に示す", async () => {
+it("同梱の VN3 ライセンスをバージョンごとに読み込み、配布インデックスで購入者に示す", async () => {
 	const item = seller.catalog.addItem({ name: "Outfit" })
 	const id = seller.catalog.addVariant(item, { name: "standard" })
 	const data = await zip({
@@ -489,7 +488,7 @@ it("同梱の VN3 ライセンスを読み込み、配布インデックスで�
 	})
 	const { hash } = await lib.files.importStream(stream(data), "outfit.zip")
 	await draft(id, "1.0.0", [{ sha256: hash, url: link(1) }])
-	const found = seller.overview().items[0]!.license
+	const found = variant(id).versions[0]!.license
 	expect(found).toMatchObject({ base: "1.10", document: { sha256: hash, path: "outfit/利用規約_ja.pdf" } })
 	await seller.publisher.export()
 	publishAll()
@@ -498,11 +497,13 @@ it("同梱の VN3 ライセンスを読み込み、配布インデックスで�
 	const offers = new Subscriptions(buyer, indexes)
 	const { packageId } = offers.receive((await unpack(await seller.publisher.card(id)))!)
 	const product = await offers.accept(packageId)
-	expect(productLicense(buyer, product)).toMatchObject({ source: "seller", base: "1.10", fileName: null })
+	expect(indexes.forProduct(product)!.releases[0]!.license).toMatchObject({ base: "1.10", version: "1.02" })
 	buyer.close()
 
-	seller.catalog.setLicense(item, { ...found!, document: undefined, version: "手動" })
-	await draft(id, "1.0.0", [{ sha256: hash, url: link(1) }])
-	expect(seller.overview().items[0]!.license?.version).toBe("手動")
-	expect(variant(id).state).toBe("ready")
+	const plain = await file("Assets/b.png", "b")
+	const next = await draft(id, "1.1.0", [{ sha256: plain, url: link(2) }])
+	expect(variant(id).versions.find((v) => v.id === next)!.license).toEqual(found)
+	seller.drafts.setLicense(next, { ...found!, document: undefined, version: "手動" })
+	seller.drafts.save(id, { id: next, version: "1.1.0", files: [{ sha256: hash, url: link(1) }] })
+	expect(variant(id).versions.find((v) => v.id === next)!.license?.version).toBe("手動")
 })

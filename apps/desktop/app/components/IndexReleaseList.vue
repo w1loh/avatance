@@ -12,6 +12,7 @@ const rows = computed(() =>
 		deps: Object.keys(r.manifest.vpmDependencies ?? {}),
 		state: r.blocked ? "停止中" : r.removed ? "配布終了" : r.ready ? "取得済み" : "未取得",
 		request: releaseInstallRequest(props.productId, r.version),
+		license: indexLicense(r),
 		primary: r === latest.value && toAssets(r),
 	})),
 )
@@ -32,7 +33,7 @@ const guide = computed(() => {
 		<p v-if="index.error" class="problem">{{ index.error }}</p>
 		<p v-if="guide" class="note">{{ guide }}</p>
 		<ul class="releases">
-			<li v-for="{ release: r, deps, state, request, primary } in rows" :key="r.version">
+			<li v-for="{ release: r, deps, state, request, primary, license } in rows" :key="r.version">
 				<div class="row">
 					<strong>{{ r.version }}</strong><span class="spacer" /><span
 						v-if="r.placement"
@@ -60,6 +61,7 @@ const guide = computed(() => {
 							@click="emit('explore', r.version, r.contents)"
 							>ファイル構成</UButton
 						>
+						<LicenseButton v-if="r.ready || license" :view="license" />
 					</div>
 				</template>
 			</li>

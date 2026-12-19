@@ -115,8 +115,6 @@ export interface Inspection {
 	error: string | null
 }
 
-export type ProductLicense = License & { source: "seller" | "file"; fileName: string | null }
-
 export interface SourceFile {
 	hash: string
 	name: string
@@ -323,6 +321,7 @@ export interface IndexRelease {
 	ready: boolean
 	alcom: boolean
 	placement: Placement | null
+	license: License | null
 	contents: ReleaseFile[]
 }
 export interface IndexSource {
@@ -403,6 +402,7 @@ export interface SellerVersion {
 	problems: string[]
 	unlinked: string | null
 	placement: Placement | null
+	license: License | null
 	createdAt: string
 	publishedAt: string | null
 }
@@ -435,7 +435,6 @@ export interface SellerItem {
 	tags: string[]
 	adult: boolean
 	thumbnail: string | null
-	license: License | null
 	variants: SellerVariant[]
 }
 export interface SellerData {

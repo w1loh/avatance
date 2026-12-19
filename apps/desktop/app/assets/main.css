@@ -1437,6 +1437,29 @@
 	.releases > li {
 		padding: 4px 0;
 	}
+	.package-cards {
+		display: grid;
+		gap: 8px;
+		> li {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 6px;
+			padding: 10px 12px;
+			border: 1px dashed var(--edge);
+			border-radius: 4px;
+		}
+		> li > .row:first-child {
+			margin-left: -10px;
+			font-weight: 600;
+		}
+		> li.compact {
+			gap: 2px;
+			padding: 6px 12px;
+		}
+		.props {
+			margin: 0;
+		}
+	}
 	.targets {
 		display: grid;
 		gap: 8px;
