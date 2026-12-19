@@ -517,11 +517,6 @@
 	.menus {
 		padding: 4px 0;
 	}
-	@container (min-width: 1100px) {
-		.filter-bar:has(.menus) {
-			grid-template-columns: minmax(0, 1fr) auto;
-		}
-	}
 	.side-scroll {
 		min-width: 0;
 	}
