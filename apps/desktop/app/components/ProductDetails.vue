@@ -185,7 +185,7 @@ async function separate() {
 			</p>
 		</div>
 	</div>
-	<section v-if="detail.index || detail.packages.length">
+	<section v-if="detail.index || detail.packages.length" class="packages">
 		<h3>パッケージ<HelpTip :text="PACKAGE_TIP" /></h3>
 		<ul class="package-cards">
 			<li v-if="detail.index" class="package-card">

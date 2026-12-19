@@ -1393,6 +1393,18 @@
 			overflow: auto;
 			scrollbar-gutter: stable;
 		}
+		> .panel-body:has(> .packages) {
+			display: flex;
+			flex-direction: column;
+			> * {
+				flex: none;
+			}
+			> .packages {
+				flex: 0 1 auto;
+				min-height: 240px;
+				grid-template-rows: auto minmax(0, 1fr);
+			}
+		}
 	}
 	.panel-tabs {
 		padding: 0 8px;
@@ -1440,6 +1452,11 @@
 	.package-cards {
 		display: grid;
 		gap: 8px;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-gutter: stable;
+		margin-right: -12px;
 		> li {
 			display: grid;
 			grid-template-columns: minmax(0, 1fr);
