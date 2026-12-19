@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { LIBRARY_URL } from "@avatance/shared"
 import { z } from "zod"
-import { AUTHOR_LINKS } from "../../shared/types"
+import { LINKS } from "../../shared/types"
 import { confirmConflict } from "../lib/conflicts"
 import { UserError } from "../lib/errors"
 import { Id } from "../lib/ids"
@@ -71,9 +71,9 @@ export default (route: Route) => {
 		if (!existsSync(join(dir, "manifest.json"))) throw new UserError("拡張のフォルダが見つかりません。", 404)
 		openExternal(dir)
 	})
-	route("post", "/author", async (event) => {
-		const { to } = z.object({ to: z.enum(["site", "mail", "mixi2"]) }).parse(await readJson(event))
-		openExternal(AUTHOR_LINKS[to])
+	route("post", "/link", async (event) => {
+		const { to } = z.object({ to: z.enum(Object.keys(LINKS) as [keyof typeof LINKS]) }).parse(await readJson(event))
+		openExternal(LINKS[to])
 	})
 	route("post", "/library/open", () => openUrl(LIBRARY_URL))
 	route("get", "/update", (event) => checkUpdate(getQuery(event).force === "1"))

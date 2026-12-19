@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { version } from "../../package.json"
+
 const { state, products } = useSync()
 const { view, go } = useNav()
 const { query, scope, filters, avatarAliases, toggle: toggleFilter } = useFilters()
@@ -9,6 +11,11 @@ const search = useTemplateRef("search")
 const open = ref(false)
 const scopes = Object.entries(SCOPES).map(([value, label]) => ({ label, value: value as keyof typeof SCOPES }))
 const active = ref(-1)
+const update = useUpdate()
+function about() {
+	go("about")
+	void update.check()
+}
 
 let uninstall: (() => void) | undefined
 onMounted(() => {
@@ -77,7 +84,16 @@ function key(event: KeyboardEvent) {
 
 <template>
 	<header class="titlebar" data-tauri-drag-region>
-		<span class="app-name" data-tauri-drag-region><i class="logo" />Avatance</span>
+		<span class="app-name" data-tauri-drag-region
+			><i class="logo" />Avatance<button
+				class="app-version"
+				:title="`バージョン ${version}（クリックで更新を確認）`"
+				:aria-label="`バージョン ${version}。クリックで About を開き、更新を確認`"
+				@click="about"
+			>
+				{{ version }}
+			</button></span
+		>
 		<div class="search" :inert="!!stack.length">
 			<UFieldGroup class="w-full">
 				<SelectField v-model="scope" aria-label="検索対象" class="w-32 text-muted" :items="scopes" />

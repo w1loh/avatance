@@ -511,16 +511,32 @@ export interface Settings {
 	autoScan: boolean
 }
 
-export interface UpdateInfo {
-	latest: string | null
-	newer: boolean
+export function isNewer(latest: string, current: string): boolean {
+	const [a, b] = [latest, current].map((v) => v.split(".").map(Number))
+	for (let i = 0; i < 3; i++) if (a![i] !== b![i]) return a![i]! > b![i]!
+	return false
+}
+
+export interface ReleaseNote {
+	version: string
+	date: string | null
 	notes: string | null
 }
 
-export const AUTHOR_LINKS = {
-	site: "https://dev.w1loh.com",
+export interface UpdateInfo {
+	latest: string | null
+	newer: boolean
+	releases: ReleaseNote[]
+}
+
+export const LINKS = {
+	author: "https://dev.w1loh.com",
 	mail: "mailto:dev@w1loh.com",
 	mixi2: "https://mixi.social/@w1loh",
+	home: "https://avatance.w1loh.com/",
+	manual: "https://avatance.w1loh.com/guide/",
+	github: "https://github.com/w1loh/avatance",
+	mit: "https://mit-license.org/",
 }
 
 export interface LicenseList {
