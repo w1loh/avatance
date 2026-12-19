@@ -113,9 +113,12 @@ export const License = z.object({
 export type License = z.infer<typeof License>
 
 const termLabel = (label: string, level: LicenseLevel) => `${label} ${LEVEL_LABELS[level]}`
-export const LICENSE_TERM_LABELS = VN3_ITEMS.flatMap(([, label]) =>
-	LICENSE_LEVELS.map((level) => termLabel(label, level)),
+export const LICENSE_TERM_OPTIONS = new Map(
+	VN3_ITEMS.flatMap(([, item]) =>
+		LICENSE_LEVELS.map((level) => [termLabel(item, level), { item, level: LEVEL_LABELS[level] }] as const),
+	),
 )
+export const LICENSE_TERM_LABELS = [...LICENSE_TERM_OPTIONS.keys()]
 export const licenseTermLabels = (license: License): string[] =>
 	VN3_ITEMS.flatMap(([letter, label]) => {
 		const term = license.terms[letter]

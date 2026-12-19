@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LICENSE_TERM_LABELS } from "@avatance/shared"
+import { LICENSE_TERM_LABELS, LICENSE_TERM_OPTIONS } from "@avatance/shared"
 import type { ProductSummary } from "~~/shared/types"
 
 const props = defineProps<{ facet: Facet; products: ProductSummary[] }>()
@@ -31,6 +31,17 @@ const items = computed(() => {
 const found = computed(() =>
 	items.value.filter((i) => foldText(i.name || "未設定").includes(foldText(text.value.trim()))),
 )
+const groups = computed(() => {
+	const list: { title: string; items: { name: string; count: number; label: string }[] }[] = []
+	for (const i of found.value) {
+		const option = props.facet === "licenses" ? LICENSE_TERM_OPTIONS.get(i.name) : undefined
+		const title = option?.item ?? ""
+		const last = list.at(-1)
+		const group = last && last.title === title ? last : list[list.push({ title, items: [] }) - 1]!
+		group.items.push({ ...i, label: option?.level ?? (i.name || "未設定") })
+	}
+	return list
+})
 
 watch(open, () => {
 	text.value = ""
@@ -71,20 +82,29 @@ watch(open, () => {
 					>
 				</UFieldGroup>
 				<div class="menu-items">
-					<UCheckbox
-						v-for="i in found"
-						:key="i.name"
-						:model-value="filters[facet].includes(i.name)"
-						:ui="{ label: 'flex gap-2' }"
-						@update:model-value="toggle(facet, i.name)"
+					<div
+						v-for="g in groups"
+						:key="g.title"
+						class="menu-group"
+						role="group"
+						:aria-label="g.title || undefined"
 					>
-						<template #label
-							><span class="flex-1 wrap-anywhere" :class="{ 'text-muted': !i.name }">{{
-								i.name || "未設定"
-							}}</span
-							><small>{{ i.count }}</small></template
+						<small v-if="g.title" class="menu-group-title">{{ g.title }}</small>
+						<UCheckbox
+							v-for="i in g.items"
+							:key="i.name"
+							:model-value="filters[facet].includes(i.name)"
+							:ui="{ label: 'flex gap-2' }"
+							@update:model-value="toggle(facet, i.name)"
 						>
-					</UCheckbox>
+							<template #label
+								><span class="flex-1 wrap-anywhere" :class="{ 'text-muted': !i.name }">{{
+									i.label
+								}}</span
+								><small>{{ i.count }}</small></template
+							>
+						</UCheckbox>
+					</div>
 					<p v-if="!found.length" class="note">一致する項目がありません。</p>
 				</div>
 				<UButton v-if="filters[facet].length" class="justify-center" @click="filters[facet] = []"
