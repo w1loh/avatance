@@ -85,6 +85,21 @@ function act<T>(run: () => Promise<T>, done?: string) {
 	}, done)
 }
 
+async function confirmUrl(next: string): Promise<{ ok: boolean; replace: boolean }> {
+	const current = data.value?.profile?.url
+	const open = variants.value.filter((v) => v.exportedAt && !v.customUrl).length
+	const replace = !!current && !!next && !!open && next !== current
+	if (!replace) return { ok: true, replace }
+	const ok = await useModals().ask(
+		`公開済みの${open}件のバリエーションで、公開 URL を変更します。書き出し後に以前の公開先への移転情報の配置と、BOOTH の .avatance の差し替えが必要です。`,
+		"変更",
+		false,
+	)
+	return { ok, replace }
+}
+
+const publish = () => act(() => api("POST", "/seller/hosting/deploy"), "Cloudflare に公開しました。")
+
 function saveDraft(target: SellerVariant, draft: SellerVersion | undefined, change: DraftChange) {
 	const latest = target.versions.find((v) => v.state !== "draft")
 	const {
@@ -228,6 +243,8 @@ export const useSeller = () => ({
 	load,
 	isFresh,
 	act,
+	confirmUrl,
+	publish,
 	saveDraft,
 	addVariant,
 	addHashes,

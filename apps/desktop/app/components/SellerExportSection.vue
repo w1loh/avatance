@@ -10,7 +10,7 @@ const blocked = computed(() => props.variant.state === "draft" && props.variant.
 const note = computed(() => {
 	if (props.variant.state !== "ready") return `${formatDate(props.variant.exportedAt)} に書き出し済みです。`
 	const pending = data.value!.pending
-	return `このバリエーションに署名し、出力先フォルダに保存します。${pending > 1 ? `未書き出しの${pending}件をまとめて書き出す場合は、上部の「すべて書き出す」を使用してください。` : ""}`
+	return `このバリエーションに署名し、出力先フォルダに保存します。Cloudflare と連携している場合は公開まで行います。${pending > 1 ? `未書き出しの${pending}件をまとめて書き出す場合は、上部の「すべて書き出す」を使用してください。` : ""}`
 })
 const exportOne = () => exportAll([props.variant.id])
 </script>

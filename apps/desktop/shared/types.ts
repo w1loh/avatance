@@ -441,12 +441,30 @@ export interface SellerData {
 	keys: SellerKey[]
 	items: SellerItem[]
 	pending: number
+	hosting: HostingState | null
+	hostingAvailable: boolean
+}
+export interface HostingState {
+	accountId: string | null
+	accountName: string | null
+	subdomain: string | null
+	worker: string | null
+	url: string | null
+	active: boolean
+}
+export const WORKER_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+export const workersUrl = (worker: string, subdomain: string): string => `https://${worker}.${subdomain}.workers.dev/`
+export interface HostingAccount {
+	id: string
+	name: string
+	subdomain: string | null
 }
 export interface ExportResult {
 	variants: { id: string; name: string; change: "first" | "update" | "replace" }[]
 	folder: string | null
 	pageKept: boolean
 	moved: number
+	hosted: { ok: boolean; message: string | null } | null
 }
 export interface PublicCheck {
 	result: "same" | "old" | "different" | "missing" | "error"

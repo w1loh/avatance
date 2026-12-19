@@ -191,7 +191,16 @@ export class Publisher {
 		const variants = await this.sign(ids, output, before)
 		const { files, moved } = siteFiles(this.seller, this.seller.overview())
 		const pageKept = await output.write(files)
-		return { variants, folder: output.root, pageKept, moved: Object.keys(moved).length }
+		const hosted = this.seller.hosting.ready()
+			? await this.seller.hosting.deploy(files).then(
+					() => ({ ok: true, message: null }),
+					(error) => ({
+						ok: false,
+						message: error instanceof UserError ? error.message : "Cloudflare への公開に失敗しました。",
+					}),
+				)
+			: null
+		return { variants, folder: output.root, pageKept, moved: Object.keys(moved).length, hosted }
 	}
 
 	async archive(moved: boolean): Promise<Buffer> {

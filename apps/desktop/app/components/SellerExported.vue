@@ -4,12 +4,21 @@ import type { ExportResult, PublicCheck } from "~~/shared/types"
 const props = defineProps<{ result: ExportResult }>()
 const emit = defineEmits<{ close: [] }>()
 const { attempt, tryRead } = useNotice()
-const { archive, saveCard } = useSeller()
+const { archive, saveCard, publish } = useSeller()
 const checks = ref<Record<string, PublicCheck>>({})
 const busy = ref(false)
 const group = (change: string) => props.result.variants.filter((v) => v.change === change)
 const first = group("first")
 const replaced = group("replace")
+const hosted = ref(props.result.hosted)
+const deploying = ref(false)
+
+async function deploy() {
+	deploying.value = true
+	const done = await publish()
+	deploying.value = false
+	if (done.ok) hosted.value = { ok: true, message: null }
+}
 
 async function verify() {
 	busy.value = true
@@ -23,9 +32,29 @@ async function verify() {
 
 <template>
 	<BaseModal title="書き出しの完了" width="max-w-150" @close="emit('close')">
-		<p>{{ result.variants.length }}件に署名し、出力先フォルダに保存しました。公開には次の作業が必要です。</p>
+		<p>
+			{{ result.variants.length }}件に署名し、出力先フォルダに保存しました。{{
+				hosted?.ok ? "" : "公開には次の作業が必要です。"
+			}}
+		</p>
 		<ol class="tasks">
-			<li>
+			<li v-if="hosted?.ok">
+				<strong>Cloudflare に公開しました</strong>
+				<p class="note">反映まで数分かかる場合があります。「公開を確認」で内容を検査できます。</p>
+			</li>
+			<li v-else-if="hosted">
+				<div class="row">
+					<strong>Cloudflare への公開に失敗しました</strong><span class="spacer" /><UButton
+						icon="i-lucide-cloud-upload"
+						:loading="deploying"
+						:disabled="deploying"
+						@click="deploy"
+						>再公開</UButton
+					>
+				</div>
+				<p class="problem">{{ hosted.message }}</p>
+			</li>
+			<li v-else>
 				<div class="row">
 					<strong>出力先フォルダの公開</strong><span class="spacer" /><UButton
 						icon="i-lucide-folder-open"
@@ -34,7 +63,8 @@ async function verify() {
 					>
 				</div>
 				<p class="note">
-					GitHub Pages の場合は、変更をコミットしてプッシュしてください。{{
+					使用している公開先にフォルダの内容を置いてください。GitHub Pages
+					の場合は、変更をコミットしてプッシュしてください。{{
 						result.pageKept ? "既存の index.html は変更していません。" : ""
 					}}
 				</p>
