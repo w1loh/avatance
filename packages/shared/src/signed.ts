@@ -1,11 +1,11 @@
 import { z } from "zod"
 import { BoothId, downloadUrl, parseDownloadUrl } from "./booth"
+import { License } from "./license"
+import { plainText } from "./text"
 import { isSemver } from "./version"
 
 export const PACKAGE_NAME = /^[a-z0-9][a-z0-9_-]*(\.[a-z0-9_-]+)+$/
 export const Deps = z.record(z.string().max(214).regex(PACKAGE_NAME), z.string().min(1).max(100))
-export const plainText = (text: string): string =>
-	text.replace(/[\x00-\x09\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, "")
 export const isAvatanceName = (name: string): boolean => /\.avatance$/i.test(name)
 export const CARD_LIMIT = 64 * 1024
 export const THUMBNAIL_SIZE = 500
@@ -71,6 +71,7 @@ export const IndexVersion = z.object({
 	dependencies: Deps,
 	placement: Placement.optional(),
 	fingerprint: Fingerprint.optional(),
+	license: License.optional(),
 	files: z
 		.array(
 			z.object({

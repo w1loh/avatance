@@ -69,6 +69,7 @@ function sources(lib: Library, rows: Row[], detailed: boolean): IndexSource[] {
 					ready,
 					alcom: !!r.alcom,
 					placement: r.placement,
+					license: r.license ? JSON.parse(r.license) : null,
 					contents: detailed && ready ? contents(lib, files) : [],
 				}
 			})

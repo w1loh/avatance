@@ -90,7 +90,7 @@ export async function restore(seller: Seller): Promise<{ restored: number; skipp
 			)
 			for (const v of versions) {
 				lib.run(
-					"INSERT INTO seller_versions (id, variant_id, version, description, deps, files, state, placement, created_at, published_at) VALUES (?, ?, ?, ?, ?, ?, 'published', ?, ?, ?)",
+					"INSERT INTO seller_versions (id, variant_id, version, description, deps, files, state, placement, license, created_at, published_at) VALUES (?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?)",
 					newId(),
 					id,
 					v.version,
@@ -98,6 +98,7 @@ export async function restore(seller: Seller): Promise<{ restored: number; skipp
 					JSON.stringify(v.dependencies),
 					JSON.stringify(v.files.map((f) => ({ sha256: f.sha256, name: f.filename, url: f.url }))),
 					v.placement ?? null,
+					v.license ? JSON.stringify(v.license) : null,
 					issuedAt,
 					issuedAt,
 				)

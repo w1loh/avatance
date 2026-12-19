@@ -151,6 +151,104 @@
               "data"
             ]
           },
+          "license": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "vn3"
+              },
+              "base": {
+                "type": "string",
+                "maxLength": 20,
+                "pattern": "^\\d+(\\.\\d+)*$"
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 50
+              },
+              "terms": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "A",
+                    "B",
+                    "C",
+                    "D",
+                    "E",
+                    "F",
+                    "G",
+                    "H",
+                    "I",
+                    "J",
+                    "K",
+                    "L",
+                    "M",
+                    "N",
+                    "O",
+                    "P",
+                    "Q",
+                    "R",
+                    "S",
+                    "T",
+                    "U",
+                    "V",
+                    "W"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "level": {
+                      "type": "string",
+                      "enum": [
+                        "allow",
+                        "limited",
+                        "ask",
+                        "deny"
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "level",
+                    "text"
+                  ]
+                }
+              },
+              "special": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "document": {
+                "type": "object",
+                "properties": {
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "path": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "\\.pdf$"
+                  }
+                },
+                "required": [
+                  "sha256",
+                  "path"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "base",
+              "terms"
+            ]
+          },
           "files": {
             "minItems": 1,
             "maxItems": 50,

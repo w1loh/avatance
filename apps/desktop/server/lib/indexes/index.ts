@@ -151,6 +151,7 @@ export class Indexes {
 				dependencies,
 				placement = null,
 				fingerprint,
+				license,
 				files: sources,
 			} of versions) {
 				const files = JSON.stringify(
@@ -188,8 +189,8 @@ export class Indexes {
 					vpmDependencies: dependencies,
 				})
 				this.lib.run(
-					`INSERT INTO index_releases (package_id, version, manifest, files, alcom, placement, fingerprint) VALUES (?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT DO UPDATE SET manifest = excluded.manifest, files = excluded.files, alcom = excluded.alcom, placement = excluded.placement, fingerprint = excluded.fingerprint, removed = 0`,
+					`INSERT INTO index_releases (package_id, version, manifest, files, alcom, placement, fingerprint, license) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT DO UPDATE SET manifest = excluded.manifest, files = excluded.files, alcom = excluded.alcom, placement = excluded.placement, fingerprint = excluded.fingerprint, license = excluded.license, removed = 0`,
 					packageId,
 					version,
 					JSON.stringify(manifest),
@@ -197,6 +198,7 @@ export class Indexes {
 					Number(placement !== "assets-only"),
 					placement,
 					fingerprint ? JSON.stringify(fingerprint) : null,
+					license ? JSON.stringify(license) : null,
 				)
 			}
 		})

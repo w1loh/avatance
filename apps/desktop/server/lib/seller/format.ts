@@ -41,6 +41,7 @@ export const publicVersions = (versions: SellerVersion[], prints = new Map<strin
 			dependencies: v.deps,
 			...placementOf(v),
 			...(prints.has(v.id) ? { fingerprint: prints.get(v.id)! } : {}),
+			...(v.license ? { license: v.license } : {}),
 			files: v.files.map((f) => ({ url: f.url, filename: f.name, sha256: f.sha256 })),
 		}))
 

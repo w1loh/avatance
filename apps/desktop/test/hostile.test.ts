@@ -185,7 +185,7 @@ describe("取り込むファイルの検査", () => {
 		before.close()
 		const db: DatabaseSync = openDatabase(path)
 		expect(db.prepare("SELECT inspection FROM source_files").get()).toMatchObject({
-			inspection: '{"type":"zip","vpm":{"name":"com.shop.a","version":"1.0.0"}}',
+			inspection: '{"type":"zip","vpm":{"name":"com.shop.a","version":"1.0.0"},"license":null}',
 		})
 		db.close()
 	})

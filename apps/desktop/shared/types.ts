@@ -1,4 +1,4 @@
-import type { Placement } from "@avatance/shared"
+import type { License, Placement } from "@avatance/shared"
 import type { VpmManifest } from "../server/lib/inspect"
 
 export const FIRST_VERSION = "1.0.0"
@@ -110,6 +110,7 @@ export interface Inspection {
 	unityPackages: UnityPackageInfo[]
 	vpm: VpmManifest | null
 	docs: string[]
+	license?: License | null
 	suggestedKind: "unity" | "archive"
 	error: string | null
 }
@@ -320,6 +321,7 @@ export interface IndexRelease {
 	ready: boolean
 	alcom: boolean
 	placement: Placement | null
+	license: License | null
 	contents: ReleaseFile[]
 }
 export interface IndexSource {
@@ -400,6 +402,7 @@ export interface SellerVersion {
 	problems: string[]
 	unlinked: string | null
 	placement: Placement | null
+	license: License | null
 	createdAt: string
 	publishedAt: string | null
 }
