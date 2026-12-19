@@ -12,6 +12,7 @@ import {
 	lookTexture,
 	modelFile,
 	modelLook,
+	packagedFile,
 	placeFile,
 	unityEntries,
 	unityFile,
@@ -88,14 +89,22 @@ export default (route: Route) => {
 		return sendSized(event, createReadStream(file), size, IMAGE_TYPES[file.slice(file.lastIndexOf(".") + 1)])
 	})
 	route("post", "/files/:hash/open", async (event) => {
-		const { path, action } = z
-			.object({ path: z.string(), action: z.enum(["open", "reveal", "expand"]) })
+		const {
+			path,
+			action,
+			package: source,
+		} = z
+			.object({ path: z.string(), package: z.string().optional(), action: z.enum(["open", "reveal", "expand"]) })
 			.parse(await readJson(event))
 		const { lib } = useApp()
 		const file = lib.files.get(param(event, "hash"))
 		if (action === "open" && !OPENABLE.test(path || file.name))
 			throw new UserError("この形式のファイルは開けません。")
-		const target = await copyOut(lib.store, file, path, action === "expand")
+		if (action === "expand" && source !== undefined) throw new UserError("この形式のファイルは展開できません。")
+		const target =
+			source === undefined
+				? await copyOut(lib.store, file, path, action === "expand")
+				: await packagedFile(lib, file, path, source)
 		if (action === "reveal") revealFile(target)
 		else openExternal(target)
 	})

@@ -257,6 +257,12 @@ UPDATE source_files SET inspection = json_set(inspection, '$.license', json('nul
 	syncRevisionTriggers(db)
 }
 
+export function rereadLicenses(db: DatabaseSync): void {
+	db.exec(`UPDATE source_files SET inspection = json_remove(inspection, '$.license')
+  WHERE json_type(inspection, '$.license') = 'null'
+    AND (lower(name) LIKE '%.pdf' OR json_array_length(inspection, '$.unityPackages') > 0)`)
+}
+
 export function addAvatarScope(db: DatabaseSync): void {
 	dropRevisionTriggers(db)
 	db.exec(

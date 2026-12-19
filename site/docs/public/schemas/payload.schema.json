@@ -231,6 +231,11 @@
                     "type": "string",
                     "pattern": "^[0-9a-f]{64}$"
                   },
+                  "package": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^$|\\.unitypackage$"
+                  },
                   "path": {
                     "type": "string",
                     "maxLength": 1000,
@@ -238,8 +243,7 @@
                   }
                 },
                 "required": [
-                  "sha256",
-                  "path"
+                  "sha256"
                 ]
               }
             },

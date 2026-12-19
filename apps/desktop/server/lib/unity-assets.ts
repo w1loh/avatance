@@ -104,6 +104,16 @@ export async function assetPackage(lib: Library, file: SourceFile, path: string,
 	)
 }
 
+export async function packagedFile(lib: Library, file: SourceFile, path: string, source: string): Promise<string> {
+	return withPack(lib, file, source, (read) =>
+		inTempDir(lib, async (dir) => {
+			const target = join(dir, safeName(path.split("/").pop()!))
+			await extractAsset(read, path, target)
+			return target
+		}),
+	)
+}
+
 const UNVIEWABLE = "表示に対応していない形式です。"
 
 export async function modelFile(

@@ -190,7 +190,7 @@ BOOTH の商品に追加するファイルです。購入者の Avatance はこ�
 | `version` | 任意 | 販売者の利用規約のバージョン |
 | `terms` | 必須 | 個別条件の A〜W。キーは項目の記号 |
 | `special` | 任意 | 特記事項（X）。2,000文字まで。ほかのすべての条件より優先 |
-| `document` | 任意 | 本文の PDF の場所。`sha256` は配布するファイル、`path` はその ZIP の中の場所で、拡張子は `.pdf` |
+| `document` | 任意 | 本文の PDF の場所。`sha256` は配布するファイル、`path` はその ZIP の中の場所で、拡張子は `.pdf`。unitypackage の中にある場合は `package` に unitypackage の場所（配布するファイルそのものなら空文字）、`path` に unitypackage の中の場所。PDF のファイルそのものを配布する場合は `path` を省略 |
 
 `terms` の各項目は `level` と `text` を持ちます。`text` は本文の記載のとおりの文言です。`level` は表示の色分けに使用します。
 

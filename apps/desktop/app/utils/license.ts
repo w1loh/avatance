@@ -8,6 +8,9 @@ export interface LicenseView {
 	fileName: string | null
 }
 
+const sourceOf = (fileName: string, { document }: License) =>
+	document?.path ? `「${fileName}」に同梱の PDF ` : `「${fileName}」`
+
 export const NO_LICENSE = "利用規約の PDF は含まれていません"
 
 export function bundledLicense(version: string, files: ReleaseFile[]): LicenseView | null {
@@ -16,7 +19,7 @@ export function bundledLicense(version: string, files: ReleaseFile[]): LicenseVi
 	return {
 		license: file.inspection.license!,
 		version,
-		origin: `「${file.name}」に同梱の PDF から読み取った内容です。`,
+		origin: `${sourceOf(file.name, file.inspection.license!)}から読み取った内容です。`,
 		fileName: file.name,
 	}
 }
@@ -42,7 +45,7 @@ export function sellerLicense(v: SellerVersion): LicenseView | null {
 	const origin = !document
 		? "PDF から手動で読み込んだ内容です。"
 		: fileName
-			? `「${fileName}」に同梱の PDF から自動で読み込んだ内容です。`
+			? `${sourceOf(fileName, license)}から自動で読み込んだ内容です。`
 			: "前のバージョンから引き継いだ内容です。"
 	return { license, version: v.version, origin, fileName }
 }

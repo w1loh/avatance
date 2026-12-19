@@ -16,7 +16,7 @@ export const guidOf = (text: string) => createHash("md5").update(text).digest("h
 export const stream = (data: Buffer) => Readable.from([data])
 
 export async function unityPackage(
-	files: Record<string, string | null>,
+	files: Record<string, string | Buffer | null>,
 	guids: Record<string, string> = {},
 ): Promise<Buffer> {
 	const tar = pack()

@@ -9,7 +9,13 @@ const summary = computed(() => {
 })
 const openDocument = () => {
 	const { document } = props.view.license
-	return attempt(() => api("POST", `/files/${document!.sha256}/open`, { path: document!.path, action: "open" }))
+	return attempt(() =>
+		api("POST", `/files/${document!.sha256}/open`, {
+			path: document!.path ?? "",
+			package: document!.package,
+			action: "open",
+		}),
+	)
 }
 </script>
 
