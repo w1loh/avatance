@@ -10,11 +10,11 @@ const sites = [
 	{ to: "manual", label: "マニュアル", icon: "i-lucide-book-open" },
 	{ to: "github", label: "GitHub", icon: "i-lucide-github" },
 ] as const
-const links = [
+const links: { to: keyof typeof LINKS; name: string; label: string; icon: string; tip?: string }[] = [
 	{ to: "author", name: "ウェブサイト", label: "dev.w1loh.com", icon: "i-lucide-globe" },
 	{ to: "mail", name: "メール", label: "dev@w1loh.com", icon: "i-lucide-mail" },
 	{ to: "mixi2", name: "mixi2", label: "@w1loh", icon: "i-lucide-at-sign", tip: "こっちのほうが「おもしろい」ので" },
-] as const
+]
 </script>
 
 <template>
