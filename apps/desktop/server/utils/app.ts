@@ -17,6 +17,7 @@ import { Seller } from "../lib/seller"
 import { Subscriptions } from "../lib/subscriptions"
 import { now } from "../lib/time"
 import { findEditors } from "../lib/unity-editors"
+import { logError } from "./http"
 import { vault } from "./protect"
 import { launch, notify, openUrl, unityProjects } from "./windows"
 
@@ -164,7 +165,7 @@ export function checkConflicts(): void {
 export async function routine(): Promise<void> {
 	const { lib, indexes } = useApp()
 	await lib.backup()
-	await fillLicenses(lib)
+	void fillLicenses(lib).catch(logError)
 	await indexes.refreshDaily()
 	const updates = indexes.takeUpdates()
 	if (updates.length) {

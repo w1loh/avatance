@@ -15,6 +15,7 @@ const MAX_META = 4 * 1024 * 1024
 const MAX_META_FILE = 32 * 1024 * 1024
 const MAX_PATHNAME = 4096
 const MAX_PATHNAMES = 64 * 1024 * 1024
+const MAX_PDFS = 32 * 1024 * 1024
 
 const IMPORT_TOTAL = 4 * 1024 ** 3
 const IMPORT_RATIO = 100
@@ -24,6 +25,7 @@ interface Budget {
 	bytes: number
 	entries: number
 	pathnames: number
+	pdfs: number
 	ratio: number
 	read: number
 	written: number
@@ -32,6 +34,7 @@ export const newBudget = (bytes = MAX_TOTAL, ratio = Number.POSITIVE_INFINITY): 
 	bytes,
 	entries: MAX_ENTRIES,
 	pathnames: MAX_PATHNAMES,
+	pdfs: MAX_PDFS,
 	ratio,
 	read: 0,
 	written: 0,
@@ -110,22 +113,54 @@ async function readText(body: Readable, limit = MAX_PATHNAME): Promise<string> {
 
 const firstLine = (text: string) => text.split("\n")[0]!.trim()
 
-export async function listPathnames(source: Readable, budget = newBudget()): Promise<string[]> {
-	const paths: string[] = []
+const PDF = Buffer.from("%PDF")
+
+async function readPdf(body: Readable): Promise<Buffer | null> {
+	const chunks: Buffer[] = []
+	let pdf: boolean | undefined
+	for await (const chunk of body) {
+		pdf ??= (chunk as Buffer).subarray(0, PDF.length).equals(PDF)
+		if (pdf) chunks.push(chunk as Buffer)
+	}
+	return pdf ? Buffer.concat(chunks) : null
+}
+
+export async function scanPackage(
+	source: Readable,
+	budget = newBudget(),
+	pdfSize = 0,
+): Promise<{ pathnames: string[]; pdfs: { path: string; data: Buffer }[] }> {
+	const paths = new Map<string, string>()
+	const pdfs = new Map<string, Buffer>()
 	await eachPart(
 		source,
-		async (_guid, part, body) => {
-			if (part !== "pathname") return
-			const path = firstLine(await readText(body))
-			budget.pathnames -= path.length
-			if (budget.pathnames < 0) throw tooLarge()
-			paths.push(path)
+		async (guid, part, body, size) => {
+			if (part === "pathname") {
+				const path = firstLine(await readText(body))
+				budget.pathnames -= path.length
+				if (budget.pathnames < 0) throw tooLarge()
+				paths.set(guid, path)
+			} else if (part === "asset" && size && size <= pdfSize && size <= budget.pdfs) {
+				const data = await readPdf(body)
+				if (!data) return
+				budget.pdfs -= size
+				pdfs.set(guid, data)
+			}
 		},
 		undefined,
 		budget,
 	)
-	return paths
+	return {
+		pathnames: [...paths.values()],
+		pdfs: [...pdfs].flatMap(([guid, data]) => {
+			const path = paths.get(guid)
+			return path ? [{ path, data }] : []
+		}),
+	}
 }
+
+export const listPathnames = async (source: Readable, budget = newBudget()): Promise<string[]> =>
+	(await scanPackage(source, budget)).pathnames
 
 export async function listAssets(source: Readable): Promise<{ guid: string; path: string }[]> {
 	const assets: { guid: string; path: string }[] = []

@@ -103,10 +103,16 @@ export const License = z.object({
 	document: z
 		.object({
 			sha256: z.string().regex(/^[0-9a-f]{64}$/),
+			package: z
+				.string()
+				.max(1000)
+				.regex(/^$|\.unitypackage$/i)
+				.optional(),
 			path: z
 				.string()
 				.max(1000)
-				.regex(/\.pdf$/i),
+				.regex(/\.pdf$/i)
+				.optional(),
 		})
 		.optional(),
 })

@@ -2,9 +2,10 @@ import { rmSync } from "node:fs"
 import { VN3_LETTERS } from "@avatance/shared"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { Library } from "../server/lib/library"
+import { fillLicenses } from "../server/lib/library/licenses"
 import { readVn3 } from "../server/lib/license"
 import { pdfLines } from "../server/lib/pdf"
-import { LICENSE_VALUES as VALUES, stream, tempDir, textPdf, vn3Pdf as vn3, zip } from "./fixtures"
+import { LICENSE_VALUES as VALUES, stream, tempDir, textPdf, unityPackage, vn3Pdf as vn3, zip } from "./fixtures"
 
 describe("VN3 ライセンスの読み取り", () => {
 	it("個別条件の値と許可の程度を読み取る", () => {
@@ -65,6 +66,39 @@ describe("同梱の利用規約", () => {
 		expect(licenses).toContain("性的表現 条件付き")
 		expect(licenses).toContain("オンラインサービス内での第三者への利用の許諾 禁止")
 		expect(licenses).toContain("個人利用 許可")
+	})
+
+	it("PDF のファイルそのものを読み取る", async () => {
+		const file = await lib.files.importStream(stream(vn3()), "license.pdf")
+		expect(file.inspection.license).toMatchObject({ base: "1.10", document: { sha256: file.hash } })
+		expect(file.inspection.license!.document!.path).toBeUndefined()
+	})
+
+	it("PDF のファイルを後から読み取る", async () => {
+		const file = await lib.files.importStream(stream(vn3()), "license.pdf")
+		lib.run("UPDATE source_files SET inspection = json_remove(inspection, '$.license')")
+		await fillLicenses(lib)
+		expect(lib.files.get(file.hash).inspection.license).toMatchObject({ base: "1.10" })
+	})
+
+	it("unitypackage の中の PDF を読み取る", async () => {
+		const pkg = await unityPackage({ "Assets/Outfit/License.pdf": vn3(), "Assets/Outfit/a.prefab": "x" })
+		const file = await lib.files.importStream(stream(pkg), "outfit.unitypackage")
+		expect(file.inspection.unityPackages[0]!.assets).toBe(2)
+		expect(file.inspection.license).toMatchObject({
+			base: "1.10",
+			document: { sha256: file.hash, package: "", path: "Assets/Outfit/License.pdf" },
+		})
+	})
+
+	it("ZIP の中の unitypackage の PDF を読み取る", async () => {
+		const pkg = await unityPackage({ "Assets/Outfit/License.pdf": vn3(), "Assets/Outfit/fake.pdf": "x" })
+		const file = await lib.files.importStream(stream(await zip({ "Outfit.unitypackage": pkg })), "outfit.zip")
+		expect(file.inspection.license!.document).toEqual({
+			sha256: file.hash,
+			package: "Outfit.unitypackage",
+			path: "Assets/Outfit/License.pdf",
+		})
 	})
 
 	it("PDF のない ZIP には利用規約を記録しない", async () => {

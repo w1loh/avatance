@@ -1,3 +1,4 @@
+import { readFile, stat } from "node:fs/promises"
 import { License, licenseLevel, VN3_LETTERS, type Vn3Letter } from "@avatance/shared"
 import { ZipReader } from "./archive"
 import { pdfLines, type TextLine } from "./pdf"
@@ -60,19 +61,34 @@ export function readVn3(pdf: Buffer): License | null {
 	return parsed.success ? parsed.data : null
 }
 
-export const licenseOfFile = (path: string, hash: string): Promise<License | null> =>
-	ZipReader.use(path, (zip) => findLicense(zip, hash))
+export interface PdfCandidate {
+	path: string
+	document: NonNullable<License["document"]>
+	read: () => Promise<Buffer>
+}
 
-export async function findLicense(zip: ZipReader, hash: string): Promise<License | null> {
-	const candidates = zip.contents
+export const zipPdfs = (zip: ZipReader, hash: string): PdfCandidate[] =>
+	zip.contents
 		.filter((e) => /\.pdf$/i.test(e.path) && e.size <= PDF_LIMIT)
+		.map((e) => ({ path: e.path, document: { sha256: hash, path: e.path }, read: () => zip.read(e, PDF_LIMIT) }))
+
+export const packagePdfs = (pdfs: { path: string; data: Buffer }[], hash: string, source: string): PdfCandidate[] =>
+	pdfs.map(({ path, data }) => ({ path, document: { sha256: hash, package: source, path }, read: async () => data }))
+
+export async function filePdfs(path: string, name: string, hash: string): Promise<PdfCandidate[]> {
+	if ((await stat(path)).size > PDF_LIMIT) return []
+	return [{ path: name, document: { sha256: hash }, read: () => readFile(path) }]
+}
+
+export async function findLicense(pdfs: PdfCandidate[]): Promise<License | null> {
+	const candidates = pdfs
 		.sort((a, b) => Number(TRANSLATED.test(a.path)) - Number(TRANSLATED.test(b.path)))
 		.slice(0, CANDIDATE_LIMIT)
-	for (const entry of candidates) {
-		if (TRANSLATED.test(entry.path) && candidates.some((c) => !TRANSLATED.test(c.path))) break
+	for (const candidate of candidates) {
+		if (TRANSLATED.test(candidate.path) && candidates.some((c) => !TRANSLATED.test(c.path))) break
 		try {
-			const license = readVn3(await zip.read(entry, PDF_LIMIT))
-			if (license) return { ...license, document: { sha256: hash, path: entry.path } }
+			const license = readVn3(await candidate.read())
+			if (license) return { ...license, document: candidate.document }
 		} catch {}
 	}
 	return null

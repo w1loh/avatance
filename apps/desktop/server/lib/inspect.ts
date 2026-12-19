@@ -4,8 +4,8 @@ import { z } from "zod"
 import type { Inspection, UnityPackageInfo } from "../../shared/types"
 import { ZipReader } from "./archive"
 import { parseJson } from "./json"
-import { findLicense } from "./license"
-import { importBudget, listPathnames, SCRIPT } from "./unitypackage"
+import { filePdfs, findLicense, packagePdfs, PDF_LIMIT, zipPdfs } from "./license"
+import { importBudget, scanPackage, SCRIPT } from "./unitypackage"
 
 const RESERVED = /^com\.(vrchat|unity)\./
 export const UNITY_VERSION = "2022.3"
@@ -86,15 +86,18 @@ export async function inspectFile(path: string, name: string, hash: string): Pro
 	try {
 		if (/\.unitypackage$/i.test(name)) {
 			result.type = "unitypackage"
-			result.unityPackages = [describe("", await listPathnames(createReadStream(path), budget))]
+			const { pathnames, pdfs } = await scanPackage(createReadStream(path), budget, PDF_LIMIT)
+			result.unityPackages = [describe("", pathnames)]
+			result.license = await findLicense(packagePdfs(pdfs, hash, ""))
 		} else if (/\.zip$/i.test(name)) {
 			result.type = "zip"
 			await ZipReader.use(path, async (zip) => {
+				const pdfs = zipPdfs(zip, hash)
 				for (const entry of zip.contents) {
 					if (/\.unitypackage$/i.test(entry.path)) {
-						result.unityPackages.push(
-							describe(entry.path, await listPathnames(await zip.stream(entry), budget)),
-						)
+						const scan = await scanPackage(await zip.stream(entry), budget, PDF_LIMIT)
+						result.unityPackages.push(describe(entry.path, scan.pathnames))
+						pdfs.push(...packagePdfs(scan.pdfs, hash, entry.path))
 					} else if (entry.path === "package.json") {
 						const text = (await zip.read(entry, 1024 * 1024)).toString("utf8")
 						try {
@@ -104,8 +107,10 @@ export async function inspectFile(path: string, name: string, hash: string): Pro
 						result.docs.push(entry.path)
 					}
 				}
-				result.license = await findLicense(zip, hash)
+				result.license = await findLicense(pdfs)
 			})
+		} else if (/\.pdf$/i.test(name)) {
+			result.license = await findLicense(await filePdfs(path, name, hash))
 		}
 	} catch (error) {
 		result.error =
