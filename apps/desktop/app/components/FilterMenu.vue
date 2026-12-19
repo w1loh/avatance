@@ -15,17 +15,20 @@ const items = computed(() => {
 		const own = values(p, props.facet)
 		for (const v of own.length ? own : [""]) if (counts.has(v)) counts.set(v, counts.get(v)! + 1)
 	}
-	return [...counts]
-		.map(([name, count]) => ({ name, count }))
-		.sort(
-			(a, b) =>
-				Number(!a.name) - Number(!b.name) ||
-				(props.facet === "states" ? 0 : a.name.localeCompare(b.name, "ja")),
-		)
+	return facetOptions(props.facet, counts)
 })
 const found = computed(() =>
 	items.value.filter((i) => foldText(i.name || "未設定").includes(foldText(text.value.trim()))),
 )
+const groups = computed(() => {
+	const list: { title: string; items: FacetOption[] }[] = []
+	for (const i of found.value) {
+		const last = list.at(-1)
+		if (last?.title === i.group) last.items.push(i)
+		else list.push({ title: i.group, items: [i] })
+	}
+	return list
+})
 
 watch(open, () => {
 	text.value = ""
@@ -66,20 +69,29 @@ watch(open, () => {
 					>
 				</UFieldGroup>
 				<div class="menu-items">
-					<UCheckbox
-						v-for="i in found"
-						:key="i.name"
-						:model-value="filters[facet].includes(i.name)"
-						:ui="{ label: 'flex gap-2' }"
-						@update:model-value="toggle(facet, i.name)"
+					<div
+						v-for="g in groups"
+						:key="g.title"
+						class="menu-group"
+						role="group"
+						:aria-label="g.title || undefined"
 					>
-						<template #label
-							><span class="flex-1 wrap-anywhere" :class="{ 'text-muted': !i.name }">{{
-								i.name || "未設定"
-							}}</span
-							><small>{{ i.count }}</small></template
+						<small v-if="g.title" class="menu-group-title">{{ g.title }}</small>
+						<UCheckbox
+							v-for="i in g.items"
+							:key="i.name"
+							:model-value="filters[facet].includes(i.name)"
+							:ui="{ label: 'flex gap-2' }"
+							@update:model-value="toggle(facet, i.name)"
 						>
-					</UCheckbox>
+							<template #label
+								><span class="flex-1 wrap-anywhere" :class="{ 'text-muted': !i.name }">{{
+									i.label
+								}}</span
+								><small>{{ i.count }}</small></template
+							>
+						</UCheckbox>
+					</div>
 					<p v-if="!found.length" class="note">一致する項目がありません。</p>
 				</div>
 				<UButton v-if="filters[facet].length" class="justify-center" @click="filters[facet] = []"

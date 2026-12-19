@@ -1,5 +1,6 @@
 import { rm } from "node:fs/promises"
-import type { BoothDetails } from "@avatance/shared"
+import type { BoothDetails, License } from "@avatance/shared"
+import { licenseTermLabels } from "@avatance/shared"
 import type { Library } from "."
 import type { Product, ProductSummary } from "../../../shared/types"
 import { type Row, transaction } from "../db"
@@ -78,6 +79,25 @@ export class Products {
 		return this.toProduct(row)
 	}
 
+	private licenses(): Map<string, string[]> {
+		const FROM_FILES = `SELECT f.inspection->'$.license' FROM source_files f WHERE json_type(f.inspection, '$.license') = 'object' AND f.hash IN`
+		const rows = this.lib
+			.all(`SELECT p.product_id, p.id source, r.version, (${FROM_FILES} (SELECT hash FROM release_files WHERE release_id = r.id) LIMIT 1) license
+        FROM releases r JOIN packages p ON p.id = r.package_id WHERE r.state = 'finalized' AND r.deleted_at IS NULL AND p.migrated_to IS NULL
+      UNION ALL SELECT i.product_id, r.package_id, r.version, COALESCE(r.license, (${FROM_FILES} (SELECT j.value->>'sha256' FROM json_each(r.files) j) LIMIT 1))
+        FROM index_releases r JOIN indexes i USING (package_id) WHERE ${AVAILABLE_INDEX}`)
+		type Found = { product_id: string; source: string; version: string; license: string | null }
+		const latest = new Map<string, Found>()
+		for (const row of rows as Found[]) latest.set(row.source, highest([latest.get(row.source) ?? row, row])!)
+		const result = new Map<string, string[]>()
+		for (const { product_id, license } of latest.values()) {
+			if (!license) continue
+			const labels = licenseTermLabels(JSON.parse(license) as License)
+			result.set(product_id, [...new Set([...(result.get(product_id) ?? []), ...labels])])
+		}
+		return result
+	}
+
 	list(): ProductSummary[] {
 		const tags = grouped(
 			this.lib.all(
@@ -105,6 +125,7 @@ export class Products {
         JOIN packages p ON p.id = r.package_id WHERE r.deleted_at IS NULL`),
 		)
 		const packages = grouped(this.lib.all("SELECT product_id FROM packages"))
+		const licenses = this.licenses()
 		return this.lib
 			.all(`SELECT d.* FROM products d WHERE NOT (${MIGRATED}) ORDER BY created_at DESC, rowid DESC`)
 			.map((row) => {
@@ -132,6 +153,7 @@ export class Products {
 					packageCount: packages(row.id).length,
 					hasDraft: live.some((r) => r.state === "draft"),
 					hasError: top?.alcom === 0 || live.some((r) => r.builtError),
+					licenses: licenses.get(row.id) ?? [],
 				}
 			})
 	}
