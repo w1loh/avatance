@@ -38,12 +38,11 @@ export function sellerLicense(v: SellerVersion): LicenseView | null {
 	const { license } = v
 	if (!license) return null
 	const { document } = license
-	return {
-		license,
-		version: v.version,
-		origin: document
-			? `「${document.path.split("/").pop()}」から自動で読み込んだ内容です。`
-			: "PDF から読み込んだ内容です。",
-		fileName: v.files.find((f) => f.sha256 === document?.sha256)?.name ?? null,
-	}
+	const fileName = v.files.find((f) => f.sha256 === document?.sha256)?.name ?? null
+	const origin = !document
+		? "PDF から手動で読み込んだ内容です。"
+		: fileName
+			? `「${fileName}」に同梱の PDF から自動で読み込んだ内容です。`
+			: "前のバージョンから引き継いだ内容です。"
+	return { license, version: v.version, origin, fileName }
 }

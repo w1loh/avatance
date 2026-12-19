@@ -90,7 +90,15 @@ export const License = z.object({
 	version: text(50).optional(),
 	terms: z.partialRecord(z.enum(VN3_LETTERS as [Vn3Letter, ...Vn3Letter[]]), LicenseTerm),
 	special: text(2000).optional(),
-	document: z.object({ sha256: z.string().regex(/^[0-9a-f]{64}$/), path: z.string().max(1000) }).optional(),
+	document: z
+		.object({
+			sha256: z.string().regex(/^[0-9a-f]{64}$/),
+			path: z
+				.string()
+				.max(1000)
+				.regex(/\.pdf$/i),
+		})
+		.optional(),
 })
 export type License = z.infer<typeof License>
 

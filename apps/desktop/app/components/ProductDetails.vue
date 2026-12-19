@@ -20,7 +20,6 @@ const avatarHints = computed(() => {
 	return detectAvatars.value([product.name, ...product.sourceTags]).filter((a) => !set.has(a))
 })
 const linked = computed(() => linkedAvatars(id.value))
-const latestIndex = computed(() => props.detail.index?.releases.find((r) => !r.removed && !r.blocked))
 function showVersions(id: string) {
 	packageId.value = id
 	panelTab.value = "versions"
@@ -188,35 +187,15 @@ async function separate() {
 	<section v-if="detail.index || detail.packages.length" class="packages">
 		<h3>パッケージ<HelpTip :text="PACKAGE_TIP" /></h3>
 		<ul class="package-cards">
-			<li v-if="detail.index" class="package-card">
-				<div class="row">
-					<strong>{{ detail.index.name }}</strong>
-				</div>
-				<p class="note">
-					{{ latestIndex ? `最新 ${latestIndex.version}` : "配布中のバージョンはありません。" }}
-				</p>
-				<div v-if="takes" class="props">
-					<FieldRow inline label="対応アバター" :tip="AVATAR_INDEX_TIP"
-						><TagInput
-							variant="ghost"
-							:model-value="avatars"
-							label="対応アバター"
-							:suggestions="avatarNames"
-							@update:model-value="patch({ avatars: $event })"
-					/></FieldRow>
-					<FieldRow
-						v-if="avatarHints.length"
-						inline
-						label="候補"
-						tip="商品名と BOOTH のタグから検出したアバターです。クリックすると追加します。"
-						><HintButtons :items="avatarHints" all @add="patch({ avatars: [...avatars, ...$event] })"
-					/></FieldRow>
-				</div>
-				<div class="row">
-					<UButton icon="i-lucide-history" @click="panelTab = 'versions'">バージョン</UButton>
-					<LicenseButton :view="latestIndex ? indexLicense(latestIndex) : null" label="利用規約" />
-				</div>
-			</li>
+			<IndexCard
+				v-if="detail.index"
+				:index="detail.index"
+				:takes
+				:avatars
+				:hints="avatarHints"
+				@versions="panelTab = 'versions'"
+				@avatars="patch({ avatars: $event })"
+			/>
 			<PackageCard
 				v-for="p in detail.packages"
 				:key="p.id"

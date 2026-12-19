@@ -4,11 +4,11 @@ import type { Tone } from "~/types"
 
 const props = defineProps<{ pkg: Package; product: Product; takes: boolean; hints: string[]; many: boolean }>()
 const emit = defineEmits<{ versions: [] }>()
-const { avatarNames } = useSync()
 const { selected } = useNav()
 const { attempt } = useNotice()
 const patch = (change: Record<string, unknown>) => attempt(() => api("PATCH", `/packages/${props.pkg.id}`, change))
 const latest = computed(() => props.pkg.releases.find((r) => r.state === "finalized" && !r.deletedAt))
+const license = computed(() => (latest.value ? releaseLicense(latest.value) : null))
 const editable = computed(() => !props.pkg.shared && !props.pkg.migratedTo)
 const status = computed((): { text: string; tone: Tone } | null => {
 	if (props.pkg.migratedTo) return { text: "移行済み", tone: "muted" }
@@ -20,7 +20,7 @@ const status = computed((): { text: string; tone: Tone } | null => {
 </script>
 
 <template>
-	<li class="package-card" :class="{ compact: !editable }">
+	<li :class="{ compact: !editable }">
 		<div class="row">
 			<DraftInput
 				variant="ghost"
@@ -41,22 +41,14 @@ const status = computed((): { text: string; tone: Tone } | null => {
 			複数のパッケージが使用する共通ファイルです。必要とするパッケージの導入時に自動で追加されます。
 		</p>
 		<p v-if="pkg.migratedTo" class="note">配布インデックスの商品へ移行済みです。</p>
-		<div v-if="editable" class="props">
-			<FieldRow v-if="takes" inline label="対応アバター" :tip="AVATAR_TIP"
-				><TagInput
-					variant="ghost"
-					:model-value="pkg.avatars"
-					label="対応アバター"
-					:suggestions="avatarNames"
-					@update:model-value="patch({ avatars: $event })"
-			/></FieldRow>
-			<FieldRow
-				v-if="takes && hints.length"
-				inline
-				label="候補"
-				tip="商品名と BOOTH のタグから検出したアバターです。クリックすると追加します。"
-				><HintButtons :items="hints" all @add="patch({ avatars: [...pkg.avatars, ...$event] })"
-			/></FieldRow>
+		<template v-if="editable">
+			<PackageAvatars
+				v-if="takes"
+				:avatars="pkg.avatars"
+				:tip="AVATAR_TIP"
+				:hints
+				@change="patch({ avatars: $event })"
+			/>
 			<div v-if="many || !pkg.published" class="checks">
 				<CheckField
 					:model-value="pkg.published"
@@ -65,10 +57,10 @@ const status = computed((): { text: string; tone: Tone } | null => {
 					@update:model-value="patch({ published: $event })"
 				/>
 			</div>
-		</div>
+		</template>
 		<div class="row">
 			<UButton icon="i-lucide-history" @click="emit('versions')">バージョン</UButton>
-			<LicenseButton :view="latest ? releaseLicense(latest) : null" label="利用規約" />
+			<LicenseButton :view="license" label="利用規約" />
 			<UButton v-if="pkg.migratedTo" icon="i-lucide-arrow-right" @click="selected = pkg.migratedTo"
 				>移行先を表示</UButton
 			>

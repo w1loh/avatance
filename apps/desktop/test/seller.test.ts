@@ -506,4 +506,6 @@ it("同梱の VN3 ライセンスをバージョンごとに読み込み、配�
 	seller.drafts.setLicense(next, { ...found!, document: undefined, version: "手動" })
 	seller.drafts.save(id, { id: next, version: "1.1.0", files: [{ sha256: hash, url: link(1) }] })
 	expect(variant(id).versions.find((v) => v.id === next)!.license?.version).toBe("手動")
+	seller.drafts.setLicense(next, null)
+	expect(variant(id).versions.find((v) => v.id === next)!.license).toEqual(found)
 })

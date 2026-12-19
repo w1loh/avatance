@@ -29,5 +29,6 @@ export const INDEX_TIP =
 	"購入者の Avatance と VCC・ALCOM が更新の確認に読み込むファイルです。署名済みの更新情報だけを含み、商品のファイルは含みません。"
 export const SUBDOMAIN_TIP =
 	"workers.dev のサブドメインはアカウント全体の名前で、URL に表示されます。後から Cloudflare で変更できますが、公開 URL が変わるため BOOTH の .avatance の差し替えと移転情報の維持が必要になります。"
+export const AVATAR_HINT_TIP = "商品名と BOOTH のタグから検出したアバターです。クリックすると追加します。"
 export const LICENSE_TIP =
 	"VN3 ライセンスの利用規約をバージョンごとに配布インデックスに記載します。購入者の Avatance に許諾範囲の一覧として表示します。正式な内容は PDF の本文です。"

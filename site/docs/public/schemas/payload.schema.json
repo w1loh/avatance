@@ -233,7 +233,8 @@
                   },
                   "path": {
                     "type": "string",
-                    "maxLength": 1000
+                    "maxLength": 1000,
+                    "pattern": "\\.pdf$"
                   }
                 },
                 "required": [

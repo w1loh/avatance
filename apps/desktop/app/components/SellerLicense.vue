@@ -7,9 +7,16 @@ const { ask } = useModals()
 const view = computed(() => sellerLicense(props.draft))
 const url = computed(() => `/seller/versions/${props.draft.id}/license`)
 const load = (file: File | undefined) => file && act(() => api("POST", url.value, file), "利用規約を読み込みました。")
-async function remove() {
-	if (!(await ask("このバージョンの利用規約の記載を削除します。", "削除"))) return
-	await act(() => api("DELETE", url.value), "削除しました。")
+const manual = computed(() => !!view.value && !view.value.license.document)
+async function undo() {
+	if (
+		!(await ask(
+			"手動で読み込んだ利用規約を取り消します。ZIP の PDF か前のバージョンの内容があれば、その内容に戻ります。",
+			"取り消す",
+		))
+	)
+		return
+	await act(() => api("DELETE", url.value), "取り消しました。")
 }
 </script>
 
@@ -25,7 +32,7 @@ async function remove() {
 		<div class="actions">
 			<LicenseButton v-if="view" :view label="内容を表示" />
 			<FileButton accept=".pdf,application/pdf" single @choose="load($event[0])">PDF から読み込む</FileButton>
-			<UButton v-if="view" variant="ghost" color="error" @click="remove">削除</UButton>
+			<UButton v-if="manual" variant="ghost" @click="undo">読み込みを取り消す</UButton>
 		</div>
 	</div>
 </template>

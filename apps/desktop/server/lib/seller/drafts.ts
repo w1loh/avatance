@@ -137,7 +137,8 @@ export class Drafts {
 			url: boothUrl(url) || (before.has(sha256) ? "" : (linked.get(sha256) ?? "")),
 		}))
 		const id = input.id ?? newId()
-		const license = this.licenseOf(variantId, id, old, files)
+		const current: License | null = old?.license ? JSON.parse(old.license) : null
+		const license = current && !current.document ? current : this.detectLicense(variantId, id, files)
 		this.lib.run(
 			`INSERT INTO seller_versions (id, variant_id, version, description, deps, files, placement, license, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)
       ON CONFLICT(id) DO UPDATE SET version = excluded.version, description = excluded.description, deps = excluded.deps, files = excluded.files, placement = excluded.placement, license = excluded.license`,
@@ -154,9 +155,7 @@ export class Drafts {
 		return id
 	}
 
-	private licenseOf(variantId: string, id: string, old: Row | null, files: { sha256: string }[]): License | null {
-		const current: License | null = old?.license ? JSON.parse(old.license) : null
-		if (current && !current.document) return current
+	private detectLicense(variantId: string, id: string, files: { sha256: string }[]): License | null {
 		const bundled = files.map((f) => this.lib.files.get(f.sha256).inspection.license).find((license) => license)
 		if (bundled) return bundled
 		const previous = this.lib.one(
@@ -167,10 +166,11 @@ export class Drafts {
 		return previous ? JSON.parse(previous.license) : null
 	}
 
-	setLicense(id: string, license: License | null): void {
+	setLicense(id: string, manual: License | null): void {
 		const row = this.seller.find("seller_versions", id)
 		if (row.state !== "draft")
 			throw new UserError("公開済みのバージョンは変更不可です。新しいバージョンを追加してください。", 409)
+		const license = manual ?? this.detectLicense(row.variant_id, id, JSON.parse(row.files))
 		this.lib.run("UPDATE seller_versions SET license = ? WHERE id = ?", license && JSON.stringify(license), id)
 	}
 
