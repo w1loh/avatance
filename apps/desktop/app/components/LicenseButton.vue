@@ -9,12 +9,10 @@ const tip = computed(() => (props.view ? "利用規約を表示" : NO_LICENSE))
 		><span class="inline-flex"
 			><UButton
 				icon="i-lucide-scale"
+				:label
 				:aria-label="label ? undefined : tip"
 				:disabled="!view"
-				@click="open = true"
-				>{{ label }}</UButton
-			></span
-		></UTooltip
-	>
+				@click="open = true" /></span
+	></UTooltip>
 	<LicenseModal v-if="open && view" :view @close="open = false" />
 </template>
