@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import type { LINKS, LicenseList } from "~~/shared/types"
+import type { LINKS } from "~~/shared/types"
 import { version } from "../../package.json"
 
 const { state } = useSync()
 const { attempt } = useNotice()
 const openLink = (to: keyof typeof LINKS) => attempt(() => api("POST", "/link", { to }))
-const list = ref<LicenseList>({ components: [], texts: [] })
-const text = ref("")
-const loaded = ref<boolean | null>(null)
 const sites = [
 	{ to: "home", label: "公式サイト", icon: "i-lucide-house" },
 	{ to: "manual", label: "マニュアル", icon: "i-lucide-book-open" },
@@ -18,16 +15,6 @@ const links = [
 	{ to: "mail", name: "メール", label: "dev@w1loh.com", icon: "i-lucide-mail" },
 	{ to: "mixi2", name: "mixi2", label: "@w1loh", icon: "i-lucide-at-sign", tip: "こっちのほうが「おもしろい」ので" },
 ] as const
-const shown = ref<LicenseList["components"][number] | null>(null)
-const found = computed(() =>
-	list.value.components.filter((c) => foldText(`${c.name} ${c.license}`).includes(foldText(text.value.trim()))),
-)
-
-onMounted(() =>
-	attempt(async () => {
-		list.value = await api<LicenseList>("GET", "/licenses")
-	}).then(() => (loaded.value = list.value.components.length > 0)),
-)
 </script>
 
 <template>
@@ -94,41 +81,7 @@ onMounted(() =>
 					</p>
 				</div>
 			</div>
-			<div class="pref">
-				<h3>
-					使用ライブラリ<HelpTip
-						text="Avatance に含まれるソフトウェアと、そのライセンスです。クリックすると全文を表示します。"
-					/>
-				</h3>
-				<div class="definitions">
-					<div class="row dictionary-search">
-						<UInput
-							v-model="text"
-							type="search"
-							icon="i-lucide-search"
-							placeholder="名前またはライセンスで検索"
-							aria-label="使用ライブラリを検索"
-						/><small class="flex-none">{{ found.length }}件</small>
-					</div>
-					<ul v-if="found.length">
-						<li v-for="c in found" :key="`${c.name} ${c.version}`">
-							<button type="button" class="avatar-entry" :title="c.license" @click="shown = c">
-								<span>{{ c.name }}<small>{{ c.version }}</small></span
-								><small class="license">{{ c.license }}</small>
-							</button>
-						</li>
-					</ul>
-					<p v-else-if="loaded !== null" class="note">
-						{{ text ? "一致するライブラリがありません。" : "一覧を読み込めません。" }}
-					</p>
-				</div>
-			</div>
-			<BaseModal v-if="shown" :title="`${shown.name} ${shown.version}`" width="max-w-200" @close="shown = null">
-				<p class="note">
-					{{ shown.license }}<template v-if="shown.url"><br />{{ shown.url }}</template>
-				</p>
-				<pre>{{ list.texts[shown.text] }}</pre>
-			</BaseModal>
+			<LibraryLicenses />
 		</div>
 	</section>
 </template>

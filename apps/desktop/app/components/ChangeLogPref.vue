@@ -3,7 +3,16 @@ import { isNewer } from "~~/shared/types"
 import { version } from "../../package.json"
 
 const { info, checking } = useUpdate()
-const label = (v: string) => (v === version ? "使用中" : isNewer(v, version) ? "新しいバージョン" : "")
+const entries = computed(() =>
+	(info.value?.releases ?? []).map((r, i) => {
+		const newer = isNewer(r.version, version)
+		return {
+			...r,
+			open: i === 0 || newer,
+			badge: r.version === version ? "使用中" : newer ? "新しいバージョン" : "",
+		}
+	}),
+)
 </script>
 
 <template>
@@ -17,12 +26,12 @@ const label = (v: string) => (v === version ? "使用中" : isNewer(v, version) 
 			>
 				<template #title
 					><span>バージョン {{ r.version }}<small>{{ formatDate(r.date) }}</small></span
-					><span v-if="label(r.version)" class="badge">{{ label(r.version) }}</span></template
+					><span v-if="r.badge" class="badge">{{ r.badge }}</span></template
 				>
 				<ReleaseNotes v-if="r.notes" :text="r.notes" />
 				<p v-else class="note">変更点の記載はありません。</p>
 			</FoldSection>
-			<p v-if="!info?.releases.length" class="note">
+			<p v-if="!entries.length" class="note">
 				{{
 					checking
 						? "確認しています。"

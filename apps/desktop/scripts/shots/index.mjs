@@ -211,13 +211,14 @@ const esc = async () => {
 		await b.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
 	await b.sleep(400)
 }
-const press = async (q) => {
+const tap = async (element) => {
 	const [x, y] = await b.run(
-		`(e => (e.scrollIntoView({ block: "nearest" }), (r => [r.x + r.width / 2, r.y + r.height / 2])(e.getBoundingClientRect())))(${FIND}(${JSON.stringify(q)}))`,
+		`(e => { e.scrollIntoView({ block: "nearest", inline: "nearest" }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })(${element})`,
 	)
 	await b.mouse(x, y)
 	await b.sleep(500)
 }
+const press = (q) => tap(`${FIND}(${JSON.stringify(q)})`)
 const draw = (body, bg, fg) =>
 	b.run(`new Promise(done => {
 		const i = new Image()
@@ -371,13 +372,10 @@ try {
 
 	for (const i of [1, 2, 5, 6]) await b.run(`document.querySelectorAll('.cards .row-check')[${i}].click()`)
 	await b.sleep(400)
-	const bar = async (t) => {
-		const [x, y] = await b.run(
-			`(e => (e.scrollIntoView({ block: "nearest", inline: "nearest" }), (r => [r.x + r.width / 2, r.y + r.height / 2])(e.getBoundingClientRect())))([...document.querySelectorAll('main button')].findLast(e => e.textContent.trim() === '${t}' || e.getAttribute('aria-label') === '${t}'))`,
+	const bar = (t) =>
+		tap(
+			`[...document.querySelectorAll('main button')].findLast(e => e.textContent.trim() === '${t}' || e.getAttribute('aria-label') === '${t}')`,
 		)
-		await b.mouse(x, y)
-		await b.sleep(500)
-	}
 	await bar("対応アバター")
 	await b.send("Input.insertText", { text: "アバターC" })
 	await shot("bulk-avatar")
