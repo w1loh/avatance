@@ -142,6 +142,22 @@ Avatance を使用しない場合は、商品の ZIP のみをお使いくださ
 
 `.avatance.zip` の差し替えは不要です。
 
+```mermaid
+sequenceDiagram
+	accTitle: 新しいバージョンの公開から購入者への通知まで
+	participant S as 販売者の Avatance
+	participant B as BOOTH
+	participant W as 公開先
+	participant A as 購入者の Avatance
+	S->>B: 新しい ZIP を登録
+	S->>S: 入力して書き出し
+	S->>W: index.json を公開
+	S->>W: 公開を確認
+	A->>W: 1日1回取得
+	A->>A: 署名を検証して通知
+	A->>B: 導入時に ZIP を取得
+```
+
 1. BOOTH の商品に新しい ZIP を登録してください。
 2. Avatance の「販売者」で商品を選択し、同じ ZIP をドロップしてください。
 3. BOOTH の URL、バージョン、更新内容を入力してください。バージョンは前回より大きい番号にしてください。
@@ -158,6 +174,15 @@ Avatance を使用しない場合は、商品の ZIP のみをお使いくださ
 ## 公開したバージョンに問題があったとき
 
 公開済みのバージョンのファイルは差し替えできません。新しいバージョンとして出し直してください。
+
+```mermaid
+flowchart TD
+	accTitle: 問題のあるバージョンの差し替え
+	A[修正した ZIP] --> B[番号を上げて追加]
+	B --> C[問題のバージョンの配布を終了]
+	C --> D[すべて書き出して公開]
+	D --> E[購入者の更新の候補から外れる]
+```
 
 1. 修正した ZIP を BOOTH に登録してください。
 2. [新しいバージョンを出すとき](#新しいバージョンを出すとき)の手順で、番号を上げて追加してください。

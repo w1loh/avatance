@@ -16,7 +16,7 @@ const { frontmatter } = useData()
 				<a href="https://dev.w1loh.com">ウェブサイト</a>
 				<a href="mailto:dev@w1loh.com">メール</a>
 				<a href="https://mixi.social/@w1loh">mixi2</a>
-				<a :href="withBase('/reference/about')">非公式の表記とライセンス</a>
+				<a :href="withBase('/reference/about')">免責とライセンス</a>
 			</nav>
 		</div>
 	</footer>

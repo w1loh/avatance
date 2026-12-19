@@ -25,6 +25,21 @@ Assets 導入では Unity のプロジェクトの `Assets` に Avatance から 
 
 この後の手順は、導入先のプロジェクトが Unity で起動中かどうかで変わります。
 
+```mermaid
+flowchart TD
+	accTitle: Assets 導入の流れ
+	accDescr: 起動中の Unity には unitypackage を送り、終了済みのプロジェクトには Avatance が直接配置する
+	S["導入先と<br>unitypackage を選択"] --> C[内容を確認]
+	C --> R{{"導入先を Unity で<br>起動中"}}
+	R -->|起動中| M{{"ほかのプロジェクトも<br>起動中"}}
+	M -->|はい| X[停止して理由を表示]
+	M -->|いいえ| U["1つにまとめて Unity に送信<br>Unity の Import で確定"]
+	R -->|終了済み| D{{"内容の異なる<br>ファイルがある"}}
+	D -->|ある| K[扱いを選択]
+	D -->|ない| P
+	K --> P["Avatance が Assets に配置<br>上書き前のファイルを複製"]
+```
+
 | 導入先 | 導入の方法 |
 |---|---|
 | Unity で起動中 | unitypackage を Unity に送信し、Unity の画面で「Import」を押して確定 |

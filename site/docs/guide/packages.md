@@ -8,6 +8,24 @@ order: 21
 
 Avatance は PC 内に VPM のリポジトリを用意しています。VCC または ALCOM にリポジトリを追加すると、素材はプロジェクトの `Packages` に導入されます。Assets 導入との違いは[導入方法の選び方](./choose)を参照してください。リポジトリの追加は初回のみで、以後は全体、ショップ、商品の単位で VCC・ALCOM への表示をスイッチで切り替えられます。
 
+```mermaid
+sequenceDiagram
+	accTitle: Packages 導入の仕組み
+	participant A as Avatance
+	participant V as VCC・ALCOM
+	participant P as プロジェクト
+	Note over A,V: 最初の1回
+	A->>V: リポジトリを追加
+	Note over A,P: 導入のたびに
+	V->>A: パッケージの一覧を取得
+	A-->>V: Packages 導入が有効な商品
+	V->>A: 選択したパッケージを取得
+	A-->>V: リリースから作成した ZIP
+	V->>P: Packages に配置
+```
+
+VCC・ALCOM は導入のたびに Avatance から素材を取得します。導入と更新の間は Avatance を起動しておいてください。
+
 ## リポジトリの追加
 
 <Step image="alcom-add" alt="「VCC・ALCOM に追加」の位置">
@@ -51,6 +69,20 @@ VCC・ALCOM には `ショップ名 | 商品名` の形式で表示されます�
 ALCOM でプロジェクトを開くと、「パッケージ管理」に次の形で表示されます。「最新のバージョン」の緑色の枠は導入したバージョンより新しいバージョンを保管していることを示しています。
 
 <AlcomFigure />
+
+```mermaid
+flowchart TD
+	accTitle: VCC・ALCOM への表示の判定
+	S[商品] --> Q1{{"リリースを<br>確定済み"}}
+	Q1 -->|いいえ| N[表示しない]
+	Q1 -->|はい| Q2{{"商品の Packages 導入が<br>有効"}}
+	Q2 -->|いいえ| N
+	Q2 -->|はい| Q3{{"Packages 導入不可<br>ではない"}}
+	Q3 -->|いいえ| N
+	Q3 -->|はい| Q4{{"ゴミ箱にない"}}
+	Q4 -->|いいえ| N
+	Q4 -->|はい| Y["表示<br>ショップ名 | 商品名"]
+```
 
 ## 仮想リポジトリへの分割
 
