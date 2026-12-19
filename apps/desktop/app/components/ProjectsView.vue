@@ -10,10 +10,32 @@ const query = ref("")
 const adding = ref(false)
 const path = ref("")
 const busy = ref(false)
+const sort = ref(localStorage.getItem("projectSort") ?? "name")
+watch(sort, (value) => localStorage.setItem("projectSort", value))
+const sorts = [
+	{ label: "名前順", value: "name" },
+	{ label: "更新が多い順", value: "updates" },
+	{ label: "照合が新しい順", value: "scanned" },
+	{ label: "照合が古い順", value: "stale" },
+]
+const text = new Intl.Collator("ja", { numeric: true }).compare
+const orders: Record<string, (a: ProjectSummary, b: ProjectSummary) => number> = {
+	name: (a, b) => text(a.name, b.name),
+	updates: (a, b) => (b.updates ?? -1) - (a.updates ?? -1),
+	scanned: (a, b) => text(b.scannedAt ?? "", a.scannedAt ?? ""),
+	stale: (a, b) => text(a.scannedAt ?? "", b.scannedAt ?? ""),
+}
 const shown = computed(() => {
 	const words = query.value.toLowerCase().split(/\s+/).filter(Boolean)
+	const order = orders[sort.value] ?? orders.name!
 	return (
-		projects.value?.filter((p) => words.every((word) => `${p.name} ${p.path}`.toLowerCase().includes(word))) ?? []
+		projects.value
+			?.filter((p) =>
+				words.every((word) =>
+					`${p.name} ${p.path} ${p.note} ${p.avatars.join(" ")}`.toLowerCase().includes(word),
+				),
+			)
+			.sort((a, b) => Number(b.favorite) - Number(a.favorite) || order(a, b) || orders.name!(a, b)) ?? []
 	)
 })
 
@@ -31,6 +53,7 @@ async function load() {
 	}
 }
 watch(projectId, (id) => id || load(), { immediate: true })
+watch(revisionOf(["projects", "library", "indexes"]), () => projectId.value || load())
 
 async function add() {
 	busy.value = true
@@ -58,6 +81,14 @@ async function remove(project: ProjectSummary) {
 				<HelpTip
 					text="Unity のプロジェクトに導入済みの商品とバージョンを確認するための画面です。VCC・ALCOM に登録済みのプロジェクトと、Unity で起動中のプロジェクトを表示します。"
 				/><span class="spacer" />
+				<SelectField
+					v-model="sort"
+					:items="sorts"
+					icon="i-lucide-arrow-up-down"
+					variant="ghost"
+					class="w-44"
+					aria-label="並び順"
+				/>
 				<UInput
 					v-model="query"
 					icon="i-lucide-search"
@@ -81,40 +112,21 @@ async function remove(project: ProjectSummary) {
 		<p v-if="projects && !shown.length" class="empty">
 			{{ query ? "該当するプロジェクトはありません。" : "プロジェクトはありません。" }}
 		</p>
-		<table v-else-if="projects" v-columns="'projects'" class="list">
+		<table v-else-if="projects" v-columns="'project-list'" class="list">
 			<thead>
 				<tr>
+					<th data-width="44" />
 					<th data-grow>プロジェクト</th>
 					<th data-width="120">Unity</th>
-					<th data-width="120">登録済みの商品</th>
+					<th data-width="140">アバター</th>
+					<th data-width="100">登録済みの商品</th>
+					<th data-width="80">更新</th>
 					<th data-width="110">前回の照合</th>
 					<th data-width="44" />
 				</tr>
 			</thead>
 			<tbody>
-				<tr v-for="p in shown" :key="p.id" @click="projectId = p.id">
-					<td>
-						<button type="button" class="row-name"><ProjectIcon :kind="p.kind" />{{ p.name }}</button>
-						<p class="note">{{ p.path }}</p>
-					</td>
-					<td class="date">
-						{{ p.unity }}
-						<p v-if="p.running" class="state" data-tone="ok">起動中</p>
-						<p v-else-if="p.missing" class="problem">見つかりません</p>
-					</td>
-					<td class="date">{{ p.count === null ? "" : `${p.count}件` }}</td>
-					<td class="date">{{ p.scannedAt ? formatDate(p.scannedAt) : "未照合" }}</td>
-					<td>
-						<UTooltip v-if="p.manual" text="手動で追加したプロジェクトを一覧から除外します。"
-							><UButton
-								icon="i-lucide-x"
-								variant="ghost"
-								class="text-muted"
-								:aria-label="`${p.name} を一覧から除外`"
-								@click.stop="remove(p)"
-						/></UTooltip>
-					</td>
-				</tr>
+				<ProjectRow v-for="p in shown" :key="p.id" :project="p" @open="projectId = p.id" @remove="remove(p)" />
 			</tbody>
 		</table>
 		<p v-else class="empty">読込中…</p>

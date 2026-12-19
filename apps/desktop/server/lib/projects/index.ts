@@ -20,6 +20,7 @@ import { readObject } from "./files"
 import { Installer } from "./installer"
 import { ItemBuilder } from "./items"
 import type { Scan } from "./judge"
+import { Overview } from "./overview"
 import { Remover } from "./remover"
 import { Scanner } from "./scanner"
 import { Watcher } from "./watcher"
@@ -56,6 +57,7 @@ export class Projects {
 	readonly remover: Remover
 	private readonly scanner: Scanner
 	private readonly builder: ItemBuilder
+	readonly overview: Overview
 	private readonly jobs = new Map<string, { progress: ProgressLog; done: Promise<unknown> }>()
 	private readonly errors = new Map<string, string>()
 	private queue: Promise<unknown> = Promise.resolve()
@@ -70,6 +72,7 @@ export class Projects {
 	) {
 		this.scanner = new Scanner(lib)
 		this.builder = new ItemBuilder(lib)
+		this.overview = new Overview(lib, this.builder)
 		this.installer = new Installer(lib, this)
 		this.remover = new Remover(lib, this)
 	}
@@ -148,7 +151,12 @@ export class Projects {
 		const version = await readFile(join(place.path, "ProjectSettings", "ProjectVersion.txt"), "utf8").catch(
 			() => "",
 		)
-		const scannedAt = this.scannedAt(place.id)
+		const row = this.lib.one(
+			"SELECT scanned_at, scan IS NOT NULL scanned, favorite, note FROM projects WHERE id = ?",
+			place.id,
+		)
+		const scannedAt: string | null = row?.scanned ? row.scanned_at : null
+		const overview = scannedAt ? this.overview.of(place.id) : null
 		return {
 			...place,
 			unity: version.match(/^m_EditorVersion:\s*(\S+)/m)?.[1] ?? "",
@@ -156,6 +164,10 @@ export class Projects {
 			missing: !existsSync(join(place.path, "Assets")),
 			scannedAt,
 			count: scannedAt ? (counts.get(place.id) ?? 0) : null,
+			updates: overview?.updates.length ?? null,
+			avatars: overview?.avatars ?? [],
+			favorite: !!row?.favorite,
+			note: row?.note ?? "",
 		}
 	}
 
@@ -184,6 +196,14 @@ export class Projects {
 		return id
 	}
 
+	async mark(id: string, change: { favorite?: boolean; note?: string }): Promise<void> {
+		const { path } = await this.find(id)
+		this.lib.run("INSERT INTO projects (id, path) VALUES (?, ?) ON CONFLICT(id) DO NOTHING", id, path)
+		if (change.favorite !== undefined)
+			this.lib.run("UPDATE projects SET favorite = ? WHERE id = ?", Number(change.favorite), id)
+		if (change.note !== undefined) this.lib.run("UPDATE projects SET note = ? WHERE id = ?", change.note, id)
+	}
+
 	remove(id: string): void {
 		if (!this.lib.run("UPDATE projects SET manual = 0 WHERE id = ? AND manual = 1", id))
 			throw new UserError("手動で追加したプロジェクトのみ、一覧からの除外が可能です。", 409)
@@ -193,7 +213,7 @@ export class Projects {
 	async detail(id: string): Promise<ProjectDetail> {
 		const place = await this.find(id)
 		const saved = this.saved(id)
-		const items = saved ? this.builder.items(saved.scan) : []
+		const items = saved ? this.overview.of(id)!.items : []
 		const known = new Set(
 			saved?.scan.packages
 				.filter(
@@ -240,9 +260,9 @@ export class Projects {
 			places
 				.filter((place) => ids.has(place.id))
 				.map(async (place) => {
-					const saved = this.saved(place.id)
-					const items = saved ? this.builder.items(saved.scan).filter((i) => i.productId === productId) : []
-					if (!saved || !items.length) return []
+					const scannedAt = this.scannedAt(place.id)
+					const items = this.overview.of(place.id)?.items.filter((i) => i.productId === productId) ?? []
+					if (!scannedAt || !items.length) return []
 					const kind = await kindOf(place.path)
 					return items.map((i) => ({
 						id: place.id,
@@ -253,7 +273,7 @@ export class Projects {
 						place: i.place,
 						state: i.state,
 						migrated: i.migrated,
-						scannedAt: saved.scannedAt,
+						scannedAt,
 					}))
 				}),
 		)

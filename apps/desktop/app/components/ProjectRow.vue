@@ -1,0 +1,38 @@
+<script setup lang="ts">
+import type { ProjectSummary } from "~~/shared/types"
+
+defineProps<{ project: ProjectSummary }>()
+const emit = defineEmits<{ open: []; remove: [] }>()
+</script>
+
+<template>
+	<tr @click="emit('open')">
+		<td><ProjectFavorite :id="project.id" :name="project.name" :favorite="project.favorite" /></td>
+		<td>
+			<button type="button" class="row-name"><ProjectIcon :kind="project.kind" />{{ project.name }}</button>
+			<p v-if="project.note" class="project-note">{{ project.note }}</p>
+			<p class="note">{{ project.path }}</p>
+		</td>
+		<td class="date">
+			{{ project.unity }}
+			<p v-if="project.running" class="state" data-tone="ok">起動中</p>
+			<p v-else-if="project.missing" class="problem">見つかりません</p>
+		</td>
+		<td class="date">{{ project.avatars.join("、") }}</td>
+		<td class="date">{{ project.count === null ? "" : `${project.count}件` }}</td>
+		<td class="date">
+			<span v-if="project.updates" class="state" data-tone="warn">{{ project.updates }}件</span>
+		</td>
+		<td class="date">{{ project.scannedAt ? formatDate(project.scannedAt) : "未照合" }}</td>
+		<td>
+			<UTooltip v-if="project.manual" text="手動で追加したプロジェクトを一覧から除外します。"
+				><UButton
+					icon="i-lucide-x"
+					variant="ghost"
+					class="text-muted"
+					:aria-label="`${project.name} を一覧から除外`"
+					@click.stop="emit('remove')"
+			/></UTooltip>
+		</td>
+	</tr>
+</template>

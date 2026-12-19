@@ -30,6 +30,14 @@ export default (route: Route) => {
 	}))
 	route("get", "/projects/:id", (event) => useApp().projects.detail(param(event)))
 	route("delete", "/projects/:id", (event) => useApp().projects.remove(param(event)))
+	route("patch", "/projects/:id", async (event) =>
+		useApp().projects.mark(
+			param(event),
+			z
+				.object({ favorite: z.boolean().optional(), note: z.string().trim().max(200).optional() })
+				.parse(await readJson(event)),
+		),
+	)
 	route("post", "/projects/:id/scan", async (event) => {
 		const { projects } = useApp()
 		const { id } = await projects.find(param(event))

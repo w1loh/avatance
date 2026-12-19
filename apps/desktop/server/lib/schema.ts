@@ -263,6 +263,15 @@ export function rereadLicenses(db: DatabaseSync): void {
     AND (lower(name) LIKE '%.pdf' OR json_array_length(inspection, '$.unityPackages') > 0)`)
 }
 
+export function addProjectMarks(db: DatabaseSync): void {
+	dropRevisionTriggers(db)
+	db.exec(`
+ALTER TABLE projects ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE projects ADD COLUMN note TEXT NOT NULL DEFAULT '';
+`)
+	syncRevisionTriggers(db)
+}
+
 export function addAvatarScope(db: DatabaseSync): void {
 	dropRevisionTriggers(db)
 	db.exec(

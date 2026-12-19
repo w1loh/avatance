@@ -53,6 +53,8 @@ function copy() {
 	installRequest.value = copyRequest(detail.value?.items ?? [])
 }
 
+const saveNote = (note: string) => attempt(() => api("PATCH", `/projects/${props.id}`, { note }))
+
 const launching = ref(false)
 async function openUnity() {
 	launching.value = true
@@ -76,6 +78,12 @@ async function openUnity() {
 					"
 				/>
 				<h2><ProjectIcon v-if="detail" :kind="detail.project.kind" />{{ detail?.project.name }}</h2>
+				<ProjectFavorite
+					v-if="detail"
+					:id="detail.project.id"
+					:name="detail.project.name"
+					:favorite="detail.project.favorite"
+				/>
 				<small>{{ detail?.project.unity }}</small
 				><span v-if="detail?.project.running" class="state" data-tone="ok">起動中</span>
 				<span class="spacer" />
@@ -113,6 +121,14 @@ async function openUnity() {
 				<span>{{ detail.project.path }}</span>
 				<span role="status">{{ progress ? `${progress.label}（${progress.percent}%）` : scannedAt }}</span>
 			</p>
+			<DraftInput
+				:value="detail.project.note"
+				class="project-memo"
+				variant="ghost"
+				placeholder="メモを入力"
+				aria-label="メモ"
+				:on-change="saveNote"
+			/>
 			<p v-if="detail.project.missing" class="problem">プロジェクトのフォルダが見つかりません。</p>
 			<p v-if="detail.error" class="problem">{{ detail.error }}</p>
 			<template v-if="detail.project.scannedAt">

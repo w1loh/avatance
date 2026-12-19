@@ -28,6 +28,10 @@ export interface ProjectSummary {
 	missing: boolean
 	scannedAt: string | null
 	count: number | null
+	updates: number | null
+	avatars: string[]
+	favorite: boolean
+	note: string
 }
 export interface ProjectItem {
 	packageId: string
@@ -53,6 +57,8 @@ export interface ProjectItem {
 	placement: Placement | null
 	needs: { name: string; label: string; range: string; version: string | null }[]
 }
+export const hasUpdate = (item: Pick<ProjectItem, "newer" | "place" | "duplicate">) =>
+	!!item.newer && !(item.place === "assets" && item.duplicate)
 export interface ProjectFile {
 	path: string
 	guid: string
