@@ -5,7 +5,7 @@ const { attempt } = useNotice()
 const summary = computed(() => {
 	const { license, version, origin } = props.view
 	const terms = license.version ? `、利用規約のバージョン ${license.version}` : ""
-	return `${version ? `${version} の` : ""}VN3 ライセンス Ver.${license.base}${terms}。${origin}`
+	return `${version ? `${version} の ` : ""}VN3 ライセンス Ver.${license.base}${terms}。${origin}`
 })
 const openDocument = () => {
 	const { document } = props.view.license
