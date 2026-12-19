@@ -7,7 +7,8 @@ export type Fetch = typeof fetch
 
 const API = "https://api.cloudflare.com/client/v4"
 const OAUTH = "https://dash.cloudflare.com/oauth2"
-export const clientId = (): string => process.env.AVATANCE_CLOUDFLARE_CLIENT_ID ?? ""
+const CLIENT_ID = "d9080ad413e3dad7e290e7e2b2980e69"
+export const clientId = (): string => process.env.AVATANCE_CLOUDFLARE_CLIENT_ID ?? CLIENT_ID
 const SCOPES = ["account-settings.read", "workers-scripts.admin", "offline_access"]
 const COMPATIBILITY_DATE = "2026-12-01"
 const TYPES: Record<string, string> = {
