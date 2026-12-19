@@ -3,8 +3,7 @@ import type { SellerData } from "~~/shared/types"
 
 const props = defineProps<{ data: SellerData }>()
 const { attempt } = useNotice()
-const { act } = useSeller()
-const { ask } = useModals()
+const { act, confirmUrl } = useSeller()
 const form = reactive({ name: "", author: "", prefix: "", url: "", output: "", ...props.data.profile })
 watch(
 	() => props.data.profile?.url,
@@ -12,20 +11,8 @@ watch(
 )
 
 async function save() {
-	const { profile, items } = props.data
-	const open = items.flatMap((i) => i.variants).filter((v) => v.exportedAt && !v.customUrl).length
-	if (
-		profile &&
-		open &&
-		form.url.trim() &&
-		form.url.replace(/\/*$/, "/") !== profile.url &&
-		!(await ask(
-			`公開済みの${open}件のバリエーションで、公開 URL を変更します。書き出し後に以前の公開先への移転情報の配置と、BOOTH の .avatance の差し替えが必要です。`,
-			"変更",
-			false,
-		))
-	)
-		return
+	const url = form.url.trim()
+	if (!(await confirmUrl(url && url.replace(/\/*$/, "/"))).ok) return
 	await act(() => api("POST", "/seller", { ...form }), "保存しました。")
 }
 </script>

@@ -450,7 +450,10 @@ export interface HostingState {
 	subdomain: string | null
 	worker: string | null
 	url: string | null
+	active: boolean
 }
+export const WORKER_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+export const workersUrl = (worker: string, subdomain: string): string => `https://${worker}.${subdomain}.workers.dev/`
 export interface HostingAccount {
 	id: string
 	name: string

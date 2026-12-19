@@ -4,7 +4,7 @@ import type { ExportResult, PublicCheck } from "~~/shared/types"
 const props = defineProps<{ result: ExportResult }>()
 const emit = defineEmits<{ close: [] }>()
 const { attempt, tryRead } = useNotice()
-const { archive, saveCard } = useSeller()
+const { archive, saveCard, publish } = useSeller()
 const checks = ref<Record<string, PublicCheck>>({})
 const busy = ref(false)
 const group = (change: string) => props.result.variants.filter((v) => v.change === change)
@@ -15,7 +15,7 @@ const deploying = ref(false)
 
 async function deploy() {
 	deploying.value = true
-	const done = await attempt(() => api("POST", "/seller/hosting/deploy"))
+	const done = await publish()
 	deploying.value = false
 	if (done.ok) hosted.value = { ok: true, message: null }
 }

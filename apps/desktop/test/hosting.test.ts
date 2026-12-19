@@ -48,6 +48,7 @@ const fake: typeof fetch = async (input, init) => {
 	}
 	if (url.endsWith("/oauth2/revoke")) return new Response("{}")
 	if (path === "/accounts") return json([{ id: ACCOUNT, name: "Shop" }])
+	if (path === `/accounts/${ACCOUNT}`) return json({ id: ACCOUNT, name: "Shop" })
 	if (path === `/accounts/${ACCOUNT}/workers/subdomain`)
 		return method === "PUT"
 			? json({ subdomain: (JSON.parse(body as string) as { subdomain: string }).subdomain })
@@ -201,4 +202,16 @@ it("解除でトークンを取り消して削除する", async () => {
 	await seller.hosting.disconnect()
 	expect(calls.some((c) => c.url.endsWith("/oauth2/revoke"))).toBe(true)
 	expect(seller.overview().hosting).toBeNull()
+})
+
+it("期限切れのトークンは同時に呼ばれても1回だけ更新する", async () => {
+	await connect()
+	vi.useFakeTimers({ toFake: ["Date"] })
+	vi.setSystemTime(Date.now() + 2 * 3600_000)
+	await Promise.all([seller.hosting.accounts(), seller.hosting.accounts()])
+	vi.useRealTimers()
+	const refreshes = calls.filter(
+		(c) => c.url.endsWith("/oauth2/token") && (c.body as URLSearchParams).get("grant_type") === "refresh_token",
+	)
+	expect(refreshes).toHaveLength(1)
 })

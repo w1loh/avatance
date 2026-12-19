@@ -16,7 +16,6 @@ const TYPES: Record<string, string> = {
 	".html": "text/html; charset=utf-8",
 	".webp": "image/webp",
 }
-export const NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
 export interface Tokens {
 	access: string
@@ -45,7 +44,7 @@ export function authorization(port: number): { url: string; state: string; verif
 }
 
 const failed = () => new UserError("Cloudflare への接続に失敗しました。時間をおいて再度実行してください。", 502)
-const expired = () => new UserError("Cloudflare との連携が切れています。連携し直してください。", 401)
+export const expired = () => new UserError("Cloudflare との連携が切れています。連携し直してください。", 401)
 
 export async function requestTokens(request: Fetch, form: Record<string, string>): Promise<Tokens> {
 	const response = await request(`${OAUTH}/token`, {

@@ -29,9 +29,13 @@ export class ShopProfile {
 			])
 			if (isInside(data, output)) throw new UserError("素材の保存先の内部は出力先に指定不可です。")
 		}
-		if (!input.url && this.lib.one("SELECT 1 FROM seller_variants WHERE envelope IS NOT NULL AND url IS NULL"))
+		if (!input.url && this.published())
 			throw new UserError("書き出し済みの商品があるため、公開 URL を空欄に変更できません。", 409)
 		this.lib.setSetting("sellerProfile", JSON.stringify(input))
+	}
+
+	published(): boolean {
+		return !!this.lib.one("SELECT 1 FROM seller_variants WHERE envelope IS NOT NULL AND url IS NULL")
 	}
 
 	enabled(): boolean {
