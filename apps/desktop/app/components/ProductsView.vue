@@ -7,6 +7,7 @@ const { releaseRequest } = useRequests()
 const { purge, trash } = useProductActions()
 const { filters, category, period, query, matches, indexStates, categoryNames, clear } = useFilters()
 const { take } = useIntake()
+const { scale, zoom } = useItemScale()
 const layout = ref<"card" | "list">(localStorage.getItem("layout") === "list" ? "list" : "card")
 watch(layout, (value) => localStorage.setItem("layout", value))
 
@@ -77,7 +78,7 @@ const stocked = computed(() => all.value.some((p) => !!p.deletedAt === trashed.v
 </script>
 
 <template>
-	<section class="page products">
+	<section class="page products" :style="{ '--scale': scale / 100 }" @wheel="zoom">
 		<PageBar>
 			<header class="page-head">
 				<h2>{{ title }}<small>{{ products.length }}</small></h2>
@@ -90,6 +91,7 @@ const stocked = computed(() => all.value.some((p) => !!p.deletedAt === trashed.v
 					text="復元または完全な削除が可能です。完全に削除するまでファイルは保存されたままです。"
 				/>
 				<span class="spacer" />
+				<ItemScale />
 				<SelectField
 					v-model="sort"
 					:items="sorts"
