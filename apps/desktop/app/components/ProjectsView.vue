@@ -41,7 +41,11 @@ async function remove(project: ProjectSummary) {
 	<section v-else class="page">
 		<PageBar>
 			<header class="page-head">
-				<h2>プロジェクト<small v-if="projects">{{ projects.length }}</small></h2>
+				<h2>
+					プロジェクト<small v-if="projects">{{
+						shown.length < projects.length ? `${shown.length} / ${projects.length}` : projects.length
+					}}</small>
+				</h2>
 				<HelpTip
 					text="Unity のプロジェクトに導入済みの商品とバージョンを確認するための画面です。VCC・ALCOM に登録済みのプロジェクトと、Unity で起動中のプロジェクトを表示します。選択すると内容を照合します。プロジェクトの作成とパッケージの管理は VCC または ALCOM で行ってください。"
 				/><span class="spacer" />
