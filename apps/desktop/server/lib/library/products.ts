@@ -1,5 +1,5 @@
 import { rm } from "node:fs/promises"
-import type { BoothDetails, License } from "@avatance/shared"
+import type { BoothDetails } from "@avatance/shared"
 import { licenseTermLabels } from "@avatance/shared"
 import type { Library } from "."
 import type { Product, ProductSummary } from "../../../shared/types"
@@ -8,6 +8,7 @@ import { UserError } from "../errors"
 import { newId } from "../ids"
 import { now } from "../time"
 import type { ProductPatch } from "./inputs"
+import { type ReleaseLicense, releaseLicenses } from "./licenses"
 import { AVAILABLE_INDEX, highest, latestRelease, MIGRATED, releaseLabel, TAKES_AVATARS } from "./rules"
 
 export const detailsOf = (row: Row): BoothDetails => {
@@ -80,20 +81,13 @@ export class Products {
 	}
 
 	private licenses(): Map<string, string[]> {
-		const FROM_FILES = `SELECT f.inspection->'$.license' FROM source_files f WHERE json_type(f.inspection, '$.license') = 'object' AND f.hash IN`
-		const rows = this.lib
-			.all(`SELECT p.product_id, p.id source, r.version, (${FROM_FILES} (SELECT hash FROM release_files WHERE release_id = r.id) LIMIT 1) license
-        FROM releases r JOIN packages p ON p.id = r.package_id WHERE r.state = 'finalized' AND r.deleted_at IS NULL AND p.migrated_to IS NULL
-      UNION ALL SELECT i.product_id, r.package_id, r.version, COALESCE(r.license, (${FROM_FILES} (SELECT j.value->>'sha256' FROM json_each(r.files) j) LIMIT 1))
-        FROM index_releases r JOIN indexes i USING (package_id) WHERE ${AVAILABLE_INDEX}`)
-		type Found = { product_id: string; source: string; version: string; license: string | null }
-		const latest = new Map<string, Found>()
-		for (const row of rows as Found[]) latest.set(row.source, highest([latest.get(row.source) ?? row, row])!)
+		const latest = new Map<string, ReleaseLicense>()
+		for (const row of releaseLicenses(this.lib))
+			latest.set(row.source, highest([latest.get(row.source) ?? row, row])!)
 		const result = new Map<string, string[]>()
-		for (const { product_id, license } of latest.values()) {
+		for (const { productId, license } of latest.values()) {
 			if (!license) continue
-			const labels = licenseTermLabels(JSON.parse(license) as License)
-			result.set(product_id, [...new Set([...(result.get(product_id) ?? []), ...labels])])
+			result.set(productId, [...new Set([...(result.get(productId) ?? []), ...licenseTermLabels(license)])])
 		}
 		return result
 	}

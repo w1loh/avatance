@@ -8,4 +8,11 @@ async function openUnity(id: string) {
 const setFavorite = (id: string, favorite: boolean) =>
 	useNotice().attempt(() => api("PATCH", `/projects/${id}`, { favorite }))
 
-export const useProjectActions = () => ({ openUnity, setFavorite })
+const creditItem = (project: { scannedAt: string | null }, open: () => void) => ({
+	label: "クレジットを作成",
+	icon: "i-lucide-scroll-text",
+	disabled: !project.scannedAt,
+	onSelect: open,
+})
+
+export const useProjectActions = () => ({ openUnity, setFavorite, creditItem })

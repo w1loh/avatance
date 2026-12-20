@@ -82,12 +82,32 @@ export interface RemoveResult {
 export interface ProjectDetail {
 	project: ProjectSummary
 	items: ProjectItem[]
-	packages: { name: string; displayName: string; version: string }[]
+	packages: { name: string; displayName: string; version: string; author?: string }[]
 	unknown: { name: string; files: number }[]
 	placed: { folder: string; files: number }[]
 	shared: number
 	error: string | null
 	scanning: boolean
+}
+export interface CreditProduct {
+	productId: string
+	name: string
+	shop: string
+	url: string
+	versions: string[]
+	credit: "required" | "free" | "unknown"
+	condition: string
+}
+export interface CreditPackage {
+	name: string
+	displayName: string
+	version: string
+	author: string
+}
+export interface Credits {
+	project: string
+	products: CreditProduct[]
+	packages: CreditPackage[]
 }
 export interface InstallItem {
 	path: string
