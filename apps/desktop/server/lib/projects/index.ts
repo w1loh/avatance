@@ -17,10 +17,11 @@ import type { Library } from "../library"
 import { isDrivePath } from "../paths"
 import { isLocked } from "../placement"
 import { NO_PROGRESS, ProgressLog } from "../progress"
-import { readObject, readVrcGetProjects } from "./files"
+import { readObject } from "./files"
 import { Installer } from "./installer"
 import { ItemBuilder } from "./items"
 import type { Scan } from "./judge"
+import { alcomProjects } from "./listed"
 import { Overview } from "./overview"
 import { Remover } from "./remover"
 import { Scanner } from "./scanner"
@@ -103,21 +104,10 @@ export class Projects {
 				...change,
 			})
 		}
-		const file = join(this.alcomDir, "settings.json")
-		const listed = (await readObject(file))?.userProjects
-		if (Array.isArray(listed)) {
-			for (const path of listed) if (typeof path === "string" && isAbsolute(path)) add(path, { alcom: true })
-		}
-		const synced = readVrcGetProjects(this.alcomDir)
-		for (const path of synced ?? []) if (isAbsolute(path)) add(path, { alcom: true })
+		const { paths, error } = await alcomProjects(this.alcomDir)
+		for (const path of paths) add(path, { alcom: true })
 		for (const { path } of this.lib.all("SELECT path FROM projects WHERE manual = 1")) add(path, { manual: true })
 		for (const { path } of this.running) add(path, { running: true })
-		const error =
-			Array.isArray(listed) || synced?.length
-				? null
-				: existsSync(file)
-					? "VCC・ALCOM のプロジェクト一覧の読み取りに失敗しました。"
-					: "VCC・ALCOM のプロジェクト一覧が見つかりません。"
 		return {
 			places: [...places.values()].sort((a, b) => a.name.localeCompare(b.name, "ja", { numeric: true })),
 			error,
