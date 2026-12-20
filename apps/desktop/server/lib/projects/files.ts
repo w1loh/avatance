@@ -1,11 +1,30 @@
+import { existsSync } from "node:fs"
 import { open, readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { parseJson } from "../json"
 import { each } from "../pool"
 import { metaGuid } from "../unitypackage"
 import type { Scan } from "./judge"
 
 export const READERS = 16
+
+export function readVrcGetProjects(alcomDir: string): string[] | null {
+	const file = join(alcomDir, "vrc-get", "vrc-get.db")
+	if (!existsSync(file)) return null
+	let db: DatabaseSync | undefined
+	try {
+		db = new DatabaseSync(file, { readOnly: true, timeout: 1000 })
+		const rows = db.prepare("SELECT path FROM projects").all()
+		return rows.flatMap((row) => (typeof row.path === "string" ? [row.path] : []))
+	} catch {
+		return null
+	} finally {
+		try {
+			db?.close()
+		} catch {}
+	}
+}
 
 export async function walkAssets(root: string): Promise<string[]> {
 	const files: string[] = []
