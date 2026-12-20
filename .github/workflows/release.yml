@@ -23,7 +23,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: apps/desktop/src-tauri
+          workspaces: |
+            apps/desktop/src-tauri
+            apps/setup
       - name: version
         shell: pwsh
         run: |
@@ -38,6 +40,8 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - run: cargo test --release --manifest-path apps/setup/Cargo.toml
+      - run: cargo build --release --manifest-path apps/setup/Cargo.toml
       - name: release
         shell: pwsh
         env:
@@ -58,4 +62,4 @@ jobs:
               }
             }
           } | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8NoBOM $latest
-          gh release create $env:GITHUB_REF_NAME $installer.FullName "$($installer.FullName).sha256" $latest --draft --notes "" --title $env:GITHUB_REF_NAME
+          gh release create $env:GITHUB_REF_NAME $installer.FullName "$($installer.FullName).sha256" $latest apps/setup/target/release/Avatance-Setup.exe --draft --notes "" --title $env:GITHUB_REF_NAME
