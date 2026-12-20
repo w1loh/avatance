@@ -4,7 +4,7 @@ import { UserError } from "../errors"
 import { safeName } from "../extract"
 import type { Library } from "../library"
 import { packAssets } from "../unitypackage"
-import { type BoardShader, material, prefab } from "./board-yaml"
+import { type BoardShader, material, prefab, textureMeta } from "./board-yaml"
 import { readGuid } from "./files"
 
 export const MAX_BOARD_BYTES = 8 * 1024 * 1024
@@ -49,7 +49,7 @@ export async function packBoard(
 	const target = join(await lib.store.tempDir(), "Credits.unitypackage")
 	await packAssets(
 		[
-			{ guid: texture!, pathname: `${folder}/Credits.png`, meta: null, source: png },
+			{ guid: texture!, pathname: `${folder}/Credits.png`, meta: textureMeta(texture!), source: png },
 			{
 				guid: mat!,
 				pathname: `${folder}/Credits.mat`,

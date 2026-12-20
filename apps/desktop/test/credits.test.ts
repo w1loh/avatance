@@ -1,4 +1,4 @@
-import { createReadStream, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { createReadStream, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, it } from "vitest"
 import { boardPalette, isBoardColors, mixColor } from "../app/utils/boardColors"
@@ -6,7 +6,7 @@ import { creditMarkdown, creditRows, isSdk } from "../app/utils/credits"
 import { Library } from "../server/lib/library"
 import { boardShader, MAX_BOARD_BYTES, packBoard, pngSize } from "../server/lib/projects/board"
 import { material } from "../server/lib/projects/board-yaml"
-import { listAssets } from "../server/lib/unitypackage"
+import { extractAssets, listAssets } from "../server/lib/unitypackage"
 import { tempDir } from "./fixtures"
 
 const png = (width: number, height: number) => {
@@ -77,6 +77,13 @@ it("板の unitypackage を毎回同じ GUID で作る", async () => {
 		])
 		expect(first.every((a) => /^[0-9a-f]{32}$/.test(a.guid))).toBe(true)
 		expect(await list()).toEqual(first)
+		const dir = tempDir()
+		const assets = await extractAssets(createReadStream(await packBoard(lib, project, png(1600, 800))), dir, "b")
+		const meta = readFileSync(assets.find((a) => a.pathname.endsWith(".png"))!.metaFile!, "utf8")
+		expect(meta).toContain(`guid: ${first[0]!.guid}\nTextureImporter:`)
+		expect(meta).toMatch(/^  textureType: 0$/m)
+		expect(meta).toMatch(/^  textureShape: 1$/m)
+		rmSync(dir, { recursive: true, force: true })
 	} finally {
 		lib.close()
 		rmSync(lib.dataDir, { recursive: true, force: true })
