@@ -7,9 +7,40 @@ export interface ShotItem {
 	alt: string
 }
 
-export const filters: ShotItem[] = [
+export const adds: ShotItem[] = [
+	{
+		name: "ダウンロードの検知",
+		text: "BOOTH でのダウンロードを拡張が検知し、商品名とショップ名を付けて取込",
+		shot: "add-extension",
+		alt: "拡張が取り込んだファイルが商品名とショップ名の付いた候補とともに並ぶ未整理の一覧",
+	},
+	{
+		name: "ファイルをドロップ",
+		text: "ZIP、unitypackage、フォルダを画面にドロップ",
+		shot: "add-drop",
+		alt: "ファイルをドラッグし、「ここにドロップして追加」と表示した画面",
+	},
+	{
+		name: ".avatance",
+		text: "対応する商品は新しいバージョンを自動で確認して取得",
+		shot: "offer",
+		alt: ".avatance をドロップし、配布インデックスの登録を確認する画面",
+	},
+	{
+		name: "一括登録",
+		text: "フォルダのドロップで商品名とバージョンを推定",
+		shot: "batch-full",
+		alt: "3件のファイルの商品とバージョンを確認する、一括登録の画面",
+	},
+	{
+		name: "リリースの作成",
+		text: "商品、バージョン、対応アバターを確認して登録",
+		shot: "release",
+		alt: "未整理のファイルから商品とバージョンを確認して登録する画面",
+	},
+]
+export const packages: ShotItem[] = [
 	{ name: "対応アバター", text: "着用可能なアバター", shot: "by-avatar", alt: "対応アバターで絞り込んだ商品の一覧" },
-	{ name: "ショップ", text: "購入先のショップ", shot: "by-shop", alt: "ショップで絞り込んだ商品の一覧" },
 	{
 		name: "種類（ジャンル）",
 		text: "衣装、髪型、小道具など",
@@ -17,13 +48,6 @@ export const filters: ShotItem[] = [
 		alt: "種類（ジャンル）で絞り込んだ商品の一覧",
 	},
 	{ name: "タグ", text: "自由に設定した語句", shot: "by-tag", alt: "タグで絞り込んだ商品の一覧" },
-	{ name: "状態", text: "Packages 導入の状況など", shot: "by-state", alt: "状態で絞り込んだ商品の一覧" },
-	{
-		name: "追加した期間",
-		text: "7日以内、30日以内など",
-		shot: "by-period",
-		alt: "追加した期間で絞り込んだ商品の一覧",
-	},
 	{
 		name: "利用規約",
 		text: "VN3 ライセンスの改変や配信の可否",
@@ -35,6 +59,19 @@ export const filters: ShotItem[] = [
 		text: "使っているプロジェクト、未使用の商品",
 		shot: "filter-project",
 		alt: "プロジェクトの条件を選ぶメニューを開いた商品の一覧",
+	},
+	{ name: "状態", text: "Packages 導入の状況など", shot: "by-state", alt: "状態で絞り込んだ商品の一覧" },
+	{
+		name: "一括操作",
+		text: "選択した商品の対応アバター、タグ、フォルダ、セットを変更",
+		shot: "bulk-avatar",
+		alt: "4件の商品を選択し、対応アバターの入力欄を開いた画面",
+	},
+	{
+		name: "リスト表示",
+		text: "画像とリストを切り替え、列の幅をドラッグで調整",
+		shot: "list",
+		alt: "商品をリストで表示し、対応アバター、バージョン、追加日を比較する画面",
 	},
 ]
 export const projects: ShotItem[] = [
@@ -120,20 +157,6 @@ export const support: [string, string | true, string | true][] = [
 	["ダウンロードしていないバージョンの判別", "対象外", true],
 ]
 export const others = [
-	{
-		title: "一括登録",
-		text: "フォルダをドロップすると、複数のファイルの商品名とバージョンを推定してまとめて登録します。",
-		link: "/guide/register",
-		shot: "batch-full",
-		alt: "3件のファイルの商品とバージョンを確認する、一括登録の画面",
-	},
-	{
-		title: "複数の商品の一括操作",
-		text: "選択した商品の対応アバター、タグ、フォルダ、Packages 導入、セットをまとめて変更します。",
-		link: "/guide/organize#一括操作",
-		shot: "bulk-avatar",
-		alt: "4件の商品を選択し、対応アバターの入力欄を開いた画面",
-	},
 	{
 		title: "アバター辞書",
 		text: "アバターの名前と別名を登録し、ファイル名や商品名から対応アバターを検出します。",

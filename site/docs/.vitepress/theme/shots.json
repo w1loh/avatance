@@ -85,5 +85,7 @@
 	"set-install": [640, 558],
 	"filter-project": [724, 620],
 	"app-version": [400, 48],
-	"about": [1280, 800]
+	"about": [1280, 800],
+	"add-drop": [1280, 800],
+	"add-extension": [1072, 420]
 }

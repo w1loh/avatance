@@ -8,7 +8,7 @@ import CtaButtons from "./CtaButtons.vue"
 import FlowFigure from "./FlowFigure.vue"
 import IndexFigure from "./IndexFigure.vue"
 import IndexSequence from "./IndexSequence.vue"
-import { filters, limits, manages, others, problems, projects, sets } from "./landing"
+import { adds, limits, manages, others, packages, problems, projects, sets } from "./landing"
 import LogoMark from "./LogoMark.vue"
 import { animate } from "./motion"
 import ShotSwitch from "./ShotSwitch.vue"
@@ -77,15 +77,28 @@ onBeforeUnmount(() => stop?.())
 		</section>
 
 		<ShotSwitch
-			id="search"
-			title="高度なパッケージ検索"
-			label="絞り込みの条件"
-			link="/guide/organize"
-			more="検索と絞り込みの手順"
-			:items="filters"
+			id="add"
+			title="パッケージの追加"
+			label="追加の方法"
+			link="/guide/register"
+			more="素材の登録の手順"
+			:items="adds"
 		>
-			8つの条件を組み合わせて、使用するアバターに対応した素材を絞り込みます。検索語は商品名のほか、ZIP
-			のファイル名とメモも対象です。
+			BOOTH
+			でダウンロードすると拡張が検知し、商品名とショップ名を付けて「未整理」に取り込みます。ファイルやフォルダのドロップ、.avatance
+			による新しいバージョンの自動の取得にも対応しています。
+		</ShotSwitch>
+
+		<ShotSwitch
+			id="search"
+			title="高度なパッケージ管理"
+			label="管理の機能"
+			link="/guide/organize"
+			more="整理と検索の手順"
+			:items="packages"
+		>
+			対応アバター、種類、タグ、利用規約、使っているプロジェクト、ショップ、状態、追加した期間の8つの条件を組み合わせて絞り込みます。検索語は商品名のほか、ZIP
+			のファイル名とメモも対象です。選択した商品はまとめて分類できます。
 		</ShotSwitch>
 
 		<ShotSwitch
@@ -127,18 +140,6 @@ onBeforeUnmount(() => stop?.())
 		</section>
 
 		<ShotSwitch
-			id="projects"
-			title="導入済みの素材の管理"
-			label="プロジェクトの操作"
-			link="/guide/projects"
-			more="プロジェクトの照合の手順"
-			:items="manages"
-		>
-			Unity のプロジェクトを照合し、導入済みの商品とバージョンを一覧で表示します。Assets
-			導入した素材の更新、再導入、削除も Avatance で実行します。
-		</ShotSwitch>
-
-		<ShotSwitch
 			id="sets"
 			title="組み合わせをまとめて導入"
 			label="セットの操作"
@@ -149,6 +150,17 @@ onBeforeUnmount(() => stop?.())
 			アバター、衣装、髪型、小物などの組み合わせを「セット」に保存し、プロジェクトにまとめて導入します。導入済みのプロジェクトからそのままセットを作ることもできます。
 		</ShotSwitch>
 
+		<ShotSwitch
+			id="projects"
+			title="導入済みの素材の管理"
+			label="プロジェクトの操作"
+			link="/guide/projects"
+			more="プロジェクトの照合の手順"
+			:items="manages"
+		>
+			Unity のプロジェクトを照合し、導入済みの商品とバージョンを一覧で表示します。Assets
+			導入した素材の更新、再導入、削除も Avatance で実行します。
+		</ShotSwitch>
 		<section id="plain" class="scene stack">
 			<div class="copy">
 				<h2>Avatance 形式に未対応の商品も</h2>

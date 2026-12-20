@@ -66,6 +66,7 @@ const SCENES: Record<SectionId, Scene> = {
 				).from(arrow.querySelector("span")!, { opacity: 0, duration: 0.25 }, at + 0.6)
 		})
 	},
+	add: pictured,
 	search: pictured,
 	manage: pictured,
 	projects: pictured,
