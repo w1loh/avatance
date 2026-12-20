@@ -39,18 +39,10 @@ const SCENES: Record<SectionId, Scene> = {
 	},
 	problems(tl, find, _gsap, wide) {
 		tl.from(find("h2"), lift)
-			.from(find("li p"), { ...lift, stagger: 0.12 }, 0.15)
-			.from(
-				find("li i"),
-				{ [wide ? "scaleX" : "scaleY"]: 0, duration: 0.6, stagger: 0.12, ease: "power2.inOut" },
-				0.8,
-			)
-			.from(
-				find("li a"),
-				{ x: wide ? -32 : 0, opacity: 0, duration: 0.6, stagger: 0.12, ease: "power3.out" },
-				1.15,
-			)
+			.from(find("li"), { ...lift, stagger: 0.08 }, 0.15)
+			.from(find(".stage"), { x: wide ? 32 : 0, opacity: 0, duration: 0.6, ease: "power3.out" }, 0.4)
 	},
+
 	flow(tl, find, _gsap, wide) {
 		tl.from(find("h2"), lift)
 		const arrows = find(".flow-arrow")

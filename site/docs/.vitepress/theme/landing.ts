@@ -200,40 +200,54 @@ export const others = [
 		alt: "バージョン、更新、Change Log、免責を表示した About の画面",
 	},
 ] as const
-export const problems = [
+export const problems: { before: string; after: string; link: string; shot: ShotItem["shot"]; alt: string }[] = [
 	{
 		before: "購入した ZIP がダウンロードフォルダに残り、どの商品のファイルか判別できない",
 		after: "商品名、ショップ名、画像を付けて保管し、対応アバターやタグで検索",
 		link: "/guide/organize",
+		shot: "plain",
+		alt: "画像と商品名で並んだ商品の一覧",
 	},
 	{
 		before: "unitypackage を手動で導入すると、導入したバージョンの確認と削除が困難",
 		after: "VPM のパッケージに変換し、バージョンの選択と削除を VCC・ALCOM で実行",
 		link: "/guide/packages",
+		shot: "alcom-view",
+		alt: "VCC・ALCOM に「ショップ名 | 商品名」で並んだパッケージ",
 	},
 	{
 		before: "Assets に入れた素材のバージョンが分からず、不要になっても消すファイルを判別できない",
 		after: "プロジェクトを照合し、導入済みのバージョンの確認、更新、参照を確認した削除を実行",
 		link: "/guide/projects",
+		shot: "project",
+		alt: "プロジェクトに導入済みの商品とバージョンの一覧",
 	},
 	{
 		before: "購入した商品が増え、更新を確認していない期間が不明",
 		after: "最終確認日を商品ごとに記録し、古い順に表示",
 		link: "/guide/update",
+		shot: "check",
+		alt: "最終確認日の古い順に並んだ更新の確認の一覧",
 	},
 	{
 		before: "素材を更新した後、改変中のアバターに必要な旧バージョンが見つからない",
 		after: "新しいバージョンの登録後も旧バージョンを保管し、VCC・ALCOM で選択",
 		link: "/guide/register",
+		shot: "panel-versions",
+		alt: "1つの商品に登録した3つのバージョン",
 	},
 	{
 		before: "衣装、髪型、小物の組み合わせを、プロジェクトを作るたびに1つずつ導入",
 		after: "組み合わせをセットに保存し、バージョンを固定してまとめて導入",
 		link: "/guide/sets",
+		shot: "set",
+		alt: "5件の商品を登録したセット",
 	},
 	{
 		before: "商品ごとに利用規約の PDF を開かないと、改変や配信の可否が分からない",
 		after: "同梱の VN3 ライセンスを読み取り、可否の表示と絞り込み",
 		link: "/guide/licenses",
+		shot: "license",
+		alt: "VN3 ライセンスの項目ごとの可否",
 	},
 ]

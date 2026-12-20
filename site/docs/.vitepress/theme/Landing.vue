@@ -9,9 +9,10 @@ import CtaButtons from "./CtaButtons.vue"
 import FlowFigure from "./FlowFigure.vue"
 import IndexFigure from "./IndexFigure.vue"
 import IndexSequence from "./IndexSequence.vue"
-import { adds, manages, others, packages, problems, projects, sets } from "./landing"
+import { adds, manages, others, packages, projects, sets } from "./landing"
 import LogoMark from "./LogoMark.vue"
 import { animate } from "./motion"
+import ProblemList from "./ProblemList.vue"
 import ShotSwitch from "./ShotSwitch.vue"
 import SupportTable from "./SupportTable.vue"
 import UnityFigure from "./UnityFigure.vue"
@@ -62,15 +63,7 @@ onBeforeUnmount(() => stop?.())
 			</div>
 		</section>
 
-		<section id="problems" class="scene problems">
-			<h2>解決する課題</h2>
-			<ul>
-				<li v-for="p in problems" :key="p.link">
-					<p>{{ p.before }}</p>
-					<i aria-hidden="true" /><a :href="withBase(p.link)">{{ p.after }}</a>
-				</li>
-			</ul>
-		</section>
+		<ProblemList />
 
 		<section id="flow" class="scene flow">
 			<h2>購入から導入までの流れ</h2>
