@@ -133,7 +133,14 @@ it("プロジェクトの素材を、移動と変更の有無を含めて照合�
 
 	const id = projectId(root)
 	expect(await projects.detail(id)).toMatchObject({
-		project: { unity: "2022.3.22f1", alcom: true, scannedAt: null, count: null },
+		project: {
+			unity: "2022.3.22f1",
+			alcom: true,
+			scannedAt: null,
+			count: null,
+			createdAt: expect.any(String),
+			modifiedAt: expect.any(String),
+		},
 		items: [],
 		error: null,
 	})

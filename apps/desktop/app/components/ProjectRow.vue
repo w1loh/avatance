@@ -24,6 +24,10 @@ const emit = defineEmits<{ open: []; remove: [] }>()
 			<span v-if="project.updates" class="state" data-tone="warn">{{ project.updates }}件</span>
 		</td>
 		<td class="date">
+			{{ project.modifiedAt ? formatDate(project.modifiedAt) : "" }}
+			<p v-if="project.createdAt" class="note">作成 {{ formatDate(project.createdAt) }}</p>
+		</td>
+		<td class="date">
 			{{ project.busy ? "処理中" : project.scannedAt ? formatDate(project.scannedAt) : "未照合" }}
 		</td>
 		<td>

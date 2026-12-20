@@ -575,7 +575,7 @@ try {
 	await crop("projects-columns", "main", { h: 330 })
 	await press('main [aria-label="並び順"]')
 	await b.sleep(400)
-	await crop("projects-sort", "main", { h: 330 })
+	await crop("projects-sort", "main", { h: 440 })
 	await esc()
 	await b.tab("更新が必要")
 	await b.sleep(2000)
