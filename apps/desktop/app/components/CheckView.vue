@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { state, products } = useSync()
+const { state, manual: listed } = useSync()
 const { attempt } = useNotice()
 const updates = computed(() =>
 	state.value!.indexes.filter(
@@ -8,9 +8,9 @@ const updates = computed(() =>
 )
 const conflicts = computed(() => state.value!.conflicts.filter((c) => !c.confirmed))
 const manual = computed(() =>
-	products.value
-		.filter((p) => p.kind === "manual" && !p.deletedAt)
-		.sort((a, b) => (a.checkedAt ?? "").localeCompare(b.checkedAt ?? "") || a.createdAt.localeCompare(b.createdAt)),
+	[...listed.value].sort(
+		(a, b) => (a.checkedAt ?? "").localeCompare(b.checkedAt ?? "") || a.createdAt.localeCompare(b.createdAt),
+	),
 )
 const tab = ref<"indexed" | "manual">(updates.value.length || conflicts.value.length ? "indexed" : "manual")
 const tabs = computed(() => [
