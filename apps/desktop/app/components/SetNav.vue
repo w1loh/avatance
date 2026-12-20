@@ -38,10 +38,11 @@ function dropped(event: DragEvent, id: string, name: string) {
 		:count="s.count"
 		:active="view === 'set' && setId === s.id"
 		:over="over === s.id"
+		:data-menu="`set:${s.id}`"
 		@click="openSet(s.id)"
 		@dragover.prevent="over = s.id"
 		@dragleave="over = ''"
 		@drop="dropped($event, s.id, s.name)"
 	/>
-	<SetNameModal v-if="naming" title="セットを追加" @save="save" @close="naming = false" />
+	<NameModal v-if="naming" title="セットを追加" @save="save" @close="naming = false" />
 </template>

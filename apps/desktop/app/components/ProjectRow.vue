@@ -6,7 +6,7 @@ const emit = defineEmits<{ open: []; remove: [] }>()
 </script>
 
 <template>
-	<tr @click="emit('open')">
+	<tr :data-menu="project.id" @click="emit('open')">
 		<td><ProjectFavorite :id="project.id" :name="project.name" :favorite="project.favorite" /></td>
 		<td>
 			<button type="button" class="row-name"><ProjectIcon :kind="project.kind" />{{ project.name }}</button>

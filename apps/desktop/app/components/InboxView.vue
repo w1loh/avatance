@@ -46,30 +46,32 @@ const shown = useGradual(() => inbox.value)
 			</SideScroll>
 		</PageBar>
 		<p v-if="!inbox.length" class="empty">未整理のファイルはありません。</p>
-		<table v-else v-columns="'inbox'" class="list">
-			<thead>
-				<tr>
-					<th data-width="28" />
-					<th data-grow>ファイル</th>
-					<th data-width="220">
-						商品の候補<HelpTip text="ファイル名などから推定した結果です。登録時に変更可能です。" />
-					</th>
-					<th data-width="90">バージョン</th>
-					<th data-width="80">大きさ</th>
-					<th data-width="100">追加日</th>
-					<th />
-				</tr>
-			</thead>
-			<tbody>
-				<InboxRow
-					v-for="f in shown"
-					:key="f.hash"
-					:file="f"
-					:marked="markedIds.has(f.hash)"
-					@mark="mark(f.hash)"
-				/>
-			</tbody>
-		</table>
+		<InboxMenu v-else v-slot="{ pick }" :files="inbox" :marked="marked">
+			<table v-columns="'inbox'" class="list" @contextmenu.capture="pick">
+				<thead>
+					<tr>
+						<th data-width="28" />
+						<th data-grow>ファイル</th>
+						<th data-width="220">
+							商品の候補<HelpTip text="ファイル名などから推定した結果です。登録時に変更可能です。" />
+						</th>
+						<th data-width="90">バージョン</th>
+						<th data-width="80">大きさ</th>
+						<th data-width="100">追加日</th>
+						<th />
+					</tr>
+				</thead>
+				<tbody>
+					<InboxRow
+						v-for="f in shown"
+						:key="f.hash"
+						:file="f"
+						:marked="markedIds.has(f.hash)"
+						@mark="mark(f.hash)"
+					/>
+				</tbody>
+			</table>
+		</InboxMenu>
 		<MarqueeBox :marquee="marquee" />
 	</section>
 </template>

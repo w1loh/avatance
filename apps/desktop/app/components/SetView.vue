@@ -4,7 +4,6 @@ import type { InstallRequest } from "~/types"
 
 const { setId, go } = useNav()
 const { attempt, toast } = useNotice()
-const { ask } = useModals()
 const set = shallowRef<AssetSet | null>(null)
 const renaming = ref(false)
 
@@ -30,13 +29,11 @@ const request = computed((): InstallRequest => ({
 }))
 const path = computed(() => `/sets/${setId.value}`)
 const saveNote = (note: string) => attempt(() => api("PATCH", path.value, { note }))
+const sets = useSets()
 async function rename(name: string) {
-	if ((await attempt(() => api("PATCH", path.value, { name }))).ok) renaming.value = false
+	if (await sets.rename(setId.value!, name)) renaming.value = false
 }
-async function remove() {
-	if (!(await ask(`セット「${set.value!.name}」を削除します。商品は維持されます。`, "削除"))) return
-	if ((await attempt(() => api("DELETE", path.value))).ok) go("all")
-}
+const remove = () => sets.remove(setId.value!, set.value!.name)
 const more = [
 	{ label: "名前を変更", icon: "i-lucide-pencil", onSelect: () => (renaming.value = true) },
 	{ label: "セットを削除", icon: "i-lucide-trash-2", color: "error" as const, onSelect: remove },
@@ -86,7 +83,7 @@ const more = [
 			</table>
 		</template>
 		<p v-else class="empty">読込中…</p>
-		<SetNameModal
+		<NameModal
 			v-if="renaming && set"
 			title="名前を変更"
 			:name="set.name"

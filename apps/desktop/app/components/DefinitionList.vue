@@ -4,8 +4,7 @@ import type { AvatarScope, Definition } from "~~/shared/types"
 const props = defineProps<{ kind: "categories" | "tags"; label: string }>()
 const { state } = useSync()
 const { attempt } = useNotice()
-const { filters, category } = useFilters()
-const { ask } = useModals()
+const { renameLabel, removeLabel } = useLabels()
 const name = ref("")
 const counts = computed(() => {
 	const found = new Map<string, number>()
@@ -28,41 +27,14 @@ async function add() {
 	)
 		name.value = ""
 }
-async function rename(item: Definition, value: string) {
-	const next = value.trim()
-	if (
-		next &&
-		next !== item.name &&
-		(await attempt(() => api("PATCH", `/${props.kind}/${item.id}`, { name: next }), "名前を変更しました。")).ok
-	) {
-		if (props.kind === "tags") filters.tags = filters.tags.map((tag) => (tag === item.name ? next : tag))
-	}
-}
+const rename = (item: Definition, value: string) => renameLabel(props.kind, item, value)
 function setIcon(item: Definition, icon: string) {
 	return attempt(() => api("PATCH", `/tags/${item.id}`, { name: item.name, icon }))
 }
 function setScope(item: Definition, avatarScope: AvatarScope) {
 	return attempt(() => api("PATCH", `/categories/${item.id}`, { name: item.name, avatarScope }))
 }
-async function remove(item: Definition) {
-	const used = count(item)
-	if (
-		used &&
-		!(await ask(`${props.label}「${item.name}」を削除し、${used}件の商品から割り当てを解除します。`, "削除"))
-	)
-		return
-	if (
-		!(
-			await attempt(
-				() => api("DELETE", `/${props.kind}/${item.id}`),
-				`${props.label}「${item.name}」を削除しました。`,
-			)
-		).ok
-	)
-		return
-	if (props.kind === "tags") filters.tags = filters.tags.filter((tag) => tag !== item.name)
-	else if (category.value === item.id) category.value = null
-}
+const remove = (item: Definition) => removeLabel(props.kind, props.label, item)
 </script>
 
 <template>

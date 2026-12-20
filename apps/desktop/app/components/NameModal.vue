@@ -6,18 +6,12 @@ const text = ref(props.name ?? "")
 
 <template>
 	<BaseModal :title="title" @close="emit('close')">
-		<form id="set-name-form" class="form" @submit.prevent="emit('save', text.trim())">
+		<form id="name-form" class="form" @submit.prevent="emit('save', text.trim())">
 			<FieldRow label="名前"><UInput v-model="text" required maxlength="200" autofocus /></FieldRow>
 		</form>
 		<template #footer>
 			<UButton @click="emit('close')">キャンセル</UButton>
-			<UButton
-				icon="i-lucide-save"
-				class="ml-auto"
-				variant="solid"
-				type="submit"
-				form="set-name-form"
-				:loading="busy"
+			<UButton icon="i-lucide-save" class="ml-auto" variant="solid" type="submit" form="name-form" :loading="busy"
 				>保存</UButton
 			>
 		</template>

@@ -2,7 +2,7 @@ import type { SetItem } from "~~/shared/types"
 
 export function useSets() {
 	const { attempt, toast } = useNotice()
-	const { openSet } = useNav()
+	const { openSet, view, setId, go } = useNav()
 
 	async function create(name: string, items: SetItem[], open = true) {
 		const result = await attempt(() => api<{ id: string }>("POST", "/sets", { name, items }))
@@ -24,5 +24,12 @@ export function useSets() {
 	const latest = (productIds: string[]): SetItem[] =>
 		productIds.map((productId) => ({ productId, releaseId: null, entries: [] }))
 
-	return { create, add, latest }
+	const rename = async (id: string, name: string) => (await attempt(() => api("PATCH", `/sets/${id}`, { name }))).ok
+	async function remove(id: string, name: string) {
+		if (!(await useModals().ask(`セット「${name}」を削除します。商品は維持されます。`, "削除"))) return
+		if ((await attempt(() => api("DELETE", `/sets/${id}`))).ok && view.value === "set" && setId.value === id)
+			go("all")
+	}
+
+	return { create, add, latest, rename, remove }
 }

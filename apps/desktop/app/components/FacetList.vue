@@ -67,6 +67,7 @@ function choose(value: string) {
 				:active="filters[facet].includes(i.name)"
 				pressed
 				:over="over === i.name"
+				:data-menu="`${facet}:${i.name}`"
 				@click="choose(i.name)"
 				@dragover.prevent="over = i.name"
 				@dragleave="over = ''"

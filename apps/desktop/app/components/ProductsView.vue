@@ -154,62 +154,64 @@ const stocked = computed(() => all.value.some((p) => !!p.deletedAt === trashed.v
 			</template>
 		</div>
 
-		<ul v-else-if="layout === 'card'" class="cards">
-			<ProductCard
-				v-for="p in shown"
-				:key="p.id"
-				v-memo="[p, selected === p.id, markedIds.has(p.id), isBlurred(p), indexStates.get(p.id)]"
-				:data-mark="p.id"
-				:product="p"
-				:on="selected === p.id"
-				:marked="markedIds.has(p.id)"
-				:blur="isBlurred(p)"
-				:index="indexStates.get(p.id)"
-				@open="selected = p.id"
-				@mark="mark(p.id)"
-				@drag="dragProducts($event, p.id, marked)"
-			/>
-		</ul>
-
-		<table v-else v-columns="'products'" class="list">
-			<thead>
-				<tr>
-					<th data-width="28" />
-					<th data-grow>商品</th>
-					<th data-width="90">種類</th>
-					<th data-width="120">対応アバター</th>
-					<th data-width="100">バージョン</th>
-					<th data-width="100">追加日</th>
-					<th data-width="145">状態</th>
-				</tr>
-			</thead>
-			<tbody>
-				<ProductRow
+		<ProductMenu v-else v-slot="{ pick }" :marked="marked" :trashed="trashed">
+			<ul v-if="layout === 'card'" class="cards" @contextmenu.capture="pick">
+				<ProductCard
 					v-for="p in shown"
 					:key="p.id"
-					v-memo="[
-						p,
-						selected === p.id,
-						markedIds.has(p.id),
-						indexStates.get(p.id),
-						categoryNames.get(p.categoryId ?? ''),
-					]"
+					v-memo="[p, selected === p.id, markedIds.has(p.id), isBlurred(p), indexStates.get(p.id)]"
 					:data-mark="p.id"
 					:product="p"
 					:on="selected === p.id"
 					:marked="markedIds.has(p.id)"
+					:blur="isBlurred(p)"
+					:index="indexStates.get(p.id)"
 					@open="selected = p.id"
 					@mark="mark(p.id)"
 					@drag="dragProducts($event, p.id, marked)"
-				>
-					<td>{{ categoryNames.get(p.categoryId ?? "") }}</td>
-					<td>{{ shortList(p.avatars) }}</td>
-					<td>{{ p.latestLabel }}</td>
-					<td class="date">{{ formatDate(p.createdAt) }}</td>
-					<td><ProductStates :product="p" :index="indexStates.get(p.id)" /></td>
-				</ProductRow>
-			</tbody>
-		</table>
+				/>
+			</ul>
+
+			<table v-else v-columns="'products'" class="list" @contextmenu.capture="pick">
+				<thead>
+					<tr>
+						<th data-width="28" />
+						<th data-grow>商品</th>
+						<th data-width="90">種類</th>
+						<th data-width="120">対応アバター</th>
+						<th data-width="100">バージョン</th>
+						<th data-width="100">追加日</th>
+						<th data-width="145">状態</th>
+					</tr>
+				</thead>
+				<tbody>
+					<ProductRow
+						v-for="p in shown"
+						:key="p.id"
+						v-memo="[
+							p,
+							selected === p.id,
+							markedIds.has(p.id),
+							indexStates.get(p.id),
+							categoryNames.get(p.categoryId ?? ''),
+						]"
+						:data-mark="p.id"
+						:product="p"
+						:on="selected === p.id"
+						:marked="markedIds.has(p.id)"
+						@open="selected = p.id"
+						@mark="mark(p.id)"
+						@drag="dragProducts($event, p.id, marked)"
+					>
+						<td>{{ categoryNames.get(p.categoryId ?? "") }}</td>
+						<td>{{ shortList(p.avatars) }}</td>
+						<td>{{ p.latestLabel }}</td>
+						<td class="date">{{ formatDate(p.createdAt) }}</td>
+						<td><ProductStates :product="p" :index="indexStates.get(p.id)" /></td>
+					</ProductRow>
+				</tbody>
+			</table>
+		</ProductMenu>
 
 		<ProductBulkBar v-model="marked" :trashed="trashed" :hidden="marquee.active.value" />
 		<MarqueeBox :marquee="marquee" />
