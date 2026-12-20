@@ -48,9 +48,10 @@ function setup(table: HTMLTableElement, key: string) {
 	cells.forEach((th, i) => {
 		if (fixed[i]) return
 		const next = cells.findIndex((_, j) => j > i && !fixed[j])
-		const target = i === grow ? next : i
+		const right = grow >= 0 && i >= grow
+		const target = right ? next : i
 		if (target < 0) return
-		const sign = i === grow ? -1 : 1
+		const sign = right ? -1 : 1
 		const handle = document.createElement("span")
 		handle.className = "col-resize"
 		handle.setAttribute("aria-hidden", "true")
