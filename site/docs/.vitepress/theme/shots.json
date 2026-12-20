@@ -87,5 +87,7 @@
 	"app-version": [400, 48],
 	"about": [1280, 800],
 	"add-drop": [1280, 800],
-	"add-extension": [1072, 420]
+	"add-extension": [1072, 420],
+	"item-scale": [1280, 800],
+	"product-menu": [1280, 800]
 }

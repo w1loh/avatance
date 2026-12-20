@@ -27,6 +27,14 @@ async function act(action: FileAction) {
 	else await attempt(() => api("POST", `/files/${node.file.hash}/open`, { path: node.path, action }))
 	busy.value = ""
 }
+const actions = useFileActions(
+	() => ({ node: selected.value, folder: props.folder, busy: busy.value }),
+	(action) => void act(action),
+)
+function menu(key: string) {
+	current.value = key
+	return [actions.value]
+}
 function activate(node: FileNode) {
 	if (isExpandable(node)) void toggle(node)
 	else if (isOpenable(node)) void act("open")
@@ -50,48 +58,52 @@ onMounted(start)
 <template>
 	<BaseModal :title="`ファイル構成 - ${title}`" :width="wide ? 'max-w-none' : 'max-w-300'" @close="emit('close')">
 		<div class="explorer" :class="{ wide }" @keydown.esc="restore">
-			<div
-				ref="list"
-				class="tree"
-				role="tree"
-				tabindex="0"
-				autofocus
-				aria-label="ファイル構成"
-				:aria-activedescendant="active"
-				@keydown="keydown"
-			>
+			<ListMenu v-slot="{ pick }" :items="menu">
 				<div
-					v-for="({ node, depth }, at) in rows"
-					:id="`${uid}-${at}`"
-					:key="node.key"
-					role="treeitem"
-					:aria-level="depth + 1"
-					:aria-selected="node.key === current"
-					:aria-expanded="isExpandable(node) ? open.has(node.key) : undefined"
-					:style="{ paddingLeft: `${depth * 16 + 4}px` }"
-					:title="node.path || node.name"
-					@click="current = node.key"
-					@dblclick="activate(node)"
+					ref="list"
+					class="tree"
+					role="tree"
+					tabindex="0"
+					autofocus
+					aria-label="ファイル構成"
+					:aria-activedescendant="active"
+					@keydown="keydown"
+					@contextmenu.capture="pick"
 				>
-					<button
-						v-if="isExpandable(node)"
-						type="button"
-						tabindex="-1"
-						:class="{ open: open.has(node.key) }"
-						:aria-label="open.has(node.key) ? '閉じる' : '展開'"
-						@click="toggle(node)"
-						@dblclick.stop
+					<div
+						v-for="({ node, depth }, at) in rows"
+						:id="`${uid}-${at}`"
+						:key="node.key"
+						role="treeitem"
+						:aria-level="depth + 1"
+						:aria-selected="node.key === current"
+						:aria-expanded="isExpandable(node) ? open.has(node.key) : undefined"
+						:style="{ paddingLeft: `${depth * 16 + 4}px` }"
+						:title="node.path || node.name"
+						:data-menu="node.key"
+						@click="current = node.key"
+						@dblclick="activate(node)"
 					>
-						<UIcon name="i-lucide-chevron-right" />
-					</button>
-					<i v-else />
-					<UIcon :name="node.nested && open.has(node.key) ? 'i-lucide-folder-open' : node.icon" />
-					<span class="truncate">{{ node.name }}</span>
-					<small>{{
-						loading.has(node.key) ? "読込中…" : node.size === null ? "" : formatSize(node.size)
-					}}</small>
+						<button
+							v-if="isExpandable(node)"
+							type="button"
+							tabindex="-1"
+							:class="{ open: open.has(node.key) }"
+							:aria-label="open.has(node.key) ? '閉じる' : '展開'"
+							@click="toggle(node)"
+							@dblclick.stop
+						>
+							<UIcon name="i-lucide-chevron-right" />
+						</button>
+						<i v-else />
+						<UIcon :name="node.nested && open.has(node.key) ? 'i-lucide-folder-open' : node.icon" />
+						<span class="truncate">{{ node.name }}</span>
+						<small>{{
+							loading.has(node.key) ? "読込中…" : node.size === null ? "" : formatSize(node.size)
+						}}</small>
+					</div>
 				</div>
-			</div>
+			</ListMenu>
 			<FilePreview v-if="selected" :key="selected.key" v-model:wide="wide" :node="selected">
 				<template #actions>
 					<FileActions :node="selected" :folder="folder" :busy="busy" @act="act" />

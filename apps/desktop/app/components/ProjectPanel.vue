@@ -76,9 +76,8 @@ const saveNote = (note: string) => attempt(() => api("PATCH", `/projects/${props
 const launching = ref(false)
 async function openUnity() {
 	launching.value = true
-	const result = await attempt(() => api<{ version: string }>("POST", `/projects/${props.id}/unity`))
+	await useProjectActions().openUnity(props.id)
 	launching.value = false
-	if (result.ok) toast(`Unity ${result.value.version} を起動しています。`)
 }
 </script>
 
@@ -239,7 +238,7 @@ async function openUnity() {
 				"
 			/>
 		</template>
-		<SetNameModal
+		<NameModal
 			v-if="naming && detail"
 			title="セットとして保存"
 			:name="detail.project.name"

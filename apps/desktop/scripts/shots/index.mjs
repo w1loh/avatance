@@ -246,6 +246,24 @@ const tap = async (element) => {
 	await b.sleep(500)
 }
 const press = (q) => tap(`${FIND}(${JSON.stringify(q)})`)
+const point = async (q) =>
+	b.run(
+		`(e => { e.scrollIntoView({ block: "nearest" }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })(${FIND}(${JSON.stringify(q)}))`,
+	)
+const context = async (q) => {
+	const [x, y] = await point(q)
+	for (const type of ["mousePressed", "mouseReleased"])
+		await b.send("Input.dispatchMouseEvent", { type, x, y, button: "right", clickCount: 1 })
+	await b.sleep(500)
+}
+const wheel = async (q, deltaY, times) => {
+	const [x, y] = await point(q)
+	for (let i = 0; i < times; i++) {
+		await b.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY, modifiers: 2 })
+		await b.sleep(80)
+	}
+	await b.sleep(400)
+}
 const draw = (body, bg, fg) =>
 	b.run(`new Promise(done => {
 		const i = new Image()
@@ -343,6 +361,17 @@ try {
 		await b.sleep(400)
 	}
 	await shot("plain")
+	await wheel(".cards li", -100, 5)
+	await shot("item-scale")
+	await press(".item-scale button")
+	await context(".cards li::ロングコート")
+	await b.run(
+		`[...document.querySelectorAll('[role=menuitem]')].find(e => e.textContent.includes('フォルダに移動'))?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))`,
+	)
+	await b.sleep(500)
+	await shot("product-menu")
+	await esc()
+	await esc()
 	await open("セーラー服セット")
 	await b.sleep(400)
 	await shot("library")

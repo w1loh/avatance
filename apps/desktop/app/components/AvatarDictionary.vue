@@ -3,8 +3,7 @@ import { GENERIC_AVATAR, type Avatar } from "~~/shared/types"
 
 const { state } = useSync()
 const { attempt } = useNotice()
-const { filters } = useFilters()
-const { ask } = useModals()
+const { saveAvatar, removeAvatar } = useLabels()
 const text = ref("")
 const editing = ref<{ old?: Avatar; name: string; aliases: string[] } | null>(null)
 const counts = computed(() => {
@@ -19,25 +18,10 @@ const items = computed(() => {
 
 async function save() {
 	const { old, name, aliases } = editing.value!
-	if (
-		!(
-			await attempt(
-				() => api(old ? "PATCH" : "POST", old ? `/avatars/${old.id}` : "/avatars", { name, aliases }),
-				old ? "アバターを変更しました。" : "アバターを追加しました。",
-			)
-		).ok
-	)
-		return
-	if (old) filters.avatars = filters.avatars.map((a) => (a === old.name ? name.trim() : a))
-	editing.value = null
+	if (await saveAvatar(old, name, aliases)) editing.value = null
 }
 async function remove() {
-	const { id, name } = editing.value!.old!
-	const used = counts.value.get(name)
-	if (used && !(await ask(`「${name}」を辞書から削除し、${used}件の商品から割り当てを解除します。`, "削除"))) return
-	if (!(await attempt(() => api("DELETE", `/avatars/${id}`), `「${name}」を削除しました。`)).ok) return
-	filters.avatars = filters.avatars.filter((a) => a !== name)
-	editing.value = null
+	if (await removeAvatar(editing.value!.old!)) editing.value = null
 }
 </script>
 

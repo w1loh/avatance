@@ -1,5 +1,8 @@
 import type { Ref } from "vue"
 
+export const markedOr = (id: string, marked: string[]) =>
+	marked.length > 1 && marked.includes(id) ? [...marked] : [id]
+
 export function useMarked(ids: () => string[], opened?: Ref<string | null>) {
 	const marked = ref<string[]>([])
 	const marquee = useMarquee(marked, opened)

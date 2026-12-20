@@ -82,23 +82,31 @@ async function remove(project: ProjectSummary) {
 		<p v-else-if="projects && !shown.length" class="empty">
 			{{ query ? "該当するプロジェクトはありません。" : "プロジェクトはありません。" }}
 		</p>
-		<table v-else-if="projects" v-columns="'project-list'" class="list">
-			<thead>
-				<tr>
-					<th data-width="44" />
-					<th data-grow>プロジェクト</th>
-					<th data-width="120">Unity</th>
-					<th data-width="140">アバター</th>
-					<th data-width="100">登録済みの商品</th>
-					<th data-width="80">更新</th>
-					<th data-width="110">前回の照合</th>
-					<th data-width="44" />
-				</tr>
-			</thead>
-			<tbody>
-				<ProjectRow v-for="p in shown" :key="p.id" :project="p" @open="projectId = p.id" @remove="remove(p)" />
-			</tbody>
-		</table>
+		<ProjectMenu v-else-if="projects" v-slot="{ pick }" :projects="shown" @remove="remove">
+			<table v-columns="'project-list'" class="list" @contextmenu.capture="pick">
+				<thead>
+					<tr>
+						<th data-width="44" />
+						<th data-grow>プロジェクト</th>
+						<th data-width="120">Unity</th>
+						<th data-width="140">アバター</th>
+						<th data-width="100">登録済みの商品</th>
+						<th data-width="80">更新</th>
+						<th data-width="110">前回の照合</th>
+						<th data-width="44" />
+					</tr>
+				</thead>
+				<tbody>
+					<ProjectRow
+						v-for="p in shown"
+						:key="p.id"
+						:project="p"
+						@open="projectId = p.id"
+						@remove="remove(p)"
+					/>
+				</tbody>
+			</table>
+		</ProjectMenu>
 		<p v-else class="empty">読込中…</p>
 
 		<BaseModal v-if="adding" title="プロジェクトを追加" @close="adding = false">

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 const props = defineProps<{ id: string; name: string; favorite: boolean }>()
-const { attempt } = useNotice()
 const label = computed(() => (props.favorite ? "お気に入りから外す" : "お気に入りに追加"))
-const toggle = () => attempt(() => api("PATCH", `/projects/${props.id}`, { favorite: !props.favorite }))
+const toggle = () => useProjectActions().setFavorite(props.id, !props.favorite)
 </script>
 
 <template>

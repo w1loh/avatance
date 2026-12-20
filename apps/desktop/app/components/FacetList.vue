@@ -9,9 +9,8 @@ const props = defineProps<{
 	empty: string
 }>()
 const emit = defineEmits<{ drop: [event: DragEvent, value: string] }>()
-const { filters, toggle } = useFilters()
+const { filters, narrow } = useFilters()
 const { state } = useSync()
-const { view, go } = useNav()
 const LIMIT = 8
 const text = ref("")
 const all = ref(false)
@@ -35,10 +34,7 @@ const icon = (name: string) =>
 	props.facet === "tags" ? `i-lucide-${tagIcons.value.get(name) ?? "tag"}` : FACET_ICONS.avatars
 const none = computed(() => props.products.filter((p) => !p[props.facet].length).length)
 
-function choose(value: string) {
-	toggle(props.facet, value)
-	if (view.value !== "all") go("all")
-}
+const choose = (value: string) => narrow(props.facet, value)
 </script>
 
 <template>
@@ -67,6 +63,7 @@ function choose(value: string) {
 				:active="filters[facet].includes(i.name)"
 				pressed
 				:over="over === i.name"
+				:data-menu="`${facet}:${i.name}`"
 				@click="choose(i.name)"
 				@dragover.prevent="over = i.name"
 				@dragleave="over = ''"
