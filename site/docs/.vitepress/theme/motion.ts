@@ -133,9 +133,6 @@ const SCENES: Record<SectionId, Scene> = {
 	others(tl, find) {
 		tl.from(find("h2"), lift).from(find("li"), { ...lift, stagger: 0.12 }, 0.15)
 	},
-	limits(tl, find) {
-		tl.from(find("h2"), lift).from(find("dl > div"), { ...lift, stagger: 0.14 }, 0.15)
-	},
 	about(tl, find) {
 		tl.from(find(".copy > *"), lift).from(find("dl > div"), { ...lift, stagger: 0.1 }, 0.2)
 	},

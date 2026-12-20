@@ -4,11 +4,12 @@ import { onBeforeUnmount, onMounted, ref } from "vue"
 import AlcomFigure from "./AlcomFigure.vue"
 import AppShot from "./AppShot.vue"
 import { plainArt } from "./art"
+import BootLogo from "./BootLogo.vue"
 import CtaButtons from "./CtaButtons.vue"
 import FlowFigure from "./FlowFigure.vue"
 import IndexFigure from "./IndexFigure.vue"
 import IndexSequence from "./IndexSequence.vue"
-import { adds, limits, manages, others, packages, problems, projects, sets } from "./landing"
+import { adds, manages, others, packages, problems, projects, sets } from "./landing"
 import LogoMark from "./LogoMark.vue"
 import { animate } from "./motion"
 import ShotSwitch from "./ShotSwitch.vue"
@@ -207,19 +208,9 @@ onBeforeUnmount(() => stop?.())
 			</ul>
 		</section>
 
-		<section id="limits" class="scene limits">
-			<h2>対象外の機能</h2>
-			<dl>
-				<div v-for="l in limits" :key="l.title">
-					<dt>{{ l.title }}</dt>
-					<dd>{{ l.text }}</dd>
-				</div>
-			</dl>
-		</section>
-
 		<section id="about" class="scene about">
 			<div class="copy">
-				<LogoMark class="mark" />
+				<LogoMark class="mark still" /><BootLogo class="boot" />
 				<h2>Avatance</h2>
 				<CtaButtons />
 			</div>

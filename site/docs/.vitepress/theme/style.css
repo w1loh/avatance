@@ -384,12 +384,19 @@ html.dark .shot .light {
 	width: 100%;
 }
 .split {
-	.shot + .shot {
-		position: absolute;
-		inset: 0;
+	.stage {
+		display: grid;
+		place-items: center;
 	}
 	.shot {
+		grid-area: 1 / 1;
+		margin: 0;
 		transition: opacity 0.18s;
+		img {
+			width: auto;
+			max-width: 100%;
+			max-height: calc(100dvh - var(--vp-nav-height) - 2 * clamp(28px, 6dvh, 88px));
+		}
 	}
 	.off {
 		opacity: 0;
@@ -547,23 +554,6 @@ html.dark .shot .light {
 		stroke-width: 2.5;
 	}
 }
-.limits {
-	dl {
-		display: grid;
-		margin: 0;
-		> div {
-			display: grid;
-			gap: 8px;
-			padding: 24px 0;
-			border-top: 1px solid var(--vp-c-divider);
-		}
-	}
-	dt {
-		font-size: clamp(18px, 1.7vw, 32px);
-		font-weight: 600;
-		line-height: 1.5;
-	}
-}
 .others {
 	ul {
 		display: grid;
@@ -581,6 +571,27 @@ html.dark .shot .light {
 	h3 {
 		font-size: clamp(18px, 1.5vw, 28px);
 		line-height: 1.5;
+	}
+}
+.boot {
+	width: clamp(64px, 6vw, 112px);
+	color: var(--vp-c-text-1);
+	[fill="#fff"] {
+		fill: var(--vp-c-bg);
+	}
+	[stroke="#fff"] {
+		stroke: var(--vp-c-bg);
+	}
+}
+.still {
+	display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.boot {
+		display: none;
+	}
+	.still {
+		display: block;
 	}
 }
 .about {
@@ -1852,22 +1863,29 @@ html.dark .shot .light {
 	}
 	.others {
 		ul {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
-			gap: clamp(24px, 2.4vw, 56px);
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: clamp(20px, 3.4dvh, 44px) clamp(24px, 2.4vw, 56px);
 		}
 		li {
 			grid-template-rows: subgrid;
 			grid-row: span 3;
-			gap: 10px;
+			gap: 6px;
+		}
+		h3 {
+			font-size: clamp(16px, 1.2vw, 22px);
+		}
+		p {
+			font-size: clamp(13px, 0.85vw, 16px);
+			line-height: 1.6;
 		}
 		.shot {
 			width: 100%;
-			max-height: 44dvh;
+			height: clamp(96px, 19dvh, 240px);
+			aspect-ratio: auto;
 			box-sizing: border-box;
 		}
 	}
-	.about,
-	.limits {
+	.about {
 		grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
 		gap: clamp(40px, 5vw, 110px);
 		align-items: center;
@@ -1875,9 +1893,6 @@ html.dark .shot .light {
 	.about dl > div {
 		grid-template-columns: 9em minmax(0, 1fr);
 		padding: clamp(12px, 2.4dvh, 30px) 0;
-	}
-	.limits dl > div {
-		padding: clamp(16px, 3.4dvh, 42px) 0;
 	}
 }
 

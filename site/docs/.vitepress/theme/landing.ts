@@ -237,17 +237,3 @@ export const problems = [
 		link: "/guide/licenses",
 	},
 ]
-export const limits = [
-	{
-		title: "更新の自動確認",
-		text: "BOOTH の商品ページから新しいバージョンの有無を自動で判定する機能はありません。販売者が配布インデックスを公開している商品に限り、自動で確認しています。",
-	},
-	{
-		title: "プログラムを含む素材",
-		text: "Packages への配置に対応した素材のみ Packages 導入が可能です。非対応の素材は Assets 導入でプロジェクトの Assets に追加します。",
-	},
-	{
-		title: "一括ダウンロード",
-		text: "BOOTH の巡回と自動クリックは行っていません。ファイルの取得は BOOTH でのダウンロードと、VCC・ALCOM で更新を実行した場合に限ります。",
-	},
-]

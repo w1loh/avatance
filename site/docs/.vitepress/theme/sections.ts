@@ -13,7 +13,6 @@ export const SECTION_IDS = [
 	"index",
 	"sequence",
 	"others",
-	"limits",
 	"about",
 ] as const
 
@@ -34,6 +33,5 @@ export const SECTION_LABELS: Record<SectionId, string> = {
 	index: "自動更新",
 	sequence: "順序",
 	others: "その他",
-	limits: "対象外",
 	about: "About",
 }
