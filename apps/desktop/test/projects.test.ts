@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { afterEach, beforeEach, expect, it } from "vitest"
 import { buildFingerprint, byContent, byGuid, Filter } from "../server/lib/fingerprint"
 import { sha256 } from "../server/lib/hash"
@@ -227,6 +228,25 @@ it("ALCOM の一覧、起動中、手動の追加を1件にまとめる", async 
 	})
 	projects.remove(id)
 	expect(() => projects.remove(id)).toThrow()
+})
+
+it("ALCOM のデータベースのプロジェクトを加え、形式が違っても一覧を返す", async () => {
+	const root = join(dir, "p")
+	const other = join(dir, "q")
+	mkdirSync(join(dir, "alcom", "vrc-get"), { recursive: true })
+	const db = new DatabaseSync(join(dir, "alcom", "vrc-get", "vrc-get.db"))
+	db.exec("CREATE TABLE projects (id INTEGER PRIMARY KEY, path TEXT, display_name TEXT)")
+	db.prepare("INSERT INTO projects (path) VALUES (?), (?), (?), (NULL)").run(root, other, "relative")
+	db.close()
+	expect(await projects.list()).toMatchObject({ projects: [{ name: "p", alcom: true }, { name: "q" }], error: null })
+	settings([root])
+	expect((await projects.list()).projects).toHaveLength(2)
+	const broken = new DatabaseSync(join(dir, "alcom", "vrc-get", "vrc-get.db"))
+	broken.exec("DROP TABLE projects; CREATE TABLE projects (id INTEGER PRIMARY KEY, location TEXT)")
+	broken.close()
+	expect(await projects.list()).toMatchObject({ projects: [{ name: "p" }], error: null })
+	writeFileSync(join(dir, "alcom", "vrc-get", "vrc-get.db"), "not a database")
+	expect(await projects.list()).toMatchObject({ projects: [{ name: "p" }], error: null })
 })
 
 it("一覧にない場所と、プロジェクト以外のフォルダを拒否する", async () => {
