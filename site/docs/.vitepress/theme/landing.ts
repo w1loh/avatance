@@ -24,31 +24,43 @@ export const filters: ShotItem[] = [
 		shot: "by-period",
 		alt: "追加した期間で絞り込んだ商品の一覧",
 	},
+	{
+		name: "利用規約",
+		text: "VN3 ライセンスの改変や配信の可否",
+		shot: "filter-license",
+		alt: "利用規約の条件を選ぶメニューを開いた商品の一覧",
+	},
+	{
+		name: "プロジェクト",
+		text: "使っているプロジェクト、未使用の商品",
+		shot: "filter-project",
+		alt: "プロジェクトの条件を選ぶメニューを開いた商品の一覧",
+	},
 ]
-export const tasks: ShotItem[] = [
+export const projects: ShotItem[] = [
 	{
-		name: "一括登録",
-		text: "フォルダのドロップで商品名とバージョンを推定",
-		shot: "batch-full",
-		alt: "3件のファイルの商品とバージョンを確認する、一括登録の画面",
+		name: "プロジェクトの一覧",
+		text: "お気に入り、メモ、使っているアバター、更新の件数",
+		shot: "projects-columns",
+		alt: "お気に入りとメモ、アバター、更新の件数を表示したプロジェクトの一覧",
 	},
 	{
-		name: "分類の一括設定",
-		text: "選択した商品に対応アバターやタグを追加",
-		shot: "bulk-avatar",
-		alt: "4件の商品を選択し、対応アバターの入力欄を開いた画面",
+		name: "並べ替え",
+		text: "名前、更新が多い順、照合の新しい順と古い順",
+		shot: "projects-sort",
+		alt: "プロジェクトの一覧の並べ替えのメニューを開いた画面",
 	},
 	{
-		name: "Packages 導入の一括設定",
-		text: "選択した商品の表示を VCC・ALCOM で有効化",
-		shot: "bulk-alcom",
-		alt: "4件の商品を選択し、「Packages」の項目を開いた画面",
+		name: "更新が必要",
+		text: "新しいバージョンがある商品をプロジェクトを横断して表示",
+		shot: "project-updates",
+		alt: "プロジェクトと商品、更新前後のバージョンを並べた「更新が必要」の一覧",
 	},
 	{
-		name: "リスト表示",
-		text: "画像とリストを切り替え、列の幅をドラッグで調整",
-		shot: "list",
-		alt: "商品をリストで表示し、対応アバター、バージョン、追加日を比較する画面",
+		name: "セットとして保存",
+		text: "導入済みの商品とバージョンをそのまま保存",
+		shot: "project-more",
+		alt: "プロジェクトの画面の「…」を開き、「セットとして保存」を表示した画面",
 	},
 ]
 export const manages: ShotItem[] = [
@@ -77,15 +89,51 @@ export const manages: ShotItem[] = [
 		alt: "Assets 導入から Packages 導入に移す手順の画面",
 	},
 ]
+export const sets: ShotItem[] = [
+	{
+		name: "セット",
+		text: "アバター、衣装、髪型、小物の組み合わせ",
+		shot: "set",
+		alt: "5件の商品とメモを登録したセットの画面",
+	},
+	{
+		name: "バージョンの固定",
+		text: "商品ごとに最新か特定のバージョンかを選択",
+		shot: "set-version",
+		alt: "セットの商品のバージョンを選ぶメニューを開いた画面",
+	},
+	{
+		name: "まとめて導入",
+		text: "選んだプロジェクトに一括で導入",
+		shot: "set-install",
+		alt: "セットの商品をまとめて導入する画面",
+	},
+]
 export const support: [string, string | true, string | true][] = [
 	["保管、分類、検索、旧バージョンの保持", true, true],
 	["Packages 導入（VCC・ALCOM）", true, true],
 	["Assets 導入", true, true],
 	["プロジェクトの照合、更新、削除", true, true],
+	["セットでまとめて導入", true, true],
+	["利用規約（VN3 ライセンス）の読み取り", "PDF の同梱時", "PDF の同梱時"],
 	["新しいバージョンの確認", "確認日を記録して手動", "自動で確認して通知"],
 	["ダウンロードしていないバージョンの判別", "対象外", true],
 ]
 export const others = [
+	{
+		title: "一括登録",
+		text: "フォルダをドロップすると、複数のファイルの商品名とバージョンを推定してまとめて登録します。",
+		link: "/guide/register",
+		shot: "batch-full",
+		alt: "3件のファイルの商品とバージョンを確認する、一括登録の画面",
+	},
+	{
+		title: "複数の商品の一括操作",
+		text: "選択した商品の対応アバター、タグ、フォルダ、Packages 導入、セットをまとめて変更します。",
+		link: "/guide/organize#一括操作",
+		shot: "bulk-avatar",
+		alt: "4件の商品を選択し、対応アバターの入力欄を開いた画面",
+	},
 	{
 		title: "アバター辞書",
 		text: "アバターの名前と別名を登録し、ファイル名や商品名から対応アバターを検出します。",
@@ -114,6 +162,20 @@ export const others = [
 		shot: "check-open",
 		alt: "更新の確認の画面",
 	},
+	{
+		title: "利用規約の読み取り",
+		text: "同梱の VN3 ライセンスの PDF を読み取り、改変や配信の可否を一覧で表示します。",
+		link: "/guide/licenses",
+		shot: "license",
+		alt: "VN3 ライセンスの項目ごとの可否を表示した利用規約の画面",
+	},
+	{
+		title: "About と Change Log",
+		text: "左上のバージョンの番号から新しいバージョンを確認し、バージョンごとの変更点を表示します。",
+		link: "/guide/screen#about",
+		shot: "about",
+		alt: "バージョン、更新、Change Log、免責を表示した About の画面",
+	},
 ] as const
 export const problems = [
 	{
@@ -140,6 +202,16 @@ export const problems = [
 		before: "素材を更新した後、改変中のアバターに必要な旧バージョンが見つからない",
 		after: "新しいバージョンの登録後も旧バージョンを保管し、VCC・ALCOM で選択",
 		link: "/guide/register",
+	},
+	{
+		before: "衣装、髪型、小物の組み合わせを、プロジェクトを作るたびに1つずつ導入",
+		after: "組み合わせをセットに保存し、バージョンを固定してまとめて導入",
+		link: "/guide/sets",
+	},
+	{
+		before: "商品ごとに利用規約の PDF を開かないと、改変や配信の可否が分からない",
+		after: "同梱の VN3 ライセンスを読み取り、可否の表示と絞り込み",
+		link: "/guide/licenses",
 	},
 ]
 export const limits = [

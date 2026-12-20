@@ -3,38 +3,34 @@ import { plainArt } from "./art"
 import Icon from "./Icon.vue"
 
 const files = ["ロングコート_v1.1.zip", "ロングコート.avatance.zip"]
+const ways = [
+	{ id: "1a", name: "ファイルをドロップ", text: "ZIP、unitypackage、フォルダを画面にドロップ" },
+	{ id: "1b", name: "ダウンロードの検知", text: "BOOTH でのダウンロードを拡張が検知し、商品名と画像とともに取込" },
+	{ id: "1c", name: ".avatance", text: "対応する商品は、新しいバージョンを自動で確認して取得" },
+]
 const art = plainArt()
 </script>
 
 <template>
 	<div class="flow-figure" :style="art">
 		<div class="flow-step">
-			<header><em>1</em><b>BOOTH でダウンロード</b></header>
-			<p>拡張が商品名、ショップ名、画像とともに Avatance に取り込みます。</p>
+			<header><em>1</em><b>Avatance に追加</b></header>
+			<p>購入した素材を3つの方法で取り込みます。どの方法でも「未整理」に届きます。</p>
 			<div
-				class="booth"
+				class="app"
 				role="img"
-				aria-label="BOOTH のライブラリでロングコートの ZIP と .avatance.zip をダウンロードする"
+				aria-label="ファイルのドロップ、拡張によるダウンロードの検知、.avatance による自動の取得の3つの追加方法"
 			>
-				<div class="booth-card">
-					<div class="booth-item">
-						<i class="thumb" /><span
-							><strong>ロングコート</strong><small><Icon name="heart" />ショップC</small></span
-						>
-					</div>
-					<div v-for="f in files" :key="f" class="booth-file">
-						<span>{{ f }}</span>
-						<div>
-							<em>未取得</em><b><Icon name="cloud" />ダウンロード</b>
-						</div>
-					</div>
+				<div class="app-head"><Icon name="plus" /><strong>追加の方法</strong></div>
+				<div v-for="w in ways" :key="w.id" class="app-way">
+					<em>{{ w.id }}</em><span><strong>{{ w.name }}</strong><small>{{ w.text }}</small></span>
 				</div>
 			</div>
 		</div>
-		<div class="flow-arrow"><i /><span>自動で取込</span></div>
+		<div class="flow-arrow"><i /><span>取込</span></div>
 		<div class="flow-step">
-			<header><em>2</em><b>バージョンごとに保管</b></header>
-			<p><code>.avatance.zip</code> が付属する商品は、新しいバージョンを自動で確認します。</p>
+			<header><em>2</em><b>整理して保管</b></header>
+			<p>商品とバージョンを登録し、フォルダ、タグ、対応アバター、セットで整理します。</p>
 			<div
 				class="app"
 				role="img"

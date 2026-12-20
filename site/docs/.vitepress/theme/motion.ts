@@ -67,8 +67,9 @@ const SCENES: Record<SectionId, Scene> = {
 		})
 	},
 	search: pictured,
-	organize: pictured,
+	manage: pictured,
 	projects: pictured,
+	sets: pictured,
 	alcom(tl, find) {
 		tl.from(find(".copy > *"), lift)
 			.from(

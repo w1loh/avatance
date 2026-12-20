@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const actors = [
 	["販売者", ""],
-	["GitHub", "看板"],
+	["Cloudflare など", "看板"],
 	["BOOTH", "ロッカー"],
 	["Avatance", "購入者の PC"],
 	["VCC・ALCOM", "購入者の PC"],

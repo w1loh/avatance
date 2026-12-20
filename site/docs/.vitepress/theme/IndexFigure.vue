@@ -6,12 +6,12 @@ const doors = [1234564, 1234565, 1234566, 1234567, 1234568, 1234569]
 	<figure
 		class="index-figure"
 		role="img"
-		aria-label="販売者は看板に当たる GitHub に新しいバージョンを掲示し、ロッカーに当たる BOOTH に商品を収納する。購入者の PC は看板を確認し、購入者のログインでロッカーから商品を取得する。"
+		aria-label="販売者は看板に当たる Cloudflare などの公開先に新しいバージョンを掲示し、ロッカーに当たる BOOTH に商品を収納する。購入者の PC は看板を確認し、購入者のログインでロッカーから商品を取得する。"
 	>
 		<div class="actor seller"><b>販売者</b></div>
 		<div class="hop post"><span>新しいバージョンを掲示</span><i /></div>
 		<div class="place board">
-			<b>看板<small>GitHub</small></b>
+			<b>看板<small>Cloudflare など</small></b>
 			<div class="sign">
 				<strong>衣装 1.1.0</strong>
 				<span>ロッカー番号<code>1234567</code></span>

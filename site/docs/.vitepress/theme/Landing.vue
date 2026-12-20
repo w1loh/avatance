@@ -8,7 +8,7 @@ import CtaButtons from "./CtaButtons.vue"
 import FlowFigure from "./FlowFigure.vue"
 import IndexFigure from "./IndexFigure.vue"
 import IndexSequence from "./IndexSequence.vue"
-import { filters, limits, manages, others, problems, tasks } from "./landing"
+import { filters, limits, manages, others, problems, projects, sets } from "./landing"
 import LogoMark from "./LogoMark.vue"
 import { animate } from "./motion"
 import ShotSwitch from "./ShotSwitch.vue"
@@ -84,20 +84,21 @@ onBeforeUnmount(() => stop?.())
 			more="検索と絞り込みの手順"
 			:items="filters"
 		>
-			6つの条件を組み合わせて、使用するアバターに対応した素材を絞り込みます。検索語は商品名のほか、ZIP
+			8つの条件を組み合わせて、使用するアバターに対応した素材を絞り込みます。検索語は商品名のほか、ZIP
 			のファイル名とメモも対象です。
 		</ShotSwitch>
 
 		<ShotSwitch
-			id="organize"
-			title="複数の商品の一括操作"
-			label="一括操作の種類"
-			link="/guide/organize#一括操作"
-			more="一括操作の手順"
-			:items="tasks"
+			id="manage"
+			title="プロジェクト管理"
+			label="プロジェクトの一覧の機能"
+			link="/guide/projects"
+			more="プロジェクトの管理の手順"
+			:items="projects"
 		>
-			ドラッグ、または Ctrl キーと Shift
-			キーで複数の商品を選択し、まとめて変更します。商品の画像を左の一覧のフォルダやタグにドロップしても分類できます。
+			Unity
+			のプロジェクトを一覧で管理します。お気に入りとメモ、使っているアバター、更新が必要な商品の件数を表示し、「すべて照合」でまとめて照合します。Unity
+			を使っていない間は自動で照合し直します。
 		</ShotSwitch>
 
 		<section id="alcom" class="scene stack">
@@ -134,7 +135,18 @@ onBeforeUnmount(() => stop?.())
 			:items="manages"
 		>
 			Unity のプロジェクトを照合し、導入済みの商品とバージョンを一覧で表示します。Assets
-			導入した素材の更新、再導入、削除も Avatance で実行します。プロジェクトの変更は自動で照合し直します。
+			導入した素材の更新、再導入、削除も Avatance で実行します。
+		</ShotSwitch>
+
+		<ShotSwitch
+			id="sets"
+			title="組み合わせをまとめて導入"
+			label="セットの操作"
+			link="/guide/sets"
+			more="セットの使い方"
+			:items="sets"
+		>
+			アバター、衣装、髪型、小物などの組み合わせを「セット」に保存し、プロジェクトにまとめて導入します。導入済みのプロジェクトからそのままセットを作ることもできます。
 		</ShotSwitch>
 
 		<section id="plain" class="scene stack">
@@ -153,8 +165,9 @@ onBeforeUnmount(() => stop?.())
 			<div class="copy">
 				<h2>公開インデックス機能による有料アセットの自動更新</h2>
 				<p>
-					販売者が新しいバージョンの情報を GitHub で公開すると、購入者の Avatance
-					が1日1回自動で確認します。公開する情報は看板、BOOTH
+					販売者が新しいバージョンの情報を公開すると、購入者の Avatance が1日1回自動で確認します。公開先は
+					Avatance から自動で公開できる Cloudflare が標準で、GitHub
+					Pages、Netlify、ロリポップ！デプロイナウも使えます。公開する情報は看板、BOOTH
 					はロッカーに相当します。有料のファイルはロッカーに残り、更新時に購入者のログインで取得しています。
 				</p>
 				<a :href="withBase('/guide/distribution')">配布インデックスの使用方法</a>
@@ -210,7 +223,7 @@ onBeforeUnmount(() => stop?.())
 					</dd>
 				</div>
 				<div>
-					<dt>非公式のアプリ</dt>
+					<dt>免責</dt>
 					<dd>
 						個人が開発している非公式のアプリです。ALCOM、VRChat
 						とは一切関係がありません。VRChat、BOOTH、Unity などの名称は各権利者の商標または登録商標です。
@@ -219,13 +232,17 @@ onBeforeUnmount(() => stop?.())
 				<div>
 					<dt>AI の利用</dt>
 					<dd>
-						このパッケージ管理ツールはAIの支援により構成されています。<br />使用されたワールドは AI Usage
+						このパッケージ管理ツールは AI の支援により構成されています。<br />使用されたワールドは AI Usage
 						にチェックを入れてください。
 					</dd>
 				</div>
 				<div>
 					<dt>ライセンス</dt>
-					<dd>MIT License<a :href="withBase('/reference/about')">免責とライセンス</a></dd>
+					<dd>
+						MIT License<a href="https://mit-license.org/">全文</a
+						><a :href="withBase('/reference/about')">免責とライセンス</a
+						><a href="https://github.com/w1loh/avatance">GitHub</a>
+					</dd>
 				</div>
 				<div>
 					<dt>作者</dt>
