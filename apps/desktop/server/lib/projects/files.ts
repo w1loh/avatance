@@ -46,6 +46,11 @@ export const readObject = async (path: string): Promise<Record<string, any> | nu
 	}
 }
 
+const authorOf = (value: unknown): { author?: string } => {
+	const name = typeof value === "string" ? value : (value as { name?: unknown } | null)?.name
+	return typeof name === "string" && name.trim() ? { author: name.trim().slice(0, 200) } : {}
+}
+
 export async function readPackages(root: string): Promise<Scan["packages"]> {
 	const locked = (await readObject(join(root, "Packages", "vpm-manifest.json")))?.locked
 	if (!locked || typeof locked !== "object") return []
@@ -56,6 +61,7 @@ export async function readPackages(root: string): Promise<Scan["packages"]> {
 				name,
 				displayName: String(info?.displayName ?? name),
 				version: String(value?.version ?? info?.version ?? ""),
+				...authorOf(info?.author),
 			}
 		}),
 	)

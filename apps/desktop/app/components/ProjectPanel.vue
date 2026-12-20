@@ -38,6 +38,8 @@ const unknown = computed(
 )
 const blank = computed(() => ({ projectId: props.id }))
 const naming = ref(false)
+const crediting = ref(false)
+const actions = useProjectActions()
 const { create } = useSets()
 const more = computed(() => [
 	{ label: "構成を複製", icon: "i-lucide-copy", disabled: !copyable.value, onSelect: copy },
@@ -49,6 +51,9 @@ const more = computed(() => [
 			naming.value = true
 		},
 	},
+	actions.creditItem({ scannedAt: detail.value?.project.scannedAt ?? null }, () => {
+		crediting.value = true
+	}),
 ])
 async function saveSet(name: string) {
 	const items = (detail.value?.items ?? [])
@@ -76,7 +81,7 @@ const saveNote = (note: string) => attempt(() => api("PATCH", `/projects/${props
 const launching = ref(false)
 async function openUnity() {
 	launching.value = true
-	await useProjectActions().openUnity(props.id)
+	await actions.openUnity(props.id)
 	launching.value = false
 }
 </script>
@@ -245,6 +250,7 @@ async function openUnity() {
 			@save="saveSet"
 			@close="naming = false"
 		/>
+		<LazyCreditModal v-if="crediting" :project-id="id" @close="crediting = false" />
 	</section>
 </template>
 

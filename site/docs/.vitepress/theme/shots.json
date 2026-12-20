@@ -89,5 +89,6 @@
 	"add-drop": [1280, 800],
 	"add-extension": [1072, 420],
 	"item-scale": [1280, 800],
-	"product-menu": [1280, 800]
+	"product-menu": [1280, 800],
+	"project-credits": [960, 545]
 }

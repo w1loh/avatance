@@ -303,20 +303,25 @@ export async function extractAsset(
 export const SCRIPT = /\.(cs|dll|asmdef|asmref|rsp|so|dylib)$/i
 export const metaGuid = (meta: string | null) => meta?.match(/^guid:\s*([0-9a-f]{32})\s*$/im)?.[1]?.toLowerCase()
 
-export async function packAsset(
-	source: string,
-	target: string,
-	pathname: string,
-	guid: string,
-	meta: string | null,
-): Promise<void> {
+export interface PackEntry {
+	guid: string
+	pathname: string
+	meta: string | null
+	source: string | Buffer
+}
+
+export async function packAssets(entries: PackEntry[], target: string): Promise<void> {
 	const tar = pack()
 	const written = pipeline(tar, createGzip({ level: 1 }), createWriteStream(target, { flags: "wx" }))
 	const fill = async () => {
-		const { size } = await stat(source)
-		await pipeline(createReadStream(source), tar.entry({ name: `${guid}/asset`, size }))
-		tar.entry({ name: `${guid}/asset.meta` }, meta ?? `fileFormatVersion: 2\nguid: ${guid}\n`)
-		tar.entry({ name: `${guid}/pathname` }, pathname)
+		for (const { guid, pathname, meta, source } of entries) {
+			if (typeof source === "string") {
+				const { size } = await stat(source)
+				await pipeline(createReadStream(source), tar.entry({ name: `${guid}/asset`, size }))
+			} else tar.entry({ name: `${guid}/asset` }, source)
+			tar.entry({ name: `${guid}/asset.meta` }, meta ?? `fileFormatVersion: 2\nguid: ${guid}\n`)
+			tar.entry({ name: `${guid}/pathname` }, pathname)
+		}
 		tar.finalize()
 	}
 	await Promise.all([
@@ -327,6 +332,9 @@ export async function packAsset(
 		}),
 	])
 }
+
+export const packAsset = (source: string, target: string, pathname: string, guid: string, meta: string | null) =>
+	packAssets([{ guid, pathname, meta, source }], target)
 
 const MATERIAL_SIZE = 1024 * 1024
 const MATERIAL_TOTAL = 64 * 1024 * 1024

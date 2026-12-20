@@ -42,6 +42,9 @@ const installUnity = (hash: string, path: string, source?: string) =>
 const sendBundle = (items: { hash: string; path: string }[], name: string) =>
 	send(() => api("POST", "/unity/bundle", { items, name }))
 
+const sendCredits = (projectId: string, png: string) =>
+	send(() => api("POST", `/projects/${projectId}/credits/unity`, { png }))
+
 const placeUnity = (hash: string, path: string, folder: string) =>
 	attempt(async () => {
 		const { ask, choose } = useModals()
@@ -75,4 +78,4 @@ const placeUnity = (hash: string, path: string, folder: string) =>
 		toast(`「${project.name}」の ${done.to} に導入しました。Unity の画面を表示すると、読み込みを開始します。`)
 	})
 
-export const useUnity = () => ({ installUnity, sendBundle, placeUnity })
+export const useUnity = () => ({ installUnity, sendBundle, sendCredits, placeUnity })

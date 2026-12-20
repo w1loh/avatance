@@ -6,8 +6,9 @@ const props = defineProps<{ projects: ProjectSummary[] }>()
 const emit = defineEmits<{ remove: [project: ProjectSummary] }>()
 const { projectId } = useNav()
 const { attempt, toast } = useNotice()
-const { openUnity, setFavorite } = useProjectActions()
+const { openUnity, setFavorite, creditItem } = useProjectActions()
 const copy = useCopy()
+const crediting = ref<string | null>(null)
 
 function items(id: string): ContextMenuItem[][] {
 	const project = props.projects.find((p) => p.id === id)
@@ -34,6 +35,7 @@ function items(id: string): ContextMenuItem[][] {
 				icon: "i-lucide-star",
 				onSelect: () => setFavorite(id, !project.favorite),
 			},
+			creditItem(project, () => (crediting.value = id)),
 			{
 				label: "パスをコピー",
 				icon: "i-lucide-copy",
@@ -51,4 +53,5 @@ function items(id: string): ContextMenuItem[][] {
 
 <template>
 	<ListMenu v-slot="{ pick }" :items="items"><slot :pick="pick" /></ListMenu>
+	<LazyCreditModal v-if="crediting" :project-id="crediting" @close="crediting = null" />
 </template>

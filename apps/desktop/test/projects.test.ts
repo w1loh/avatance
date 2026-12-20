@@ -9,6 +9,7 @@ import { Library } from "../server/lib/library"
 import { migrate } from "../server/lib/migration"
 import { place } from "../server/lib/placement"
 import { projectId, Projects } from "../server/lib/projects"
+import { credits } from "../server/lib/projects/credits"
 import { type Asset, judge } from "../server/lib/projects/judge"
 import { createKey, seal } from "../server/lib/signing"
 import { findEditors } from "../server/lib/unity-editors"
@@ -114,6 +115,74 @@ afterEach(() => {
 	projects.unwatch()
 	lib.close()
 	rmSync(dir, { recursive: true, force: true })
+})
+
+it("照合の結果からクレジットを作る", async () => {
+	const root = join(dir, "p")
+	settings([root])
+	const url = "https://booth.pm/ja/items/1"
+	const outfit = await register(
+		"衣装",
+		"1.0.0",
+		{ "Assets/S/a.png": "1" },
+		{ product: { name: "衣装", shop: "架空の店", url } },
+	)
+	await register("衣装", "2.0.0", { "Assets/S/a.png": "2" }, { productId: outfit.productId })
+	const hair = await register("髪", "1.0.0", { "Assets/H/h.png": "h" })
+	const license = (version: string, V: string) =>
+		lib.run(
+			`UPDATE source_files SET inspection = json_set(inspection, '$.license', json(?)) WHERE hash IN
+        (SELECT rf.hash FROM release_files rf JOIN releases r ON r.id = rf.release_id WHERE r.package_id = ? AND r.version = ?)`,
+			JSON.stringify({
+				kind: "vn3",
+				base: "1.10",
+				terms: { V: { level: V === "不要" ? "allow" : "limited", text: V } },
+			}),
+			outfit.id,
+			version,
+		)
+	license("1.0.0", "表記してください")
+	license("2.0.0", "不要")
+	put("p/Assets", "S/a.png", "1", guidOf("Assets/S/a.png"))
+	put("p/Assets", "H/h.png", "h", guidOf("Assets/H/h.png"))
+	write(
+		"p/Packages/vpm-manifest.json",
+		JSON.stringify({
+			locked: { "com.example.tool": { version: "1.2.3" }, "com.vrchat.base": { version: "3.7.0" } },
+		}),
+	)
+	write("p/Packages/com.example.tool/package.json", '{"displayName":"道具","author":{"name":"架空の作者"}}')
+	write("p/Packages/com.vrchat.base/package.json", '{"displayName":"VRChat SDK - Base","author":"VRChat"}')
+	const id = projectId(root)
+	await projects.start(id)
+
+	expect(credits(lib, await projects.detail(id))).toEqual({
+		project: "p",
+		products: [
+			{
+				productId: outfit.productId,
+				name: "衣装",
+				shop: "架空の店",
+				url,
+				versions: ["1.0.0"],
+				credit: "required",
+				condition: "表記してください",
+			},
+			{
+				productId: hair.productId,
+				name: "髪",
+				shop: "",
+				url: "",
+				versions: ["1.0.0"],
+				credit: "unknown",
+				condition: "",
+			},
+		],
+		packages: [
+			{ name: "com.vrchat.base", displayName: "VRChat SDK - Base", version: "3.7.0", author: "VRChat" },
+			{ name: "com.example.tool", displayName: "道具", version: "1.2.3", author: "架空の作者" },
+		],
+	})
 })
 
 it("プロジェクトの素材を、移動と変更の有無を含めて照合する", async () => {
