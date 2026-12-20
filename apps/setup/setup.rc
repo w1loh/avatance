@@ -1,0 +1,30 @@
+#pragma code_page(65001)
+#include <winver.h>
+
+1 ICON "../desktop/src-tauri/icons/icon.ico"
+1 24 "setup.manifest"
+
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+	BLOCK "StringFileInfo"
+	BEGIN
+		BLOCK "041104B0"
+		BEGIN
+			VALUE "CompanyName", "w1loh"
+			VALUE "FileDescription", "Avatance セットアップ"
+			VALUE "FileVersion", "1.0.0"
+			VALUE "LegalCopyright", "Copyright (c) 2026 w1loh"
+			VALUE "OriginalFilename", "Avatance-Setup.exe"
+			VALUE "ProductName", "Avatance"
+			VALUE "ProductVersion", "1.0.0"
+		END
+	END
+	BLOCK "VarFileInfo"
+	BEGIN
+		VALUE "Translation", 0x0411, 1200
+	END
+END
