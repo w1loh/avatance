@@ -63,6 +63,7 @@ export default defineNuxtConfig({
 		},
 	},
 	nitro: { preset: "node-server", sourceMap: false },
+	routeRules: { "/**": { headers: { "cache-control": "no-cache" } } },
 	build: { transpile: ["@avatance/shared"] },
 	typescript: { strict: true },
 })
