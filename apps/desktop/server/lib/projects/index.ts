@@ -48,6 +48,25 @@ async function kindOf(path: string): Promise<ProjectKind> {
 	return names.has("com.vrchat.avatars") ? "avatar" : names.has("com.vrchat.worlds") ? "world" : null
 }
 
+const TOUCHED = ["Assets", "Packages", "ProjectSettings", "Library"]
+
+async function datesOf(path: string): Promise<{ createdAt: string | null; modifiedAt: string | null }> {
+	const root = await stat(path).catch(() => null)
+	const times = await Promise.all(
+		TOUCHED.map((name) =>
+			stat(join(path, name)).then(
+				(s) => s.mtimeMs,
+				() => 0,
+			),
+		),
+	)
+	const latest = Math.max(root?.mtimeMs ?? 0, ...times)
+	return {
+		createdAt: root ? new Date(root.birthtimeMs || root.ctimeMs).toISOString() : null,
+		modifiedAt: latest ? new Date(latest).toISOString() : null,
+	}
+}
+
 const projectKey = (path: string) =>
 	resolve(path)
 		.replace(/[\\/]+$/, "")
@@ -155,6 +174,7 @@ export class Projects {
 			...place,
 			unity: version.match(/^m_EditorVersion:\s*(\S+)/m)?.[1] ?? "",
 			kind: await kindOf(place.path),
+			...(await datesOf(place.path)),
 			missing: !existsSync(join(place.path, "Assets")),
 			scannedAt,
 			count: scannedAt ? (counts.get(place.id) ?? 0) : null,

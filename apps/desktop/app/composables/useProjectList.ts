@@ -5,6 +5,16 @@ const SORTS = [
 	{ label: "更新が多い順", value: "updates" },
 	{ label: "照合が新しい順", value: "scanned" },
 	{ label: "照合が古い順", value: "stale" },
+	{ label: "最終更新日が新しい順", value: "modified" },
+	{ label: "作成日が新しい順", value: "created" },
+	{ label: "作成日が古い順", value: "oldest" },
+	{ label: "Unity バージョンが新しい順", value: "unity" },
+]
+const KINDS = [
+	{ label: "すべての種類", value: "all" },
+	{ label: "アバター", value: "avatar" },
+	{ label: "ワールド", value: "world" },
+	{ label: "その他", value: "other" },
 ]
 const text = new Intl.Collator("ja", { numeric: true }).compare
 const ORDERS: Record<string, (a: ProjectSummary, b: ProjectSummary) => number> = {
@@ -12,7 +22,12 @@ const ORDERS: Record<string, (a: ProjectSummary, b: ProjectSummary) => number> =
 	updates: (a, b) => (b.updates ?? -1) - (a.updates ?? -1),
 	scanned: (a, b) => text(b.scannedAt ?? "", a.scannedAt ?? ""),
 	stale: (a, b) => text(a.scannedAt ?? "", b.scannedAt ?? ""),
+	modified: (a, b) => text(b.modifiedAt ?? "", a.modifiedAt ?? ""),
+	created: (a, b) => text(b.createdAt ?? "", a.createdAt ?? ""),
+	oldest: (a, b) => text(a.createdAt ?? "\uffff", b.createdAt ?? "\uffff"),
+	unity: (a, b) => text(b.unity, a.unity),
 }
+const ofKind = (kind: string) => (p: ProjectSummary) => kind === "all" || (p.kind ?? "other") === kind
 const POLL = 2000
 
 export function useProjectList(query: Ref<string>, active: () => boolean) {
@@ -21,13 +36,16 @@ export function useProjectList(query: Ref<string>, active: () => boolean) {
 	const problem = ref<string | null>(null)
 	const sort = ref(localStorage.getItem("projectSort") ?? "name")
 	watch(sort, (value) => localStorage.setItem("projectSort", value))
+	const kind = ref(localStorage.getItem("projectKind") ?? "all")
+	watch(kind, (value) => localStorage.setItem("projectKind", value))
 
 	const shown = computed(() => {
 		const words = query.value.toLowerCase().split(/\s+/).filter(Boolean)
 		const order = ORDERS[sort.value] ?? ORDERS.name!
 		return (
 			projects.value
-				?.filter((p) =>
+				?.filter(ofKind(kind.value))
+				.filter((p) =>
 					words.every((word) =>
 						`${p.name} ${p.path} ${p.note} ${p.avatars.join(" ")}`.toLowerCase().includes(word),
 					),
@@ -65,5 +83,5 @@ export function useProjectList(query: Ref<string>, active: () => boolean) {
 		if (result.ok && result.value.count) await read()
 	}
 
-	return { projects, problem, shown, sort, sorts: SORTS, scanning, load, scanAll }
+	return { projects, problem, shown, sort, sorts: SORTS, kind, kinds: KINDS, scanning, load, scanAll }
 }

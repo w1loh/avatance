@@ -9,7 +9,10 @@ const adding = ref(false)
 const path = ref("")
 const busy = ref(false)
 const tab = ref<"list" | "updates">("list")
-const { projects, problem, shown, sort, sorts, scanning, load, scanAll } = useProjectList(query, () => !projectId.value)
+const { projects, problem, shown, sort, sorts, kind, kinds, scanning, load, scanAll } = useProjectList(
+	query,
+	() => !projectId.value,
+)
 const updateCount = computed(() => projects.value?.reduce((n, p) => n + (p.updates ?? 0), 0) ?? 0)
 const tabs = computed(() => [
 	{ label: "一覧", value: "list", icon: "i-lucide-list" },
@@ -38,17 +41,30 @@ async function remove(project: ProjectSummary) {
 	<section v-else class="page">
 		<PageBar>
 			<header class="page-head">
-				<h2>プロジェクト<small v-if="projects">{{ projects.length }}</small></h2>
+				<h2>
+					プロジェクト<small v-if="projects">{{
+						shown.length < projects.length ? `${shown.length} / ${projects.length}` : projects.length
+					}}</small>
+				</h2>
 				<HelpTip
 					text="Unity のプロジェクトに導入済みの商品とバージョンを確認するための画面です。VCC・ALCOM に登録済みのプロジェクトと、Unity で起動中のプロジェクトを表示します。選択すると内容を照合します。プロジェクトの作成とパッケージの管理は VCC または ALCOM で行ってください。"
 				/><span class="spacer" />
+				<SelectField
+					v-if="tab === 'list'"
+					v-model="kind"
+					:items="kinds"
+					icon="i-lucide-filter"
+					variant="ghost"
+					class="w-36"
+					aria-label="種類"
+				/>
 				<SelectField
 					v-if="tab === 'list'"
 					v-model="sort"
 					:items="sorts"
 					icon="i-lucide-arrow-up-down"
 					variant="ghost"
-					class="w-44"
+					class="w-56"
 					aria-label="並び順"
 				/>
 				<UInput
@@ -80,10 +96,10 @@ async function remove(project: ProjectSummary) {
 		<p v-if="problem" class="banner">{{ problem }}</p>
 		<ProjectUpdates v-if="tab === 'updates'" />
 		<p v-else-if="projects && !shown.length" class="empty">
-			{{ query ? "該当するプロジェクトはありません。" : "プロジェクトはありません。" }}
+			{{ query || kind !== "all" ? "該当するプロジェクトはありません。" : "プロジェクトはありません。" }}
 		</p>
 		<ProjectMenu v-else-if="projects" v-slot="{ pick }" :projects="shown" @remove="remove">
-			<table v-columns="'project-list'" class="list" @contextmenu.capture="pick">
+			<table v-columns="'projects'" class="list" @contextmenu.capture="pick">
 				<thead>
 					<tr>
 						<th data-width="44" />
@@ -92,6 +108,7 @@ async function remove(project: ProjectSummary) {
 						<th data-width="140">アバター</th>
 						<th data-width="100">登録済みの商品</th>
 						<th data-width="80">更新</th>
+						<th data-width="110">最終更新</th>
 						<th data-width="110">前回の照合</th>
 						<th data-width="44" />
 					</tr>

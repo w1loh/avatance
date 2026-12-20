@@ -27,6 +27,8 @@ export interface ProjectSummary {
 	alcom: boolean
 	missing: boolean
 	scannedAt: string | null
+	createdAt: string | null
+	modifiedAt: string | null
 	count: number | null
 	updates: number | null
 	avatars: string[]
