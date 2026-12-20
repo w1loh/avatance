@@ -4,13 +4,15 @@ import { onBeforeUnmount, onMounted, ref } from "vue"
 import AlcomFigure from "./AlcomFigure.vue"
 import AppShot from "./AppShot.vue"
 import { plainArt } from "./art"
+import BootLogo from "./BootLogo.vue"
 import CtaButtons from "./CtaButtons.vue"
 import FlowFigure from "./FlowFigure.vue"
 import IndexFigure from "./IndexFigure.vue"
 import IndexSequence from "./IndexSequence.vue"
-import { filters, limits, manages, others, problems, tasks } from "./landing"
+import { adds, manages, others, packages, projects, sets } from "./landing"
 import LogoMark from "./LogoMark.vue"
 import { animate } from "./motion"
+import ProblemList from "./ProblemList.vue"
 import ShotSwitch from "./ShotSwitch.vue"
 import SupportTable from "./SupportTable.vue"
 import UnityFigure from "./UnityFigure.vue"
@@ -61,15 +63,7 @@ onBeforeUnmount(() => stop?.())
 			</div>
 		</section>
 
-		<section id="problems" class="scene problems">
-			<h2>解決する課題</h2>
-			<ul>
-				<li v-for="p in problems" :key="p.link">
-					<p>{{ p.before }}</p>
-					<i aria-hidden="true" /><a :href="withBase(p.link)">{{ p.after }}</a>
-				</li>
-			</ul>
-		</section>
+		<ProblemList />
 
 		<section id="flow" class="scene flow">
 			<h2>購入から導入までの流れ</h2>
@@ -77,27 +71,41 @@ onBeforeUnmount(() => stop?.())
 		</section>
 
 		<ShotSwitch
-			id="search"
-			title="高度なパッケージ検索"
-			label="絞り込みの条件"
-			link="/guide/organize"
-			more="検索と絞り込みの手順"
-			:items="filters"
+			id="add"
+			title="パッケージの追加"
+			label="追加の方法"
+			link="/guide/register"
+			more="素材の登録の手順"
+			:items="adds"
 		>
-			6つの条件を組み合わせて、使用するアバターに対応した素材を絞り込みます。検索語は商品名のほか、ZIP
-			のファイル名とメモも対象です。
+			BOOTH
+			でダウンロードすると拡張が検知し、商品名とショップ名を付けて「未整理」に取り込みます。ファイルやフォルダのドロップ、.avatance
+			による新しいバージョンの自動の取得にも対応しています。
 		</ShotSwitch>
 
 		<ShotSwitch
-			id="organize"
-			title="複数の商品の一括操作"
-			label="一括操作の種類"
-			link="/guide/organize#一括操作"
-			more="一括操作の手順"
-			:items="tasks"
+			id="search"
+			title="高度なパッケージ管理"
+			label="管理の機能"
+			link="/guide/organize"
+			more="整理と検索の手順"
+			:items="packages"
 		>
-			ドラッグ、または Ctrl キーと Shift
-			キーで複数の商品を選択し、まとめて変更します。商品の画像を左の一覧のフォルダやタグにドロップしても分類できます。
+			対応アバター、種類、タグ、利用規約、使っているプロジェクト、ショップ、状態、追加した期間の8つの条件を組み合わせて絞り込みます。検索語は商品名のほか、ZIP
+			のファイル名とメモも対象です。選択した商品はまとめて分類できます。
+		</ShotSwitch>
+
+		<ShotSwitch
+			id="manage"
+			title="プロジェクト管理"
+			label="プロジェクトの一覧の機能"
+			link="/guide/projects"
+			more="プロジェクトの管理の手順"
+			:items="projects"
+		>
+			Unity
+			のプロジェクトを一覧で管理します。お気に入りとメモ、使っているアバター、更新が必要な商品の件数を表示し、「すべて照合」でまとめて照合します。Unity
+			を使っていない間は自動で照合し直します。
 		</ShotSwitch>
 
 		<section id="alcom" class="scene stack">
@@ -126,6 +134,17 @@ onBeforeUnmount(() => stop?.())
 		</section>
 
 		<ShotSwitch
+			id="sets"
+			title="組み合わせをまとめて導入"
+			label="セットの操作"
+			link="/guide/sets"
+			more="セットの使い方"
+			:items="sets"
+		>
+			アバター、衣装、髪型、小物などの組み合わせを「セット」に保存し、プロジェクトにまとめて導入します。導入済みのプロジェクトからそのままセットを作ることもできます。
+		</ShotSwitch>
+
+		<ShotSwitch
 			id="projects"
 			title="導入済みの素材の管理"
 			label="プロジェクトの操作"
@@ -134,9 +153,8 @@ onBeforeUnmount(() => stop?.())
 			:items="manages"
 		>
 			Unity のプロジェクトを照合し、導入済みの商品とバージョンを一覧で表示します。Assets
-			導入した素材の更新、再導入、削除も Avatance で実行します。プロジェクトの変更は自動で照合し直します。
+			導入した素材の更新、再導入、削除も Avatance で実行します。
 		</ShotSwitch>
-
 		<section id="plain" class="scene stack">
 			<div class="copy">
 				<h2>Avatance 形式に未対応の商品も</h2>
@@ -153,8 +171,9 @@ onBeforeUnmount(() => stop?.())
 			<div class="copy">
 				<h2>公開インデックス機能による有料アセットの自動更新</h2>
 				<p>
-					販売者が新しいバージョンの情報を GitHub で公開すると、購入者の Avatance
-					が1日1回自動で確認します。公開する情報は看板、BOOTH
+					販売者が新しいバージョンの情報を公開すると、購入者の Avatance が1日1回自動で確認します。公開先は
+					Avatance から自動で公開できる Cloudflare が標準で、GitHub
+					Pages、Netlify、ロリポップ！デプロイナウも使えます。公開する情報は看板、BOOTH
 					はロッカーに相当します。有料のファイルはロッカーに残り、更新時に購入者のログインで取得しています。
 				</p>
 				<a :href="withBase('/guide/distribution')">配布インデックスの使用方法</a>
@@ -182,19 +201,9 @@ onBeforeUnmount(() => stop?.())
 			</ul>
 		</section>
 
-		<section id="limits" class="scene limits">
-			<h2>対象外の機能</h2>
-			<dl>
-				<div v-for="l in limits" :key="l.title">
-					<dt>{{ l.title }}</dt>
-					<dd>{{ l.text }}</dd>
-				</div>
-			</dl>
-		</section>
-
 		<section id="about" class="scene about">
 			<div class="copy">
-				<LogoMark class="mark" />
+				<LogoMark class="mark still" /><BootLogo class="boot" />
 				<h2>Avatance</h2>
 				<CtaButtons />
 			</div>
@@ -210,7 +219,7 @@ onBeforeUnmount(() => stop?.())
 					</dd>
 				</div>
 				<div>
-					<dt>非公式のアプリ</dt>
+					<dt>免責</dt>
 					<dd>
 						個人が開発している非公式のアプリです。ALCOM、VRChat
 						とは一切関係がありません。VRChat、BOOTH、Unity などの名称は各権利者の商標または登録商標です。
@@ -219,13 +228,17 @@ onBeforeUnmount(() => stop?.())
 				<div>
 					<dt>AI の利用</dt>
 					<dd>
-						このパッケージ管理ツールはAIの支援により構成されています。<br />使用されたワールドは AI Usage
+						このパッケージ管理ツールは AI の支援により構成されています。<br />使用されたワールドは AI Usage
 						にチェックを入れてください。
 					</dd>
 				</div>
 				<div>
 					<dt>ライセンス</dt>
-					<dd>MIT License<a :href="withBase('/reference/about')">免責とライセンス</a></dd>
+					<dd>
+						MIT License<a href="https://mit-license.org/">全文</a
+						><a :href="withBase('/reference/about')">免責とライセンス</a
+						><a href="https://github.com/w1loh/avatance">GitHub</a>
+					</dd>
 				</div>
 				<div>
 					<dt>作者</dt>

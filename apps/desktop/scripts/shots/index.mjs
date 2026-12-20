@@ -173,6 +173,33 @@ const shot = async (name) => {
 	await b.sleep(1100)
 	await save(name)
 }
+const drag = async (type) => {
+	await b.run(
+		`(() => { const data = new DataTransfer(); data.items.add(new File(["x"], "ロングコート_v1.2.zip")); document.querySelector(".window").dispatchEvent(new DragEvent("${type}", { dataTransfer: data, bubbles: true })) })()`,
+	)
+	await b.sleep(400)
+}
+const fromExtension = async (name, data, product) => {
+	const headers = {
+		origin: "chrome-extension://jpjpniionkjdeadbdiopgjabmdmodncf",
+		"content-type": "application/json",
+		"x-avatance-protocol": "1",
+	}
+	const post = async (path, body, token) => {
+		const r = await fetch(O + path, {
+			method: "POST",
+			headers: token ? { ...headers, authorization: `Bearer ${token}` } : headers,
+			body: JSON.stringify(body),
+		})
+		if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`)
+		return r.json()
+	}
+	const { code } = await call("/pair")
+	const { token } = await post("/ext/pair", { code })
+	const path = join(root, "downloads", name)
+	writeFileSync(path, data)
+	await post("/ext/download", { fileId: "9876543", path, product }, token)
+}
 const FIND = `(q => { const [sel, text] = q.split('::'); return [...document.querySelectorAll(sel)].find(e => !text || e.textContent.trim().startsWith(text)) })`
 const ring = async (...qs) => {
 	await b.run(`(() => {
@@ -484,6 +511,9 @@ try {
 	await crop("release", ".modal", { rings: [".modal button::確定"] })
 	await crop("release-files", ".modal .targets", { pad: 18, py: 4 })
 	await closeModal()
+	await drag("dragenter")
+	await shot("add-drop")
+	await drag("dragleave")
 
 	await call("/products/check", { ids: Object.values(ids).slice(0, 6), open: false })
 	await b.click("更新の確認")
@@ -634,6 +664,16 @@ try {
 	await b.click("接続用のコードを表示")
 	await b.sleep(500)
 	await crop("pair-code", ".pref", { w: 780, pad: 16 })
+	await fromExtension("夏服ワンピース_v1.0.zip", await mk("夏服ワンピース", "1.0"), {
+		itemId: "1234570",
+		name: "夏服ワンピース",
+		shop: "ショップF",
+	})
+	await b.click("未整理", "button.justify-between")
+	await b.sleep(800)
+	await crop("add-extension", "main", { h: 420, rings: ["tbody tr::夏服ワンピース"] })
+	await b.click("設定", "button.justify-between")
+	await b.sleep(400)
 	await b.tab("一般")
 	await b.sleep(400)
 	await b.run(

@@ -39,18 +39,10 @@ const SCENES: Record<SectionId, Scene> = {
 	},
 	problems(tl, find, _gsap, wide) {
 		tl.from(find("h2"), lift)
-			.from(find("li p"), { ...lift, stagger: 0.12 }, 0.15)
-			.from(
-				find("li i"),
-				{ [wide ? "scaleX" : "scaleY"]: 0, duration: 0.6, stagger: 0.12, ease: "power2.inOut" },
-				0.8,
-			)
-			.from(
-				find("li a"),
-				{ x: wide ? -32 : 0, opacity: 0, duration: 0.6, stagger: 0.12, ease: "power3.out" },
-				1.15,
-			)
+			.from(find("li"), { ...lift, stagger: 0.08 }, 0.15)
+			.from(find(".stage"), { x: wide ? 32 : 0, opacity: 0, duration: 0.6, ease: "power3.out" }, 0.4)
 	},
+
 	flow(tl, find, _gsap, wide) {
 		tl.from(find("h2"), lift)
 		const arrows = find(".flow-arrow")
@@ -66,9 +58,11 @@ const SCENES: Record<SectionId, Scene> = {
 				).from(arrow.querySelector("span")!, { opacity: 0, duration: 0.25 }, at + 0.6)
 		})
 	},
+	add: pictured,
 	search: pictured,
-	organize: pictured,
+	manage: pictured,
 	projects: pictured,
+	sets: pictured,
 	alcom(tl, find) {
 		tl.from(find(".copy > *"), lift)
 			.from(
@@ -130,9 +124,6 @@ const SCENES: Record<SectionId, Scene> = {
 	},
 	others(tl, find) {
 		tl.from(find("h2"), lift).from(find("li"), { ...lift, stagger: 0.12 }, 0.15)
-	},
-	limits(tl, find) {
-		tl.from(find("h2"), lift).from(find("dl > div"), { ...lift, stagger: 0.14 }, 0.15)
 	},
 	about(tl, find) {
 		tl.from(find(".copy > *"), lift).from(find("dl > div"), { ...lift, stagger: 0.1 }, 0.2)
