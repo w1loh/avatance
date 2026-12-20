@@ -56,35 +56,40 @@ unsafe extern "system" fn callback(
     _: LPARAM,
     data: isize,
 ) -> HRESULT {
-    let view = &*(data as *const Mutex<View>);
-    let mut view = view.lock().unwrap();
     if message == TDN_CREATED as u32 {
         marquee(hwnd, true);
-        view.marquee = true;
+        return S_OK;
     }
     if message != TDN_TIMER as u32 {
         return S_OK;
     }
-    if view.finished {
+    let (finished, update) = {
+        let mut view = (*(data as *const Mutex<View>)).lock().unwrap();
+        let update = (view.shown != view.revision).then(|| {
+            view.shown = view.revision;
+            let toggle = view.marquee != view.percent.is_none();
+            view.marquee = view.percent.is_none();
+            (wide(&view.text), view.percent, toggle)
+        });
+        (view.finished, update)
+    };
+    if finished {
         SendMessageW(hwnd, TDM_CLICK_BUTTON as u32, IDCANCEL as WPARAM, 0);
         return S_OK;
     }
-    if view.shown == view.revision {
+    let Some((text, percent, toggle)) = update else {
         return S_OK;
-    }
-    view.shown = view.revision;
-    let text = wide(&view.text);
+    };
     SendMessageW(
         hwnd,
         TDM_SET_ELEMENT_TEXT as u32,
         TDE_CONTENT as WPARAM,
         text.as_ptr() as LPARAM,
     );
-    if view.marquee != view.percent.is_none() {
-        view.marquee = view.percent.is_none();
-        marquee(hwnd, view.marquee);
+    if toggle {
+        marquee(hwnd, percent.is_none());
     }
-    if let Some(percent) = view.percent {
+    if let Some(percent) = percent {
         SendMessageW(
             hwnd,
             TDM_SET_PROGRESS_BAR_POS as u32,
@@ -101,6 +106,7 @@ pub fn progress<T: Send + 'static>(
 ) -> Option<Result<T, String>> {
     let status = Status(Arc::new(Mutex::new(View {
         text: text.to_owned(),
+        marquee: true,
         ..Default::default()
     })));
     let result = Arc::new(Mutex::new(None));
