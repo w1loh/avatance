@@ -37,9 +37,10 @@ const owner = computed(() => product(props.file.suggestion.productId))
 				<UTooltip
 					v-if="file.suggestion.booth"
 					text="この商品のファイルを未整理から除外し、今後ダウンロードを検知しても登録しません。VRChat 以外の商品などに使用します。"
-					><UButton icon="i-lucide-ban" @click="exclude(file.suggestion.booth.itemId, file.suggestion.name)"
-						>除外</UButton
-					></UTooltip
+					><UButton
+						icon="i-lucide-ban"
+						aria-label="除外"
+						@click="exclude(file.suggestion.booth.itemId, file.suggestion.name)" /></UTooltip
 				><UButton icon="i-lucide-package-plus" @click="releaseRequest = { hashes: [file.hash] }"
 					>リリースを作成</UButton
 				>
