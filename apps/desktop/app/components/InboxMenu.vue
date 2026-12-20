@@ -9,7 +9,7 @@ const { deleteFiles, exclude } = useProductActions()
 function items(hash: string): ContextMenuItem[][] {
 	const file = props.files.find((f) => f.hash === hash)
 	if (!file) return []
-	const hashes = props.marked.includes(hash) && props.marked.length > 1 ? [...props.marked] : [hash]
+	const hashes = markedOr(hash, props.marked)
 	const booth = hashes.length === 1 ? file.suggestion.booth : null
 	return [
 		hashes.length === 1

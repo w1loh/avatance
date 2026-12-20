@@ -10,7 +10,8 @@ function usage(kind: Kind | "avatars", key: string) {
 
 async function renameLabel(kind: Kind, item: Definition, value: string) {
 	const next = value.trim()
-	if (!next || next === item.name) return false
+	if (!next) return false
+	if (next === item.name) return true
 	const done = await useNotice().attempt(
 		() => api("PATCH", `/${kind}/${item.id}`, { name: next }),
 		"名前を変更しました。",

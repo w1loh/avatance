@@ -165,6 +165,12 @@ function matches(p: ProductSummary, except?: Facet | "category"): boolean {
 	return words.value.every((word) => text.includes(word.text) !== word.not)
 }
 
+function toggle(facet: Facet, value: string) {
+	const on = filters[facet].includes(value)
+	const rest = modes[facet] === "all" ? filters[facet].filter((v) => !v === !value) : filters[facet]
+	filters[facet] = on ? filters[facet].filter((v) => v !== value) : [...rest, value]
+}
+
 export function useFilters() {
 	return {
 		filters,
@@ -179,10 +185,11 @@ export function useFilters() {
 		indexStates,
 		categoryNames,
 		avatarAliases,
-		toggle(facet: Facet, value: string) {
-			const on = filters[facet].includes(value)
-			const rest = modes[facet] === "all" ? filters[facet].filter((v) => !v === !value) : filters[facet]
-			filters[facet] = on ? filters[facet].filter((v) => v !== value) : [...rest, value]
+		toggle,
+		narrow(facet: Facet, value: string) {
+			toggle(facet, value)
+			const { view, go } = useNav()
+			if (view.value !== "all") go("all")
 		},
 		clear() {
 			Object.assign(filters, empty())

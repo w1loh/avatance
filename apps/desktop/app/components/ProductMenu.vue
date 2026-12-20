@@ -10,7 +10,7 @@ const targets = shallowRef<string[]>([])
 const { sets, links, moves, kinds, naming, createSet } = useProductMenus(() => targets.value)
 
 function items(id: string): ContextMenuItem[][] {
-	const ids = props.marked.includes(id) && props.marked.length > 1 ? [...props.marked] : [id]
+	const ids = markedOr(id, props.marked)
 	targets.value = ids
 	const one = ids.length === 1 ? product(id) : undefined
 	const head: ContextMenuItem[] = one

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { ContextMenuItem } from "@nuxt/ui"
-import { FAVORITES, type Avatar, type Definition, type Folder } from "~~/shared/types"
+import { FAVORITES, type Folder } from "~~/shared/types"
 
 const emit = defineEmits<{ edit: [folder: Omit<Folder, "id"> & { id?: string }]; remove: [folder: Folder] }>()
 const { state } = useSync()
 const { go, openSet } = useNav()
-const { filters, toggle } = useFilters()
+const { filters, narrow } = useFilters()
 const sets = useSets()
 const { renameLabel, removeLabel, saveAvatar, removeAvatar } = useLabels()
 type Renaming = { title: string; name: string; save: (name: string) => Promise<boolean> }
@@ -50,13 +50,10 @@ function setItems(id: string, name: string): ContextMenuItem[][] {
 }
 function facetItems(facet: "avatars" | "tags", name: string): ContextMenuItem[][] {
 	const filtered = filters[facet].includes(name)
-	const narrow: ContextMenuItem = {
+	const filter: ContextMenuItem = {
 		label: filtered ? "絞り込みを解除" : "絞り込む",
 		icon: filtered ? "i-lucide-funnel-x" : "i-lucide-funnel",
-		onSelect: () => {
-			toggle(facet, name)
-			go("all")
-		},
+		onSelect: () => narrow(facet, name),
 	}
 	const rename = (title: string, save: Renaming["save"]): ContextMenuItem => ({
 		label: "名前を変更",
@@ -64,10 +61,10 @@ function facetItems(facet: "avatars" | "tags", name: string): ContextMenuItem[][
 		onSelect: () => (renaming.value = { title, name, save }),
 	})
 	if (facet === "tags") {
-		const tag = state.value!.tags.find((t) => t.name === name) as Definition | undefined
-		if (!tag) return [[narrow]]
+		const tag = state.value!.tags.find((t) => t.name === name)
+		if (!tag) return [[filter]]
 		return [
-			[narrow, rename("タグの名前を変更", (next) => renameLabel("tags", tag, next))],
+			[filter, rename("タグの名前を変更", (next) => renameLabel("tags", tag, next))],
 			[
 				{
 					label: "タグを削除",
@@ -78,10 +75,10 @@ function facetItems(facet: "avatars" | "tags", name: string): ContextMenuItem[][
 			],
 		]
 	}
-	const avatar = state.value!.avatars.find((a) => a.name === name) as Avatar | undefined
-	if (!avatar) return [[narrow]]
+	const avatar = state.value!.avatars.find((a) => a.name === name)
+	if (!avatar) return [[filter]]
 	return [
-		[narrow, rename("アバターの名前を変更", (next) => saveAvatar(avatar, next, avatar.aliases))],
+		[filter, rename("アバターの名前を変更", (next) => saveAvatar(avatar, next, avatar.aliases))],
 		[{ label: "辞書から削除", icon: "i-lucide-trash-2", color: "error", onSelect: () => removeAvatar(avatar) }],
 	]
 }
