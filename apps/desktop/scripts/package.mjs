@@ -1,23 +1,46 @@
-import { execSync } from "node:child_process"
-import { cpSync, mkdirSync, rmSync } from "node:fs"
+import { execFileSync, execSync } from "node:child_process"
+import { createHash } from "node:crypto"
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
 const root = join(import.meta.dirname, "..")
 const tauri = join(root, "src-tauri")
 const resources = join(tauri, "resources")
-const BUN = "1.5.0"
-const version = execSync("bun --version", { encoding: "utf8" }).trim()
-if (version !== BUN) throw new Error(`Bun ${BUN} が必要です（${version}）。`)
+const BUN = {
+	version: "1.5.0",
+	name: "bun-windows-x64-baseline",
+	sha256: "b6f2774ac46a886adfc51882b1246fb2bc7ea54eda23de045877c09c65990238",
+}
+const archive = join(tauri, "target", `${BUN.name}-${BUN.version}.zip`)
+const runtime = join(tauri, "target", `${BUN.name}-${BUN.version}`, BUN.name, "bun.exe")
+const verified = (data) => createHash("sha256").update(data).digest("hex") === BUN.sha256
+if (!existsSync(archive) || !verified(readFileSync(archive))) {
+	const response = await fetch(`https://github.com/oven-sh/bun/releases/download/bun-v${BUN.version}/${BUN.name}.zip`)
+	const data = Buffer.from(await response.arrayBuffer())
+	if (!response.ok || !verified(data)) throw new Error("Bun の取得に失敗しました。")
+	mkdirSync(join(tauri, "target"), { recursive: true })
+	writeFileSync(archive, data)
+	rmSync(join(runtime, "..", ".."), { recursive: true, force: true })
+}
+if (!existsSync(runtime)) {
+	mkdirSync(join(runtime, "..", ".."), { recursive: true })
+	execFileSync(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), [
+		"-xf",
+		archive,
+		"-C",
+		join(runtime, "..", ".."),
+	])
+}
 const pnpm = (args) => execSync(`pnpm ${args}`, { cwd: root, stdio: "inherit" })
 
-process.env.AVATANCE_BUN_VERSION = BUN
+process.env.AVATANCE_BUN_VERSION = BUN.version
 pnpm("build")
 pnpm("--filter @avatance/extension build")
 
 rmSync(resources, { recursive: true, force: true })
 mkdirSync(resources, { recursive: true })
-execSync(`bun compile scripts/start.mjs --trim --outfile ${join(resources, "avatance-server.exe")}`, {
+execFileSync(runtime, ["compile", "scripts/start.mjs", "--trim", "--outfile", join(resources, "avatance-server.exe")], {
 	cwd: root,
 	stdio: "inherit",
 })

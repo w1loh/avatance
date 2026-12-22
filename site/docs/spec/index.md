@@ -17,7 +17,7 @@ flowchart TD
 		E -->|/ext| N
 		L[VCC・ALCOM] -->|/vpm| N
 		subgraph APP[Avatance]
-			T["画面<br>Tauri と WebView2"] -->|/api| N["サーバー<br>Node.js と Nitro"]
+			T["画面<br>Tauri と WebView2"] -->|/api| N["サーバー<br>Bun と Nitro"]
 			N --> D[("library.sqlite<br>と素材")]
 		end
 		N -->|照合と導入| PJ[Unity のプロジェクト]
@@ -28,16 +28,16 @@ flowchart TD
 | 要素 | 技術 | 役割 |
 |---|---|---|
 | 画面 | Tauri 2、Vue 3、Nuxt 4 | 窓、常駐、`.avatance` の関連付け、商品の操作 |
-| サーバー | Node.js 26、Nitro | 保管、変換、署名、検証、VCC・ALCOM への提供 |
+| サーバー | Bun 1.5、Nitro | 保管、変換、署名、検証、VCC・ALCOM への提供 |
 | データベース | SQLite（`node:sqlite`） | 商品、リリース、設定の記録 |
 | 拡張 | WXT、Manifest V3 | BOOTH のダウンロードと商品情報の検知 |
 
-Node.js はインストーラーに同梱しています。インストール済みの Node.js は使用していません。
+サーバーは Bun で事前にコンパイルした1つの実行ファイルとして同梱しています。インストール済みの Bun や Node.js は使用していません。
 
 ## 起動の順序
 
 1. Avatance を起動すると、画面が起動ごとに異なる32バイトの乱数を生成します。起動中の場合は既存の画面を前面に表示します。
-2. 同梱の Node.js でサーバーを起動し、乱数を環境変数で渡します。
+2. 同梱のサーバーの実行ファイルを起動し、乱数を環境変数で渡します。
 3. サーバーは `127.0.0.1:47610` で接続を受け付けます。
 4. 画面は乱数を `/auth` に送信し、以後の操作に使用する Cookie を受け取ります。
 
