@@ -725,6 +725,14 @@ it("フィンガープリントからは中身を持たない値を判定でき�
 	expect(misses.length).toBeLessThan(20)
 })
 
+it("フィンガープリントの形式は配布済みのものと同じ", () => {
+	const assets = [
+		{ guid: "a".repeat(32), sha256: sha256("1") },
+		{ guid: "b".repeat(32), sha256: sha256("2") },
+	]
+	expect(buildFingerprint("com.shop.outfit", assets)).toEqual({ count: 2, hashes: 8, data: "RikngpHg7lg=" })
+})
+
 it("Assets の商品に必要なパッケージの不足を示す", async () => {
 	const root = join(dir, "p")
 	settings([root])
