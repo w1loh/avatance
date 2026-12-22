@@ -23,10 +23,17 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm exec oxlint apps site/docs/.vitepress packages scripts
       - run: pnpm exec oxfmt --check apps site
       - run: pnpm --filter @avatance/desktop build
-      - run: pnpm test
+      - run: bun --bun vitest run
+      - run: bun compile apps/desktop/scripts/start.mjs --trim --outfile apps/desktop/.output/avatance-server.exe
+      - run: pnpm --filter @avatance/desktop exec vitest run test/http.test.ts
+        env:
+          AVATANCE_SERVER_BIN: ${{ github.workspace }}/apps/desktop/.output/avatance-server.exe
       - run: cargo test --manifest-path apps/setup/Cargo.toml

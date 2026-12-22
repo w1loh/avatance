@@ -4,12 +4,12 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"dev": "nuxt dev --host 127.0.0.1 --port 47610",
-		"build": "nuxt build",
-		"start": "node scripts/start.mjs",
+		"dev": "bun --bun nuxt dev --host 127.0.0.1 --port 47610",
+		"build": "bun --bun nuxt build",
+		"start": "bun scripts/start.mjs",
 		"typecheck": "nuxt typecheck",
-		"package": "node scripts/package.mjs",
-		"shots": "node scripts/shots/index.mjs"
+		"package": "bun scripts/package.mjs",
+		"shots": "bun scripts/shots/index.mjs"
 	},
 	"dependencies": {
 		"@avatance/shared": "workspace:*",

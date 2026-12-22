@@ -20,7 +20,7 @@ BOOTH、VRChat、ALCOM の公式製品ではありません。
 
 ### 1. アプリ
 
-開発版の起動には Node.js 24 以降と pnpm が必要です。
+開発版の起動には Bun 1.5、Node.js 24 以降、pnpm が必要です。サーバーは Bun で動作し、Node.js は pnpm やテストなどの開発用の道具だけに使用します。
 
 ```
 pnpm install

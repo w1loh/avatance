@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process"
+import { execFileSync, execSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
@@ -7,33 +7,46 @@ import { join } from "node:path"
 const root = join(import.meta.dirname, "..")
 const tauri = join(root, "src-tauri")
 const resources = join(tauri, "resources")
-const NODE = { version: "26.15.1", sha256: "b1ace379282a421fdd144e7b4b6870bec23daba268f8919e3405b307d7c5500e" }
-const runtime = join(tauri, "target", `node-${NODE.version}.exe`)
-const verified = (data) => createHash("sha256").update(data).digest("hex") === NODE.sha256
-if (!existsSync(runtime) || !verified(readFileSync(runtime))) {
-	const response = await fetch(`https://nodejs.org/dist/v${NODE.version}/win-x64/node.exe`)
+const BUN = {
+	version: "1.5.0",
+	name: "bun-windows-x64-baseline",
+	sha256: "b6f2774ac46a886adfc51882b1246fb2bc7ea54eda23de045877c09c65990238",
+}
+const archive = join(tauri, "target", `${BUN.name}-${BUN.version}.zip`)
+const runtime = join(tauri, "target", `${BUN.name}-${BUN.version}`, BUN.name, "bun.exe")
+const verified = (data) => createHash("sha256").update(data).digest("hex") === BUN.sha256
+if (!existsSync(archive) || !verified(readFileSync(archive))) {
+	const response = await fetch(`https://github.com/oven-sh/bun/releases/download/bun-v${BUN.version}/${BUN.name}.zip`)
 	const data = Buffer.from(await response.arrayBuffer())
-	if (!response.ok || !verified(data)) throw new Error("Node.js の取得に失敗しました。")
+	if (!response.ok || !verified(data)) throw new Error("Bun の取得に失敗しました。")
 	mkdirSync(join(tauri, "target"), { recursive: true })
-	writeFileSync(runtime, data)
+	writeFileSync(archive, data)
+	rmSync(join(runtime, "..", ".."), { recursive: true, force: true })
+}
+if (!existsSync(runtime)) {
+	mkdirSync(join(runtime, "..", ".."), { recursive: true })
+	execFileSync(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), [
+		"-xf",
+		archive,
+		"-C",
+		join(runtime, "..", ".."),
+	])
 }
 const pnpm = (args) => execSync(`pnpm ${args}`, { cwd: root, stdio: "inherit" })
 
-process.env.AVATANCE_NODE_VERSION = NODE.version
+process.env.AVATANCE_BUN_VERSION = BUN.version
 pnpm("build")
 pnpm("--filter @avatance/extension build")
 
 rmSync(resources, { recursive: true, force: true })
-mkdirSync(join(resources, "app", "scripts"), { recursive: true })
-cpSync(join(root, ".output"), join(resources, "app", ".output"), {
-	recursive: true,
-	dereference: true,
-	filter: (path) => !path.endsWith(".map") && !path.endsWith("nitro.json"),
+mkdirSync(resources, { recursive: true })
+execFileSync(runtime, ["compile", "scripts/start.mjs", "--trim", "--outfile", join(resources, "avatance-server.exe")], {
+	cwd: root,
+	stdio: "inherit",
 })
-cpSync(join(root, "scripts", "start.mjs"), join(resources, "app", "scripts", "start.mjs"))
+cpSync(join(root, ".output", "licenses.json"), join(resources, "licenses.json"))
 cpSync(join(root, "..", "extension", ".output", "chrome-mv3"), join(resources, "extension"), { recursive: true })
-cpSync(runtime, join(resources, "node.exe"))
-cpSync(join(root, "licenses", "node.txt"), join(resources, "node-LICENSE.txt"))
+cpSync(join(root, "licenses", "bun.txt"), join(resources, "bun-LICENSE.txt"))
 
 if (process.argv.includes("--resources-only")) process.exit(0)
 

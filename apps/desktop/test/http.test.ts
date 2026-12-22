@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process"
+import { spawn, type ChildProcess, type StdioOptions } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { request } from "node:http"
 import { join } from "node:path"
@@ -12,6 +12,12 @@ const ROOT = join(import.meta.dirname, "..")
 const PORT = 47699
 const ORIGIN = `http://127.0.0.1:${PORT}`
 const EXT = `chrome-extension://${EXTENSION_IDS[0]}`
+const BIN = process.env.AVATANCE_SERVER_BIN
+const launch = (env: Record<string, string>, stdio: StdioOptions) =>
+	spawn(BIN ?? process.execPath, BIN ? [] : [join(ROOT, "scripts/start.mjs")], {
+		env: { ...process.env, AVATANCE_LICENSES: join(ROOT, ".output/licenses.json"), AVATANCE_NO_OPEN: "1", ...env },
+		stdio,
+	})
 
 interface Reply {
 	status: number
@@ -54,18 +60,16 @@ describe.skipIf(!existsSync(join(ROOT, ".output/server/index.mjs")))("サーバ�
 
 	beforeAll(async () => {
 		dir = tempDir()
-		server = spawn(process.execPath, [join(ROOT, "scripts/start.mjs")], {
-			env: {
-				...process.env,
+		server = launch(
+			{
 				NITRO_PORT: String(PORT),
 				AVATANCE_DATA_DIR: join(dir, "data"),
 				AVATANCE_ALCOM_DIR: join(dir, "alcom"),
 				AVATANCE_UI_TOKEN: "ui-token",
-				AVATANCE_NO_OPEN: "1",
 				AVATANCE_DOWNLOADS_DIR: join(dir, "downloads"),
 			},
-			stdio: "ignore",
-		})
+			"ignore",
+		)
 		for (let i = 0; i < 100; i++) {
 			const reply = await call("GET", "/auth?token=ui-token").catch(() => null)
 			if (reply) {
@@ -135,17 +139,15 @@ describe.skipIf(!existsSync(join(ROOT, ".output/server/index.mjs")))("サーバ�
 	})
 	it("使用中のポートでは起動せず、待ち受けの開始を知らせる", async () => {
 		const run = (port: number) => {
-			const child = spawn(process.execPath, [join(ROOT, "scripts/start.mjs")], {
-				env: {
-					...process.env,
+			const child = launch(
+				{
 					NITRO_PORT: String(port),
 					AVATANCE_DATA_DIR: join(dir, "other"),
 					AVATANCE_ALCOM_DIR: join(dir, "alcom"),
 					AVATANCE_PARENT: "1",
-					AVATANCE_NO_OPEN: "1",
 				},
-				stdio: ["pipe", "pipe", "ignore"],
-			})
+				["pipe", "pipe", "ignore"],
+			)
 			let text = ""
 			child.stdout.on("data", (data) => (text += data))
 			return {
