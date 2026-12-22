@@ -92,12 +92,12 @@ export default defineNuxtModule({
 						.trim()
 				add(
 					{
-						name: "Node.js",
-						version: process.env.AVATANCE_NODE_VERSION ?? process.versions.node,
-						license: "MIT ほか",
-						url: "https://nodejs.org",
+						name: "Bun",
+						version: process.env.AVATANCE_BUN_VERSION ?? process.versions.bun ?? "",
+						license: "MIT ほか、JavaScriptCore は LGPL-2",
+						url: "https://bun.com",
 					},
-					own("node"),
+					own("bun"),
 				)
 
 				for (const dir of dirs) {

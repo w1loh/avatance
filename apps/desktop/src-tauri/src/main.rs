@@ -46,15 +46,14 @@ fn plain_path(path: PathBuf) -> PathBuf {
 
 fn start_server(app: &AppHandle, token: &str) -> std::io::Result<Child> {
     let dir = plain_path(app.path().resource_dir().map_err(std::io::Error::other)?);
-    let mut command = Command::new(dir.join("node.exe"));
+    let mut command = Command::new(dir.join("avatance-server.exe"));
     command
         .current_dir(&dir)
-        .arg(dir.join("app").join("scripts").join("start.mjs"))
+        .env("AVATANCE_LICENSES", dir.join("licenses.json"))
         .env("AVATANCE_UI_TOKEN", token)
         .env("AVATANCE_APP_ID", &app.config().identifier)
         .env("AVATANCE_EXTENSION_DIR", dir.join("extension"))
         .env("AVATANCE_PARENT", "1")
-        .env("NODE_NO_WARNINGS", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());

@@ -30,8 +30,7 @@ const root = mkdtempSync(join(tmpdir(), "avatance-shots-"))
 const dataDir = join(root, "data")
 const alcomDir = join(root, "alcom")
 for (const d of [dataDir, alcomDir, join(root, "downloads")]) mkdirSync(d, { recursive: true })
-const bundledNode = join(app, "src-tauri/resources/node.exe")
-const server = spawn(existsSync(bundledNode) ? bundledNode : process.execPath, [".output/server/index.mjs"], {
+const server = spawn(process.execPath, [".output/server/index.mjs"], {
 	cwd: app,
 	stdio: "ignore",
 	env: {

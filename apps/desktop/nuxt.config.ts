@@ -62,7 +62,7 @@ export default defineNuxtConfig({
 			link: [{ rel: "icon", type: "image/svg+xml", href: "/icon.svg" }],
 		},
 	},
-	nitro: { preset: "node-server", sourceMap: false },
+	nitro: { preset: "node-server", sourceMap: false, serveStatic: "inline" },
 	routeRules: { "/**": { headers: { "cache-control": "no-cache" } } },
 	build: { transpile: ["@avatance/shared"] },
 	typescript: { strict: true },
