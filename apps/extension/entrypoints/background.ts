@@ -2,27 +2,65 @@ import {
 	parseDownloadUrl,
 	parseFileUrl,
 	type DetailsResponse,
+	type DownloadResponse,
+	type ItemsResponse,
 	type LibraryResponse,
 	type PairResponse,
-	type Wanted,
 } from "@avatance/shared"
-import { callApp, callPaired } from "../lib/app"
+import { callApp, callPaired, isUnreachable } from "../lib/app"
 import { learn, remember, rememberItem } from "../lib/cache"
+import { unsortedHashes, viewOf } from "../lib/cards"
+import {
+	type CardBase,
+	closeCard,
+	findCard,
+	openCard,
+	push,
+	startFile,
+	tabFor,
+	trimGroup,
+	updateFile,
+} from "../lib/deck"
 import type { Message, Reply, Status } from "../lib/messages"
 import { TONES } from "../lib/palette"
-import { Queue } from "../lib/queue"
+import { isFinal, Queue } from "../lib/queue"
 import { load, save } from "../lib/storage"
 import { supply } from "../lib/supply"
 
 const RETRY = "retry"
 const POPUP_ONLY = new Set<Message["type"]>(["pair", "status"])
+const TAB_ONLY = new Set<Message["type"]>(["group", "trim", "reveal", "launch", "open"])
+const GROUP_LIMIT = 20
+const LAUNCH_WAIT = 60_000
+
+const baseName = (path: string) => path.split(/[\\/]/).pop() ?? ""
+
+async function cardFor(fileId: string, referrer: string): Promise<CardBase | null> {
+	const product = (await load("files"))[fileId] ?? null
+	const tabId = await tabFor(referrer, product?.itemId ?? null)
+	if (tabId === null) return null
+	const image = product ? ((await load("items"))[product.itemId]?.image ?? null) : null
+	return { key: product?.itemId ?? `file:${fileId}`, tabId, product, image, group: null }
+}
 
 export default defineBackground(() => {
 	void browser.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })
 
 	const queue = new Queue({ get: () => load("pending"), set: (pending) => save({ pending }) }, async (item) => {
-		const { wanted } = await callPaired<{ wanted?: Wanted[] }>("download", item)
-		await supply(wanted, true)
+		try {
+			const result = await callPaired<DownloadResponse>("download", item)
+			await updateFile(item.fileId, {
+				step: result.ignored ? "ignored" : (result.state ?? "saved"),
+				...(result.file ? { hash: result.file.hash } : {}),
+			})
+			await supply(result.wanted, true)
+		} catch (error) {
+			await updateFile(
+				item.fileId,
+				isFinal(error) ? { step: "failed", error: (error as Error).message } : { step: "waiting" },
+			)
+			throw error
+		}
 	})
 
 	async function flush() {
@@ -43,6 +81,13 @@ export default defineBackground(() => {
 	})
 	browser.runtime.onStartup.addListener(() => void flush())
 
+	browser.downloads.onCreated.addListener(async (item) => {
+		const fileId = parseDownloadUrl(item.url)
+		if (!fileId) return
+		const card = await startFile(fileId, await cardFor(fileId, item.referrer))
+		if (card?.group?.includes(fileId)) await push(card.tabId, { type: "started", fileId })
+	})
+
 	browser.downloads.onChanged.addListener(async (delta) => {
 		if (delta.state?.current !== "complete") return
 		const [item] = await browser.downloads.search({ id: delta.id })
@@ -51,9 +96,32 @@ export default defineBackground(() => {
 		const itemId = parseFileUrl(item.finalUrl ?? "", fileId)
 		const known = (await load("files"))[fileId]
 		const product = itemId && known?.itemId !== itemId ? await learn(itemId, [fileId]) : known
+		await updateFile(fileId, { step: "sending", name: baseName(item.filename) })
 		await queue.add({ fileId, path: item.filename, ...(product ? { product } : {}) })
 		await flush()
 	})
+
+	async function reach(path: string, body: unknown): Promise<boolean> {
+		try {
+			await callPaired(path, body)
+			return true
+		} catch (error) {
+			if (isUnreachable(error)) return false
+			throw error
+		}
+	}
+
+	async function waitForApp(): Promise<boolean> {
+		const limit = Date.now() + LAUNCH_WAIT
+		while (Date.now() < limit) {
+			if (await reach("ping", {})) {
+				await flush()
+				return true
+			}
+			await new Promise((resolve) => setTimeout(resolve, 1000))
+		}
+		return false
+	}
 
 	async function status(): Promise<Status> {
 		const paired = !!(await load("token"))
@@ -72,7 +140,7 @@ export default defineBackground(() => {
 		return { paired, connected, pending: (await load("pending")).length, message }
 	}
 
-	async function answer(message: Message): Promise<unknown> {
+	async function answer(message: Message, tabId: number | undefined): Promise<unknown> {
 		switch (message.type) {
 			case "library": {
 				await remember(message.data.products, message.images)
@@ -95,6 +163,9 @@ export default defineBackground(() => {
 				void flushPending()
 				return response?.item ?? null
 			}
+			case "items":
+				if (!(await load("token"))) return {}
+				return (await callPaired<ItemsResponse>("items", { itemIds: message.itemIds })).items
 			case "pair": {
 				const { token } = await callApp<PairResponse>("pair", { code: message.code })
 				await save({ token })
@@ -102,12 +173,42 @@ export default defineBackground(() => {
 			}
 			case "status":
 				return status()
+			case "group": {
+				if (tabId === undefined || !message.fileIds.length || message.fileIds.length > GROUP_LIMIT) return null
+				await rememberItem(message.product, message.fileIds, message.image)
+				const { itemId } = message.product
+				await openCard({
+					key: itemId,
+					tabId,
+					product: message.product,
+					image: message.image,
+					group: message.fileIds,
+				})
+				return null
+			}
+			case "trim":
+				if (tabId !== undefined) await trimGroup(message.key, tabId, message.fileIds)
+				return null
+			case "reveal": {
+				const card = await findCard((c) => c.key === message.key && c.tabId === tabId)
+				if (!card) return true
+				const hashes = unsortedHashes(card)
+				if (hashes.length && !(await reach("reveal", { hashes, release: viewOf(card).action === "release" })))
+					return false
+				await closeCard(card.key)
+				return true
+			}
+			case "open":
+				return await reach("reveal", { itemId: message.itemId })
+			case "launch":
+				return await waitForApp()
 		}
 	}
 
 	browser.runtime.onMessage.addListener((message: Message, sender, respond: (reply: Reply<unknown>) => void) => {
-		if (sender.id !== browser.runtime.id || (sender.tab && POPUP_ONLY.has(message.type))) return
-		answer(message).then(
+		if (sender.id !== browser.runtime.id) return
+		if (sender.tab ? POPUP_ONLY.has(message.type) : TAB_ONLY.has(message.type)) return
+		answer(message, sender.tab?.id).then(
 			(data) => respond({ ok: true, data }),
 			(error) => respond({ ok: false, message: (error as Error).message }),
 		)

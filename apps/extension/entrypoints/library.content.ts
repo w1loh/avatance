@@ -1,7 +1,10 @@
 import type { FileState } from "@avatance/shared"
+import { listenCards } from "../lib/card"
+import { chipFor } from "../lib/chip"
 import { ask } from "../lib/messages"
 import { parseLibrary } from "../lib/parse"
-import { label, notify, type Tone } from "../lib/ui"
+import { offerTogether } from "../lib/together"
+import { notify, type Tone } from "../lib/ui"
 
 const STATES: Record<FileState, [string, Tone]> = {
 	owned: ["取得済み", "ok"],
@@ -10,8 +13,9 @@ const STATES: Record<FileState, [string, Tone]> = {
 }
 
 export default defineContentScript({
-	matches: ["https://accounts.booth.pm/library*"],
+	matches: ["https://accounts.booth.pm/library*", "https://accounts.booth.pm/orders/*"],
 	async main() {
+		listenCards()
 		const page = parseLibrary(document)
 		if (page.failed)
 			notify(
@@ -19,11 +23,12 @@ export default defineContentScript({
 				"error",
 			)
 		if (!page.products.length) return
+		offerTogether(page)
 		try {
 			const { files } = await ask({ type: "library", data: { products: page.products }, images: page.images })
 			for (const [fileId, button] of page.buttons) {
 				const state = files[fileId]
-				if (state) button.before(label(...STATES[state]))
+				if (state) chipFor(button).state(...STATES[state])
 			}
 		} catch (error) {
 			notify((error as Error).message, "warn")

@@ -1,5 +1,5 @@
 import { avatarDetector } from "@avatance/shared"
-import type { AppState, Domain, Pulse, Revisions, Waiting } from "~~/shared/types"
+import type { AppState, Domain, Pulse, Reveal, Revisions, Waiting } from "~~/shared/types"
 
 const STATE_DOMAINS: readonly Domain[] = ["library", "indexes", "settings"]
 const INTERVAL = 2000
@@ -7,6 +7,7 @@ const INTERVAL = 2000
 const state = shallowRef<AppState | null>(null)
 const revisions = shallowRef<Revisions | null>(null)
 const waiting = shallowRef<Waiting[]>([])
+const reveal = shallowRef<Reveal | null>(null)
 const offline = ref<string | null>(null)
 const products = computed(() => state.value?.products ?? [])
 const byId = computed(() => new Map(products.value.map((p) => [p.id, p])))
@@ -35,6 +36,7 @@ async function pulse() {
 		const known = state.value?.revisions
 		if (offline.value || !known || STATE_DOMAINS.some((d) => result.revisions[d] !== known[d])) await refresh()
 		else revisions.value = share(revisions.value, result.revisions)
+		if (result.reveal) reveal.value = result.reveal
 	} catch (error) {
 		offline.value = (error as Error).message
 	}
@@ -60,6 +62,7 @@ export const useSync = () => ({
 	state,
 	revisions,
 	waiting,
+	reveal,
 	offline,
 	products,
 	manual,

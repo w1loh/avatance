@@ -20,6 +20,7 @@ import { now } from "../lib/time"
 import { findEditors } from "../lib/unity-editors"
 import { logError } from "./http"
 import { vault } from "./protect"
+import { takeReveal } from "./reveal"
 import { launch, notify, openUrl, unityProjects } from "./windows"
 
 export interface App {
@@ -153,6 +154,7 @@ export function readState(app: App): AppState {
 export const readPulse = ({ lib, delivery }: App): Pulse => ({
 	revisions: lib.revisions(),
 	waiting: delivery.waiting(),
+	reveal: takeReveal(),
 })
 
 const IDLE_LOAD = 0.3

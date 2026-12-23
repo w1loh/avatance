@@ -5,6 +5,16 @@ const { deleteFiles } = useProductActions()
 const { take } = useIntake()
 const inbox = computed(() => state.value!.inbox)
 const { marked, marquee, markedIds, allMarked, mark, toggleAll } = useMarked(() => inbox.value.map((f) => f.hash))
+const { marks } = useReveal()
+watch(
+	marks,
+	(hashes) => {
+		if (!hashes.length) return
+		marked.value = hashes
+		marks.value = []
+	},
+	{ immediate: true },
+)
 const shown = useGradual(() => inbox.value)
 </script>
 
