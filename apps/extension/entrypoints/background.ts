@@ -114,12 +114,9 @@ export default defineBackground(() => {
 	async function waitForApp(): Promise<boolean> {
 		const limit = Date.now() + LAUNCH_WAIT
 		while (Date.now() < limit) {
-			try {
-				await callPaired("ping", {})
+			if (await reach("ping", {})) {
 				await flush()
 				return true
-			} catch (error) {
-				if (!isUnreachable(error)) throw error
 			}
 			await new Promise((resolve) => setTimeout(resolve, 1000))
 		}

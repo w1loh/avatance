@@ -224,7 +224,10 @@ fn wait_for_server(app: AppHandle, token: String, stdout: ChildStdout) {
 fn cards(args: impl IntoIterator<Item = String>) -> Vec<String> {
     args.into_iter()
         .skip(1)
-        .filter(|arg| arg.to_lowercase().ends_with(".avatance"))
+        .filter(|arg| {
+            let lower = arg.to_lowercase();
+            lower.ends_with(".avatance") && !lower.starts_with("avatance:")
+        })
         .collect()
 }
 

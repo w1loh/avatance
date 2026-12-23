@@ -1,6 +1,5 @@
-import { LAUNCH_URL } from "./app"
 import type { CardTone, CardView } from "./cards"
-import { withApp } from "./launch"
+import { launchApp, withApp } from "./launch"
 import { ask, type Push } from "./messages"
 import { applyPalette, FONT_FAMILY } from "./palette"
 import { BRAND, layer, LOGO } from "./ui"
@@ -93,8 +92,7 @@ function create(key: string): HTMLElement {
 		if (cards.get(key)?.view.action === "launch") {
 			main.disabled = true
 			main.textContent = "起動しています"
-			location.href = LAUNCH_URL
-			if (!(await ask({ type: "launch" }).catch(() => false)) && cards.get(key)?.view.action === "launch") {
+			if (!(await launchApp()) && cards.get(key)?.view.action === "launch") {
 				main.disabled = false
 				main.textContent = ACTIONS.launch
 			}
