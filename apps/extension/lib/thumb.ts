@@ -6,7 +6,7 @@ const STYLE = `
 .tag { ${CHIP}; gap: 4px; min-height: 18px; padding: 0 8px 0 6px; font-size: 11px; line-height: 16px; }
 .tag svg { width: 12px; height: 12px; }
 `
-const LABELS: Record<ItemState["state"], [string, Tone]> = { saved: ["取得済み", "ok"], unsorted: ["未整理", "info"] }
+const LABELS: Record<ItemState["state"], [string, Tone]> = { saved: ["保存済み", "ok"], unsorted: ["未整理", "info"] }
 const DEPTH = 5
 const MIN_WIDTH = 100
 const SUMMARY_DEPTH = 3
@@ -38,9 +38,10 @@ export function findThumbs(root: ParentNode): Map<string, HTMLElement[]> {
 		if (seen.has(link)) continue
 		const itemId = parseItemUrl(link.href)
 		if (!itemId) continue
-		seen.add(link)
 		const box = boxOf(link)
-		if (!box || seen.has(box)) continue
+		if (!box) continue
+		seen.add(link)
+		if (seen.has(box)) continue
 		seen.add(box)
 		const summary = summaryOf(box)
 		if (summary) found.set(itemId, [...(found.get(itemId) ?? []), summary])

@@ -165,10 +165,7 @@ export default defineBackground(() => {
 			}
 			case "items":
 				if (!(await load("token"))) return {}
-				return await callPaired<ItemsResponse>("items", { itemIds: message.itemIds }).then(
-					(response) => response.items,
-					() => ({}),
-				)
+				return (await callPaired<ItemsResponse>("items", { itemIds: message.itemIds })).items
 			case "pair": {
 				const { token } = await callApp<PairResponse>("pair", { code: message.code })
 				await save({ token })
