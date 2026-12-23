@@ -8,6 +8,7 @@ const { releaseRequest, batchHashes, installRequest, offerId, registeredId } = u
 const { toast, useNotices } = useNotice()
 const seller = useSeller()
 const { take, receive, uploading } = useIntake()
+watchReveal()
 const docked = computed(
 	() =>
 		(["all", "check"].includes(view.value) && products.value.some((p) => !p.deletedAt)) ||

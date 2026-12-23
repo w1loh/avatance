@@ -1,6 +1,6 @@
 import { readFile, rm, stat } from "node:fs/promises"
 import { basename } from "node:path"
-import { CARD_LIMIT, DownloadRequest } from "@avatance/shared"
+import { CARD_LIMIT, DownloadRequest, type DownloadResponse, type DownloadState } from "@avatance/shared"
 import { readCard } from "../../lib/card"
 import { UserError } from "../../lib/errors"
 import { sha256 } from "../../lib/hash"
@@ -9,7 +9,12 @@ import { isDrivePath } from "../../lib/paths"
 const removable = async (app: ReturnType<typeof useApp>, path: string) =>
 	readSettings(app).moveDownloads && (await inDownloads(path))
 
-export default handle(async (event) => {
+function stateOf({ lib }: ReturnType<typeof useApp>, hash: string, itemId: string | null): DownloadState {
+	if (!lib.files.isUnsorted(hash)) return "saved"
+	return itemId && lib.booth.productOf(itemId) ? "update" : "inbox"
+}
+
+export default handle(async (event): Promise<DownloadResponse> => {
 	checkProtocol(event)
 	const { path, fileId, product } = DownloadRequest.parse(await readJson(event, 64 * 1024))
 	if (!isDrivePath(path)) throw new UserError("保存先の読み取りに失敗しました。")
@@ -36,5 +41,10 @@ export default handle(async (event) => {
 	if (after?.size === info.size && after.mtimeMs === info.mtimeMs && (await removable(app, path)))
 		await rm(path).catch(logError)
 	const itemId = product?.itemId ?? file.boothItemId
-	return { ok: true, wanted: itemId ? lib.booth.wanted([itemId]) : [] }
+	return {
+		ok: true,
+		wanted: itemId ? lib.booth.wanted([itemId]) : [],
+		state: stateOf(app, file.hash, itemId),
+		file: { hash: file.hash, name: file.name },
+	}
 })

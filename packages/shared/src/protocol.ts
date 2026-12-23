@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { BoothId, LIMITS } from "./booth"
+import { Sha256 } from "./signed"
 
 export const PROTOCOL = 1
 export const MIN_PROTOCOL = 1
@@ -54,6 +55,25 @@ export const DownloadRequest = z.object({
 })
 export type DownloadRequest = z.infer<typeof DownloadRequest>
 
+export type DownloadState = "inbox" | "update" | "saved"
+
+export interface DownloadResponse {
+	ok: true
+	ignored?: boolean
+	wanted?: Wanted[]
+	state?: DownloadState
+	file?: { hash: string; name: string }
+}
+
+export const RevealRequest = z.union([
+	z.object({
+		hashes: z.array(Sha256).min(1).max(LIMITS.files),
+		release: z.boolean().default(false),
+	}),
+	z.object({ itemId: BoothId }),
+])
+export type RevealRequest = z.infer<typeof RevealRequest>
+
 export const LibraryRequest = z.object({
 	products: z
 		.array(
@@ -72,6 +92,13 @@ export interface Wanted {
 }
 
 export type ItemState = { state: "saved"; label: string } | { state: "unsorted" }
+
+export const ItemsRequest = z.object({ itemIds: z.array(BoothId).max(LIMITS.products) })
+export type ItemsRequest = z.infer<typeof ItemsRequest>
+
+export interface ItemsResponse {
+	items: Record<string, ItemState>
+}
 
 export type FileState = "owned" | "missing" | "new"
 

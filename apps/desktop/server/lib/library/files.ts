@@ -205,6 +205,10 @@ export class Files {
 		return detect([product.name, ...tags, ...options])
 	}
 
+	isUnsorted(hash: string): boolean {
+		return !!this.lib.one(`SELECT 1 FROM source_files f WHERE f.hash = ? AND ${UNSORTED}`, hash)
+	}
+
 	isIndexed(hash: string): boolean {
 		return !!this.lib.one(`SELECT 1 WHERE ? IN (${INDEXED_HASHES})`, hash)
 	}

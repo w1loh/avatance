@@ -8,6 +8,8 @@ export interface Store {
 
 const FINAL = [400, 404, 413, 415, 422]
 
+export const isFinal = (error: unknown): boolean => error instanceof AppError && FINAL.includes(error.status)
+
 export class Queue {
 	private last: Promise<unknown> = Promise.resolve()
 
@@ -38,7 +40,7 @@ export class Queue {
 					await this.send(item)
 				} catch (error) {
 					errors.push((error as Error).message)
-					if (!(error instanceof AppError) || !FINAL.includes(error.status)) break
+					if (!isFinal(error)) break
 				}
 				items = items.filter((i) => i !== item)
 				await this.store.set(items)

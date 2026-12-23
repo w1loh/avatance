@@ -318,10 +318,24 @@ describe.skipIf(!existsSync(join(ROOT, ".output/server/index.mjs")))("サーバ�
 		const path = join(dir, "downloads", "material.zip")
 		writeFileSync(path, await zip({ "m.unitypackage": await unityPackage({ "Assets/m.mat": "m" }) }))
 		const product = { itemId: "10", name: "素材", shop: "店" }
-		expect((await call("POST", "/ext/download", { body: { fileId: "5", path, product }, headers })).status).toBe(
-			200,
-		)
+		const received = await call("POST", "/ext/download", { body: { fileId: "5", path, product }, headers })
+		expect(received.status).toBe(200)
+		expect(received.json).toMatchObject({ state: "inbox", file: { name: "material.zip" } })
 		expect(existsSync(path)).toBe(false)
+		const hash = received.json.file.hash
+		const reveal = (hashes: string[], release = false) =>
+			call("POST", "/ext/reveal", { body: { hashes, release }, headers })
+		expect((await reveal(["f".repeat(64)])).status).toBe(404)
+		expect((await reveal([hash, "f".repeat(64)], true)).json.hashes).toEqual([hash])
+		expect((await api("GET", "/pulse")).reveal).toEqual({ hashes: [hash], release: true })
+		expect((await call("POST", "/ext/items", { body: { itemIds: ["10", "11", "10"] }, headers })).json).toEqual({
+			items: { 10: { state: "unsorted" } },
+		})
+		expect((await api("GET", "/pulse")).reveal).toBeNull()
+		const open = (itemId: string) => call("POST", "/ext/reveal", { body: { itemId }, headers })
+		expect((await open("99")).status).toBe(404)
+		expect((await open("10")).status).toBe(200)
+		expect((await api("GET", "/pulse")).reveal).toEqual({ hashes: [hash], release: false })
 		await api("POST", "/settings", { moveDownloads: false })
 		const kept = join(dir, "downloads", "kept.zip")
 		writeFileSync(kept, await zip({ "k.unitypackage": await unityPackage({ "Assets/k.mat": "k" }) }))

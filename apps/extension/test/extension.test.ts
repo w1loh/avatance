@@ -2,6 +2,7 @@ import type { DownloadRequest } from "@avatance/shared"
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest"
 import { AppError } from "../lib/app"
+import { type Card, pickTab, viewOf } from "../lib/cards"
 import { readItem } from "../lib/item"
 import { parseDetails, parseFiles, parseItem, parseLibrary } from "../lib/parse"
 import { Queue } from "../lib/queue"
@@ -45,6 +46,32 @@ describe("ライブラリの読み取り", () => {
 			html(`<div class="js-download-button" data-href="https://booth.pm/downloadables/1"></div>`),
 		)
 		expect([page.products.length, page.failed]).toEqual([0, 1])
+	})
+	it("商品ごとのカードの要素を返す", () => {
+		const page = parseLibrary(html(`<main>${card(1, file(10, "a.zip") + file(11, "b.zip"))}</main>`))
+		expect(page.cards.get("1")?.querySelector(".font-bold")?.textContent).toBe("衣装 1")
+		expect(page.buttons.get("11")?.dataset.href).toBe("https://booth.pm/downloadables/11")
+	})
+	it("注文詳細のファイル名とショップを読む", () => {
+		const row = (id: number, name: string) => `<div class="legacy-list-item"><div class="legacy-list-item__center">
+		  <div>${name}</div><div class="flex"><div><div class="js-download-button" data-href="https://booth.pm/downloadables/${id}"><button>ダウンロード</button></div></div></div></div></div>`
+		const page = parseLibrary(
+			html(`<div class="l-order-detail-by-shop"><b><a class="nav" href="https://shop.booth.pm/">店</a></b>
+			<div class="sheet"><a href="https://shop.booth.pm/items/3"><img src="https://booth.pximg.net/c/72x72/3.jpg"></a>
+			<div class="text-14"><b><a class="nav" href="https://shop.booth.pm/items/3">衣装 3</a></b></div>
+			<div class="list">${row(30, "a.zip")}${row(31, "b.zip")}</div></div></div>`),
+		)
+		expect(page.products).toEqual([
+			{
+				itemId: "3",
+				name: "衣装 3",
+				shop: "店",
+				files: [
+					{ fileId: "30", name: "a.zip" },
+					{ fileId: "31", name: "b.zip" },
+				],
+			},
+		])
 	})
 	it("BOOTH 以外のリンクを無視する", () => {
 		expect(
@@ -149,5 +176,76 @@ describe("未送信の保管", () => {
 		})
 		await queue.add(item("1"))
 		expect((await queue.flush()).left).toBe(1)
+	})
+})
+
+describe("ダウンロードのカード", () => {
+	const base: Card = {
+		key: "1",
+		tabId: 3,
+		product: { itemId: "1", name: "ロングコート", shop: "店" },
+		image: null,
+		files: [],
+		group: null,
+		at: 0,
+	}
+	const hash = (n: number) => String(n).repeat(64)
+
+	it("受け取り中から未整理への追加までを表す", () => {
+		const downloading = viewOf({ ...base, files: [{ fileId: "10", name: "", step: "downloading" }] })
+		expect([downloading.tone, downloading.title, downloading.files]).toEqual([
+			"busy",
+			"ロングコートをダウンロードしています",
+			[],
+		])
+		const done = viewOf({ ...base, files: [{ fileId: "10", name: "a.zip", step: "inbox", hash: hash(1) }] })
+		expect(done).toMatchObject({
+			tone: "done",
+			title: "1 件を未整理に追加しました",
+			action: "reveal",
+			files: ["a.zip"],
+		})
+		expect(viewOf({ ...base, files: [{ fileId: "10", name: "a.zip", step: "update", hash: hash(1) }] }).title).toBe(
+			"ロングコートの新しいバージョンです",
+		)
+	})
+	it("まとめたダウンロードは全件が届くまで待ち、届いたら1つのリリースにする", () => {
+		const group = { ...base, group: ["10", "11"] }
+		const one = viewOf({ ...group, files: [{ fileId: "10", name: "a.zip", step: "inbox", hash: hash(1) }] })
+		expect([one.tone, one.detail]).toEqual(["busy", "1 / 2 件を受け取りました"])
+		const extra = viewOf({
+			...group,
+			files: [
+				{ fileId: "10", name: "a.zip", step: "inbox", hash: hash(1) },
+				{ fileId: "12", name: "c.zip", step: "inbox", hash: hash(3) },
+			],
+		})
+		expect(extra.detail).toBe("1 / 2 件を受け取りました")
+		const both = viewOf({
+			...group,
+			files: [
+				{ fileId: "10", name: "a.zip", step: "inbox", hash: hash(1) },
+				{ fileId: "11", name: "b.zip", step: "inbox", hash: hash(2) },
+			],
+		})
+		expect([both.tone, both.action]).toEqual(["done", "release"])
+	})
+	it("未起動と失敗と保存済みを区別する", () => {
+		const of = (step: "waiting" | "failed" | "saved" | "ignored") =>
+			viewOf({ ...base, files: [{ fileId: "10", name: "a.zip", step, error: "壊れています" }] })
+		expect([of("waiting").tone, of("waiting").action]).toEqual(["wait", "launch"])
+		expect([of("failed").tone, of("failed").detail]).toEqual(["error", "壊れています"])
+		expect([of("saved").title, of("saved").action]).toEqual(["Avatance に保存済みです", null])
+		expect(of("ignored").title).toBe("除外している商品のため取り込みませんでした")
+	})
+	it("ダウンロード元のタブを探す", () => {
+		const tabs = [
+			{ id: 1, url: "https://accounts.booth.pm/library" },
+			{ id: 2, url: "https://booth.pm/ja/items/5" },
+		]
+		const itemPage = (url: string) => url.endsWith("/items/5")
+		expect(pickTab(tabs, "https://accounts.booth.pm/library", itemPage)).toBe(1)
+		expect(pickTab(tabs, "", itemPage)).toBe(2)
+		expect(pickTab(tabs, "https://example.com/", () => false)).toBeNull()
 	})
 })

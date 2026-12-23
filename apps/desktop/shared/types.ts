@@ -583,9 +583,12 @@ export const DOMAINS = ["library", "indexes", "projects", "seller", "settings"] 
 export type Domain = (typeof DOMAINS)[number]
 export type Revisions = Record<Domain, number>
 
+export type Reveal = { hashes: string[]; release: boolean } | { productId: string }
+
 export interface Pulse {
 	revisions: Revisions
 	waiting: Waiting[]
+	reveal: Reveal | null
 }
 
 export interface SetItem {

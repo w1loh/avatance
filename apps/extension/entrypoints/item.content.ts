@@ -1,12 +1,15 @@
 import type { ItemState } from "@avatance/shared"
+import { listenCards } from "../lib/card"
+import { withApp } from "../lib/launch"
 import { ask } from "../lib/messages"
 import { parseDetails, parseFiles, parseItem } from "../lib/parse"
 import { notify } from "../lib/ui"
 
-const show = (item: ItemState) =>
-	item.state === "saved"
-		? notify(`Avatance に保存済み・${item.label}`, "ok")
-		: notify("Avatance の未整理にあります", "info")
+function show(itemId: string, item: ItemState) {
+	const open = () => void withApp(() => ask({ type: "open", itemId }))
+	if (item.state === "saved") notify(`Avatance に保存済み・${item.label}`, "ok", open)
+	else notify("Avatance の未整理にあります", "info", open)
+}
 
 function whenReady(ready: () => boolean, timeout: number): Promise<void> {
 	if (ready()) return Promise.resolve()
@@ -34,6 +37,7 @@ export default defineContentScript({
 	matches: ["https://booth.pm/*/items/*", "https://booth.pm/items/*", "https://*.booth.pm/items/*"],
 	excludeMatches: ["https://manage.booth.pm/*", "https://accounts.booth.pm/*"],
 	async main() {
+		listenCards()
 		const first = parseItem(document, location.href)
 		if (!first) return
 		const { image, ...product } = first
@@ -45,6 +49,6 @@ export default defineContentScript({
 			details: parseDetails(document),
 			files: parseFiles(document),
 		}).catch(() => null)
-		if (item) show(item)
+		if (item) show(product.itemId, item)
 	},
 })

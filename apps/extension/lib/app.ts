@@ -10,6 +10,10 @@ export class AppError extends Error {
 	}
 }
 
+export const LAUNCH_URL = "avatance://open"
+
+export const isUnreachable = (error: unknown): boolean => error instanceof AppError && error.status === 0
+
 const unreachable = (error: unknown) =>
 	new AppError(
 		(error as Error)?.name === "TimeoutError" ? "Avatance が応答していません。" : "Avatance が起動していません。",

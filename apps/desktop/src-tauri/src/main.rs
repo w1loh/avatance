@@ -161,7 +161,7 @@ fn fail(app: &AppHandle, message: &str) {
     show(app);
 }
 
-fn watch_ready(stdout: ChildStdout) -> mpsc::Receiver<()> {
+fn watch_ready(app: AppHandle, stdout: ChildStdout) -> mpsc::Receiver<()> {
     let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
         for line in BufReader::new(stdout).split(b'\n') {
@@ -169,6 +169,7 @@ fn watch_ready(stdout: ChildStdout) -> mpsc::Receiver<()> {
                 Ok(line) if line.trim_ascii() == b"ready" => {
                     let _ = sender.send(());
                 }
+                Ok(line) if line.trim_ascii() == b"show" => show(&app),
                 Ok(_) => {}
                 Err(_) => break,
             }
@@ -178,7 +179,7 @@ fn watch_ready(stdout: ChildStdout) -> mpsc::Receiver<()> {
 }
 
 fn wait_for_server(app: AppHandle, token: String, stdout: ChildStdout) {
-    let ready = watch_ready(stdout);
+    let ready = watch_ready(app.clone(), stdout);
     let limit = Instant::now() + Duration::from_secs(60);
     while Instant::now() < limit {
         let signal = ready.recv_timeout(Duration::from_millis(200));
@@ -304,6 +305,7 @@ fn main() {
                 open_cards(app, paths);
             }
         }))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),

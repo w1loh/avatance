@@ -9,7 +9,7 @@ import {
 	type Wanted,
 } from "@avatance/shared"
 import type { Library } from "."
-import type { SourceFile } from "../../../shared/types"
+import type { Reveal, SourceFile } from "../../../shared/types"
 import { type Row, transaction } from "../db"
 import { UserError } from "../errors"
 import { now } from "../time"
@@ -104,31 +104,47 @@ export class Booth {
 		return !!thumbnail && this.item(product.booth_item_id)?.thumbnail === thumbnail
 	}
 
-	state(itemId: string): ItemState | null {
+	private saved(itemId: string): { productId: string; label: string } | null {
 		const own = this.lib
 			.all(
-				`SELECT r.label, r.version FROM releases r JOIN packages p ON p.id = r.package_id JOIN products d ON d.id = p.product_id
+				`SELECT d.id product_id, r.label, r.version FROM releases r JOIN packages p ON p.id = r.package_id JOIN products d ON d.id = p.product_id
       WHERE d.booth_item_id = ? AND d.deleted_at IS NULL AND p.shared = 0 AND p.migrated_to IS NULL AND ${LIVE_RELEASE}`,
 				itemId,
 			)
-			.map((r) => ({ label: r.label as string, version: r.version as string }))
+			.map((r) => ({ productId: r.product_id as string, label: r.label as string, version: r.version as string }))
 		const indexed = this.lib
 			.all(
-				`SELECT r.version FROM index_releases r JOIN indexes i USING (package_id) JOIN products d ON d.id = i.product_id
+				`SELECT d.id product_id, r.version FROM index_releases r JOIN indexes i USING (package_id) JOIN products d ON d.id = i.product_id
       WHERE d.deleted_at IS NULL AND ${AVAILABLE_INDEX} AND (d.booth_item_id = ?1 OR EXISTS
         (SELECT 1 FROM json_each(r.files) j JOIN booth_files b ON b.file_id = j.value->>'fileId' WHERE b.item_id = ?1))`,
 				itemId,
 			)
-			.map((r) => ({ label: "", version: r.version as string }))
+			.map((r) => ({ productId: r.product_id as string, label: "", version: r.version as string }))
 		const latest = highest([...own, ...indexed])
-		if (latest) return { state: "saved", label: releaseLabel(latest) }
-		return this.lib.one(
-			`SELECT 1 FROM source_files f WHERE (f.booth_item_id = ?1 OR f.hash IN (SELECT hash FROM booth_files WHERE item_id = ?1))
+		return latest ? { productId: latest.productId, label: releaseLabel(latest) } : null
+	}
+
+	private unsorted(itemId: string): string[] {
+		return this.lib
+			.all(
+				`SELECT DISTINCT f.hash FROM source_files f WHERE (f.booth_item_id = ?1 OR f.hash IN (SELECT hash FROM booth_files WHERE item_id = ?1))
       AND ${UNSORTED}`,
-			itemId,
-		)
-			? { state: "unsorted" }
-			: null
+				itemId,
+			)
+			.map((r) => r.hash as string)
+	}
+
+	state(itemId: string): ItemState | null {
+		const saved = this.saved(itemId)
+		if (saved) return { state: "saved", label: saved.label }
+		return this.unsorted(itemId).length ? { state: "unsorted" } : null
+	}
+
+	target(itemId: string): Reveal | null {
+		const saved = this.saved(itemId)
+		if (saved) return { productId: saved.productId }
+		const hashes = this.unsorted(itemId)
+		return hashes.length ? { hashes, release: false } : null
 	}
 
 	wanted(itemIds: string[]): Wanted[] {

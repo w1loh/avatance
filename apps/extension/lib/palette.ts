@@ -9,7 +9,7 @@ interface Swatch {
 
 export const TONES: Record<Tone, Swatch> = {
 	info: { background: "#f2f2f2", color: "#5c5c5c", text: "#5c5c5c", night: "#a6a6a6" },
-	ok: { background: "#e3e3e3", color: "#1f1f1f", text: "#1f1f1f", night: "#e6e6e6" },
+	ok: { background: "#e2f1e6", color: "#1d6b38", text: "#1d6b38", night: "#7fcf98" },
 	warn: { background: "#3d3d3d", color: "#ffffff", text: "#3d3d3d", night: "#d4d4d4" },
 	error: { background: "#fbe9e7", color: "#a8322d", text: "#a8322d", night: "#f09a94" },
 }
@@ -25,3 +25,9 @@ export const paletteVariables = (): Record<string, string> => ({
 	"--accent-text": `light-dark(${ACCENT.color}, ${ACCENT.nightText})`,
 	"--border": `light-dark(${BORDER.light}, ${BORDER.night})`,
 })
+
+export function applyPalette(element: HTMLElement): void {
+	for (const [name, value] of Object.entries(paletteVariables())) element.style.setProperty(name, value)
+}
+
+export const FONT_FAMILY = '"Yu Gothic UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif'
