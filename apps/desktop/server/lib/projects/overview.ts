@@ -4,6 +4,7 @@ import type { ItemBuilder } from "./items"
 import type { Scan } from "./judge"
 
 export interface ProjectOverview {
+	all: ProjectItem[]
 	items: ProjectItem[]
 	updates: ProjectItem[]
 	avatars: string[]
@@ -24,8 +25,10 @@ export class Overview {
 		const key = `${row.scanned_at}/${library}/${indexes}`
 		const cached = this.cache.get(id)
 		if (cached?.key === key) return cached.value
-		const items = this.builder.items(JSON.parse(row.scan) as Scan)
-		const value = { items, updates: items.filter(hasUpdate), avatars: this.avatars(items) }
+		const all = this.builder.items(JSON.parse(row.scan) as Scan)
+		const hidden = new Set(this.lib.all("SELECT id FROM products WHERE hidden = 1").map((p) => p.id as string))
+		const items = all.filter((i) => !hidden.has(i.productId))
+		const value = { all, items, updates: items.filter(hasUpdate), avatars: this.avatars(items) }
 		this.cache.set(id, { key, value })
 		return value
 	}

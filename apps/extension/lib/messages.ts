@@ -7,6 +7,10 @@ export interface Status {
 	pending: number
 	message: string
 }
+export interface Trouble {
+	text: string
+	launch: boolean
+}
 export type Message =
 	| { type: "library"; data: LibraryRequest; images: Record<string, string> }
 	| { type: "item"; data: BoothProduct; image: string | null; details: BoothDetails; files: string[] }
@@ -16,6 +20,7 @@ export type Message =
 	| { type: "trim"; key: string; fileIds: string[] }
 	| { type: "reveal"; key: string }
 	| { type: "launch" }
+	| { type: "hello"; always: boolean }
 	| { type: "open"; itemId: string }
 	| { type: "items"; itemIds: string[] }
 
@@ -30,6 +35,7 @@ export interface Replies {
 	trim: null
 	reveal: boolean
 	launch: boolean
+	hello: Trouble | null
 	open: boolean
 	items: Record<string, ItemState>
 }

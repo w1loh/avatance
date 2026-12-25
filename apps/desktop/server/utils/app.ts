@@ -18,10 +18,11 @@ import { Seller } from "../lib/seller"
 import { Subscriptions } from "../lib/subscriptions"
 import { now } from "../lib/time"
 import { findEditors } from "../lib/unity-editors"
+import { openPage, takeSilence } from "./contact"
 import { logError } from "./http"
 import { vault } from "./protect"
 import { takeReveal } from "./reveal"
-import { launch, notify, openUrl, unityProjects } from "./windows"
+import { launch, notify, unityProjects } from "./windows"
 
 export interface App {
 	lib: Library
@@ -59,7 +60,7 @@ export function useApp(): App {
 		lib.store.cleanTemp()
 		lib.holdersOf = repositoryNames(alcomDir())
 		const indexes = new Indexes(lib)
-		const delivery = new Delivery(lib, indexes, openUrl)
+		const delivery = new Delivery(lib, indexes, openPage)
 		app = {
 			lib,
 			indexes,
@@ -137,6 +138,7 @@ export function readState(app: App): AppState {
 			tags: lib.labels.list("tags"),
 			inbox: lib.files.inbox(),
 			avatars: lib.avatars.list(),
+			excluded: lib.booth.excluded(),
 			indexes: indexes.list(),
 			settings: readSettings(app),
 			extension: extension && { pairedAt: extension.pairedAt },
@@ -155,6 +157,7 @@ export const readPulse = ({ lib, delivery }: App): Pulse => ({
 	revisions: lib.revisions(),
 	waiting: delivery.waiting(),
 	reveal: takeReveal(),
+	silent: takeSilence(),
 })
 
 const IDLE_LOAD = 0.3

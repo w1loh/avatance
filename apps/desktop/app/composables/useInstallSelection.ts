@@ -20,7 +20,7 @@ export const releaseOf = (g: InstallGroup) => g.releases.find((r) => r.id === g.
 export const sourceKey = (g: InstallGroup, s: UnitySource) => `${g.id}:${s.value}`
 
 export function useInstallSelection() {
-	const { state, product } = useSync()
+	const { state, live, product } = useSync()
 	const { tryRead } = useNotice()
 	const rows = ref<InstallGroup[]>([])
 	const off = shallowRef(new Set<string>())
@@ -30,10 +30,8 @@ export function useInstallSelection() {
 		const indexed = new Set(
 			state.value!.indexes.filter((i) => i.releases.some((r) => r.ready && !r.blocked)).map((i) => i.productId),
 		)
-		return state
-			.value!.products.filter(
-				(p) => !p.deletedAt && !taken.has(p.id) && (p.latestLabel !== null || indexed.has(p.id)),
-			)
+		return live.value
+			.filter((p) => !taken.has(p.id) && (p.latestLabel !== null || indexed.has(p.id)))
 			.map((p) => ({ label: p.name, value: p.id, description: p.shop || undefined }))
 	})
 	const chosen = computed(() =>

@@ -97,7 +97,7 @@ async function separate() {
 			><HintButtons :items="hints" @add="patch({ tags: [...detail.product.tags, ...$event] })"
 		/></FieldRow>
 		<FieldRow
-			v-if="isAvatar(detail.product.categoryId) || linked.length"
+			v-if="namesAvatar(detail.product.categoryId) || linked.length"
 			inline
 			label="アバター名"
 			:tip="AVATAR_NAME_TIP"

@@ -55,7 +55,7 @@ async function chooseImage(file: File) {
 			/></FieldRow>
 		</div>
 		<FieldRow
-			v-if="isAvatar(form.categoryId) || form.ownAvatars.length"
+			v-if="namesAvatar(form.categoryId) || form.ownAvatars.length"
 			label="アバター名"
 			:tip="AVATAR_NAME_TIP"
 			:source="sourceOf('ownAvatars')"

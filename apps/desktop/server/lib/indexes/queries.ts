@@ -4,7 +4,7 @@ import { type Row, transaction } from "../db"
 import { UserError } from "../errors"
 import { isReserved, type VpmManifest } from "../inspect"
 import type { Library } from "../library"
-import { PUBLISHED_INDEX } from "../library/rules"
+import { LISTED, PUBLISHED_INDEX } from "../library/rules"
 import { fingerprint } from "../signing"
 
 export interface PublishedIndex {
@@ -119,7 +119,7 @@ export function takeUpdates(lib: Library): { productId: string; name: string; ve
 	return transaction(lib.db, () => {
 		const rows =
 			lib.all(`SELECT r.version, i.product_id, d.name FROM index_releases r JOIN indexes i USING (package_id) JOIN products d ON d.id = i.product_id
-        WHERE r.notified = 0 AND r.removed = 0 AND r.blocked IS NULL AND d.deleted_at IS NULL`)
+        WHERE r.notified = 0 AND r.removed = 0 AND r.blocked IS NULL AND ${LISTED}`)
 		lib.run("UPDATE index_releases SET notified = 1 WHERE notified = 0")
 		return rows.map((r) => ({ productId: r.product_id, name: r.name, version: r.version }))
 	})

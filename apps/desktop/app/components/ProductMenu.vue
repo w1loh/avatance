@@ -5,7 +5,7 @@ const props = defineProps<{ marked: string[]; trashed: boolean }>()
 const { product } = useSync()
 const { selected } = useNav()
 const { attempt } = useNotice()
-const { restore, trash, purge } = useProductActions()
+const { restore, hide, trash, purge } = useProductActions()
 const targets = shallowRef<string[]>([])
 const { sets, links, moves, kinds, naming, createSet } = useProductMenus(() => targets.value)
 
@@ -43,7 +43,10 @@ function items(id: string): ContextMenuItem[][] {
 			{ label: "セットに追加", icon: "i-lucide-layers", children: sets.value },
 			{ label: "Packages 導入", icon: "i-lucide-link", children: links },
 		],
-		[{ label: "ゴミ箱へ", icon: "i-lucide-trash-2", color: "error", onSelect: () => trash(ids) }],
+		[
+			{ label: "非表示にする", icon: "i-lucide-eye-off", onSelect: () => hide(ids) },
+			{ label: "ゴミ箱へ", icon: "i-lucide-trash-2", color: "error", onSelect: () => trash(ids) },
+		],
 	]
 }
 </script>

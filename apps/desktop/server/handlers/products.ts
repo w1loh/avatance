@@ -54,7 +54,7 @@ export default (route: Route) => {
 		const products = ids.map((id) => lib.products.get(id))
 		if (open && products.some((p) => !p.url)) throw new UserError("URL が登録されていません。")
 		for (const product of products) {
-			if (open) openUrl(product.url)
+			if (open) openPage(product.url)
 			lib.products.markChecked(product.id)
 		}
 		lib.touch("library")
@@ -62,9 +62,10 @@ export default (route: Route) => {
 	route("post", "/products/:id/open", (event) => {
 		const { url } = useApp().lib.products.get(param(event))
 		if (!url) throw new UserError("URL が登録されていません。")
-		openUrl(url)
+		openPage(url)
 	})
 	route("post", "/booth/:itemId/ignore", (event) => useApp().lib.booth.ignore(param(event, "itemId")))
+	route("delete", "/booth/:itemId/ignore", (event) => useApp().lib.booth.include(param(event, "itemId")))
 	route("delete", "/products/:id", (event) => useApp().lib.products.purge(param(event)))
 	route("post", "/products/bulk", async (event) => {
 		const { ids, trash, addTags, removeTags, addAvatars, ...patch } = z
@@ -73,6 +74,7 @@ export default (route: Route) => {
 				trash: z.boolean().optional(),
 				folderId: Id.nullable().optional(),
 				published: z.boolean().optional(),
+				hidden: z.boolean().optional(),
 				adult: z.boolean().optional(),
 				categoryId: Id.nullable().optional(),
 				addTags: z.array(TagName).max(100).default([]),

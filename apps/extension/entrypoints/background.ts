@@ -14,6 +14,7 @@ import {
 	type CardBase,
 	closeCard,
 	findCard,
+	markDownload,
 	openCard,
 	push,
 	startFile,
@@ -21,7 +22,7 @@ import {
 	trimGroup,
 	updateFile,
 } from "../lib/deck"
-import type { Message, Reply, Status } from "../lib/messages"
+import type { Message, Reply, Status, Trouble } from "../lib/messages"
 import { TONES } from "../lib/palette"
 import { isFinal, Queue } from "../lib/queue"
 import { load, save } from "../lib/storage"
@@ -29,9 +30,10 @@ import { supply } from "../lib/supply"
 
 const RETRY = "retry"
 const POPUP_ONLY = new Set<Message["type"]>(["pair", "status"])
-const TAB_ONLY = new Set<Message["type"]>(["group", "trim", "reveal", "launch", "open"])
+const TAB_ONLY = new Set<Message["type"]>(["group", "trim", "reveal", "launch", "open", "hello"])
 const GROUP_LIMIT = 20
 const LAUNCH_WAIT = 60_000
+const WARNED = "warned"
 
 const baseName = (path: string) => path.split(/[\\/]/).pop() ?? ""
 
@@ -84,15 +86,20 @@ export default defineBackground(() => {
 	browser.downloads.onCreated.addListener(async (item) => {
 		const fileId = parseDownloadUrl(item.url)
 		if (!fileId) return
-		const card = await startFile(fileId, await cardFor(fileId, item.referrer))
+		void reach("ping", {}).catch(() => {})
+		const card = await startFile(fileId, await cardFor(fileId, item.referrer), item.id)
+		const [now] = await browser.downloads.search({ id: item.id })
+		if (now?.state === "interrupted") await markDownload(fileId, item.id, true)
 		if (card?.group?.includes(fileId)) await push(card.tabId, { type: "started", fileId })
 	})
 
 	browser.downloads.onChanged.addListener(async (delta) => {
-		if (delta.state?.current !== "complete") return
+		const state = delta.state?.current
+		if (!state) return
 		const [item] = await browser.downloads.search({ id: delta.id })
 		const fileId = item && parseDownloadUrl(item.url)
 		if (!fileId) return
+		if (state !== "complete") return markDownload(fileId, delta.id, state === "interrupted")
 		const itemId = parseFileUrl(item.finalUrl ?? "", fileId)
 		const known = (await load("files"))[fileId]
 		const product = itemId && known?.itemId !== itemId ? await learn(itemId, [fileId]) : known
@@ -108,6 +115,20 @@ export default defineBackground(() => {
 		} catch (error) {
 			if (isUnreachable(error)) return false
 			throw error
+		}
+	}
+
+	async function hello(always: boolean): Promise<Trouble | null> {
+		if (!(await load("token"))) return null
+		try {
+			await callPaired("ping", {})
+			await browser.storage.session.remove(WARNED)
+			return null
+		} catch (error) {
+			const warned = (await browser.storage.session.get(WARNED))[WARNED]
+			if (warned && !always) return null
+			await browser.storage.session.set({ [WARNED]: true })
+			return { text: (error as Error).message, launch: isUnreachable(error) }
 		}
 	}
 
@@ -198,6 +219,8 @@ export default defineBackground(() => {
 				await closeCard(card.key)
 				return true
 			}
+			case "hello":
+				return await hello(message.always)
 			case "open":
 				return await reach("reveal", { itemId: message.itemId })
 			case "launch":

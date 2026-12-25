@@ -2,7 +2,7 @@
 const marked = defineModel<string[]>({ required: true })
 defineProps<{ trashed: boolean; hidden: boolean }>()
 const { avatarNames, tagNames } = useSync()
-const { restore, trash, purge } = useProductActions()
+const { restore, hide, trash, purge } = useProductActions()
 const ADDABLE = ["avatars", "tags"] as const
 const names = computed(() => ({ avatars: [...new Set(avatarNames.value)], tags: [...new Set(tagNames.value)] }))
 const request = computed(() => ({ productIds: [...marked.value] }))
@@ -36,6 +36,14 @@ const { sets, links, moves, kinds, naming, createSet } = useProductMenus(() => m
 			<AssetsInstallButton variant="ghost" class="px-2" :request="request">Assets</AssetsInstallButton>
 		</template>
 		<template v-if="!trashed" #end>
+			<UTooltip :text="HIDE_TIP"
+				><UButton
+					icon="i-lucide-eye-off"
+					variant="ghost"
+					class="text-muted"
+					aria-label="非表示にする"
+					@click="hide(marked)"
+			/></UTooltip>
 			<UTooltip text="ゴミ箱へ"
 				><UButton
 					icon="i-lucide-trash-2"

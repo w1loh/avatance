@@ -25,6 +25,7 @@ export const ProductPatch = z
 		note: z.string().max(20_000),
 		adult: z.boolean(),
 		published: z.boolean(),
+		hidden: z.boolean(),
 		categoryId: Id.nullable(),
 		avatars: z.array(AvatarName).max(200),
 		tags: z.array(TagName).max(100),

@@ -10,11 +10,13 @@ export const INDEXED_HASHES = `SELECT j.value->>'sha256' FROM index_releases, js
 export const UNSORTED = `f.ignored = 0 AND NOT EXISTS (SELECT 1 FROM release_files rf WHERE rf.hash = f.hash)
   AND f.hash NOT IN (${INDEXED_HASHES})`
 
+export const LISTED = "d.deleted_at IS NULL AND d.hidden = 0"
+
 export const LIVE_RELEASE = "r.state = 'finalized' AND r.deleted_at IS NULL"
 
 export const PUBLISHED_RELEASE = `${LIVE_RELEASE} AND r.built_sha256 IS NOT NULL`
 
-export const TAKES_AVATARS = `COALESCE((SELECT avatar_scope FROM categories WHERE id = d.category_id), '${DEFAULT_AVATAR_SCOPE}') = '${DEFAULT_AVATAR_SCOPE}'`
+export const TAKES_AVATARS = `COALESCE((SELECT avatar_scope FROM categories WHERE id = d.category_id), '${DEFAULT_AVATAR_SCOPE}') <> 'self'`
 
 export const PUBLISHED_PACKAGE = "d.published = 1 AND d.deleted_at IS NULL AND p.published = 1 AND p.shared = 0"
 

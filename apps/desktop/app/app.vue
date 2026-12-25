@@ -2,8 +2,8 @@
 import { ja } from "@nuxt/ui/locale"
 
 const sync = useSync()
-const { state, offline, products } = sync
-const { view, selected, projectId, settingsTab } = useNav()
+const { state, offline, silent, products } = sync
+const { view, selected, projectId, settingsTab, go } = useNav()
 const { releaseRequest, batchHashes, installRequest, offerId, registeredId } = useRequests()
 const { toast, useNotices } = useNotice()
 const seller = useSeller()
@@ -82,6 +82,17 @@ watch(
 		if (before && added.length && !offerId.value && !stack.value.length) offerId.value = added[0]!.packageId
 	},
 )
+watch(silent, (value) => {
+	if (!value) return
+	silent.value = false
+	toast("ブラウザの拡張から応答がありません。拡張が有効か、BOOTH にログイン済みか確認してください。", true, {
+		label: "設定を開く",
+		run: () => {
+			go("settings")
+			settingsTab.value = "link"
+		},
+	})
+})
 const offer = computed(() => state.value?.offers.find((o) => o.packageId === offerId.value))
 watch([view, projectId, settingsTab], scrollMainToTop)
 </script>

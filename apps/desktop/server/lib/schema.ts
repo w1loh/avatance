@@ -295,3 +295,9 @@ export function addAvatarScope(db: DatabaseSync): void {
 	for (const c of CATEGORIES) update.run(c.avatarScope, c.id)
 	syncRevisionTriggers(db)
 }
+
+export function addHidden(db: DatabaseSync): void {
+	dropRevisionTriggers(db)
+	db.exec("ALTER TABLE products ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
+	syncRevisionTriggers(db)
+}

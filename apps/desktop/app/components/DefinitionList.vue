@@ -41,14 +41,17 @@ const remove = (item: Definition) => removeLabel(props.kind, props.label, item)
 	<div class="definitions" :class="{ scoped: kind === 'categories' }">
 		<ul v-if="state![kind].length">
 			<li v-for="item in state![kind]" :key="item.id">
-				<IconPicker
-					v-if="item.icon"
-					:model-value="item.icon"
-					variant="ghost"
-					:label="`${label}「${item.name}」のアイコン`"
-					@update:model-value="setIcon(item, $event)"
-				/>
-				<UIcon v-else :name="categoryIcon(item.id)" class="mx-1.5 size-4 flex-none" />
+				<span class="slot"
+					><IconPicker
+						v-if="item.icon"
+						:model-value="item.icon"
+						variant="ghost"
+						:label="`${label}「${item.name}」のアイコン`"
+						@update:model-value="setIcon(item, $event)" /><UIcon
+						v-else
+						:name="categoryIcon(item.id)"
+						class="size-4"
+				/></span>
 				<DraftInput
 					variant="ghost"
 					:value="item.name"

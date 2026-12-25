@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { FAVORITES, GENERIC_AVATAR, type Folder } from "~~/shared/types"
 
-const { state, products, tagNames } = useSync()
+const { state, products, live, tagNames } = useSync()
 const { view, folderId, go } = useNav()
 const { attempt } = useNotice()
 const { ask } = useModals()
@@ -9,8 +9,7 @@ const { organize, trash: discard } = useProductActions()
 const { filters, clear } = useFilters()
 const over = ref("")
 const editing = ref<(Omit<Folder, "id"> & { id?: string }) | null>(null)
-const live = computed(() => products.value.filter((p) => !p.deletedAt))
-const trash = computed(() => products.value.length - live.value.length)
+const trash = computed(() => products.value.filter((p) => p.deletedAt).length)
 
 const tree = computed(() => {
 	const rows: (Folder & { depth: number; count: number })[] = []

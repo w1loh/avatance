@@ -1,11 +1,12 @@
 import type { BoothProduct, DownloadState } from "@avatance/shared"
 
-export type FileStep = "downloading" | "sending" | "waiting" | "failed" | "ignored" | DownloadState
+export type FileStep = "downloading" | "sending" | "waiting" | "failed" | "stopped" | "ignored" | DownloadState
 
 export interface CardFile {
 	fileId: string
 	name: string
 	step: FileStep
+	downloadId?: number
 	hash?: string
 	error?: string
 }
@@ -54,8 +55,10 @@ function settle(card: Card, name: string): Pick<CardView, "tone" | "title" | "de
 			action: "launch",
 			life: 0,
 		}
-	const expected = card.group?.length ?? 0
-	const arrived = card.files.filter((f) => card.group?.includes(f.fileId) && f.step !== "downloading").length
+	const grouped = card.files.filter((f) => card.group?.includes(f.fileId))
+	const stopped = steps.filter((s) => s === "stopped").length
+	const expected = (card.group?.length ?? 0) - grouped.filter((f) => f.step === "stopped").length
+	const arrived = grouped.filter((f) => f.step !== "downloading" && f.step !== "stopped").length
 	if (steps.includes("downloading") || arrived < expected)
 		return {
 			tone: "busy",
@@ -66,14 +69,23 @@ function settle(card: Card, name: string): Pick<CardView, "tone" | "title" | "de
 		}
 	if (steps.includes("sending"))
 		return { tone: "busy", title: `${name}を取り込んでいます`, detail: "", action: null, life: 0 }
+	if (stopped === steps.length && stopped)
+		return {
+			tone: "error",
+			title: "ダウンロードが中断されました",
+			detail: "必要な場合はもう一度ダウンロードしてください",
+			action: null,
+			life: 10000,
+		}
+	const rest = stopped ? `${stopped} 件のダウンロードが中断されました` : ""
 	const unsorted = unsortedHashes(card)
 	if (!unsorted.length)
 		return {
 			tone: "done",
-			title: steps.every((s) => s === "ignored")
+			title: steps.every((s) => s === "ignored" || s === "stopped")
 				? "除外している商品のため取り込みませんでした"
 				: "Avatance に保存済みです",
-			detail: "",
+			detail: rest,
 			action: null,
 			life: 6000,
 		}
@@ -83,7 +95,9 @@ function settle(card: Card, name: string): Pick<CardView, "tone" | "title" | "de
 		title: steps.includes("update")
 			? `${name}の新しいバージョンです`
 			: `${unsorted.length} 件を未整理に追加しました`,
-		detail: release ? "1つのリリースとしてまとめて登録できます" : "Avatance で商品とバージョンを指定してください",
+		detail:
+			rest ||
+			(release ? "1つのリリースとしてまとめて登録できます" : "Avatance で商品とバージョンを指定してください"),
 		action: release ? "release" : "reveal",
 		life: 10000,
 	}

@@ -20,13 +20,14 @@ export const categoryIcon = (id: string | null) =>
 export const AVATAR_SCOPES: { label: string; value: AvatarScope }[] = [
 	{ label: "アバター用", value: "wearable" },
 	{ label: "アバター本体", value: "self" },
-	{ label: "対象なし", value: "none" },
+	{ label: "指定なし", value: "none" },
 ]
 
 const scopeOf = (categoryId: string | null): AvatarScope | null =>
 	categoryId ? (useSync().state.value?.categories.find((c) => c.id === categoryId)?.avatarScope ?? "wearable") : null
 
-export const takesAvatars = (categoryId: string | null) => (scopeOf(categoryId) ?? "wearable") === "wearable"
+export const takesAvatars = (categoryId: string | null) => scopeOf(categoryId) !== "self"
 export const isAvatar = (categoryId: string | null) => scopeOf(categoryId) === "self"
+export const namesAvatar = (categoryId: string | null) => ["self", "none"].includes(scopeOf(categoryId) ?? "")
 export const takesAvatarsNamed = (name: string) =>
 	takesAvatars(useSync().state.value?.categories.find((c) => c.name === name)?.id ?? null)

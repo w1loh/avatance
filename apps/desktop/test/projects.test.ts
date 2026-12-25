@@ -156,7 +156,7 @@ it("照合の結果からクレジットを作る", async () => {
 	const id = projectId(root)
 	await projects.start(id)
 
-	expect(credits(lib, await projects.detail(id))).toEqual({
+	expect(credits(lib, await projects.detail(id), projects.used(id))).toEqual({
 		project: "p",
 		products: [
 			{
@@ -264,6 +264,17 @@ it("一覧に更新の件数、アバター、お気に入り、メモを示す"
 	})
 	expect(await projects.usage()).toEqual({ [pkg.productId]: ["p"] })
 	expect(await projects.updates()).toMatchObject([{ projectId: id, projectName: "p", item: { newer: "2.0.0" } }])
+	const hide = (hidden: boolean) =>
+		lib.products.bulk([pkg.productId], { patch: { hidden }, addTags: [], removeTags: [], addAvatars: [] })
+	hide(true)
+	await projects.start(id)
+	expect((await projects.detail(id)).items).toEqual([])
+	expect(await projects.updates()).toEqual([])
+	expect((await projects.list()).projects.find((p) => p.id === id)).toMatchObject({ count: 0, updates: 0 })
+	expect(projects.used(id)).toMatchObject([{ productId: pkg.productId }])
+	lib.products.trash(pkg.productId, true)
+	lib.products.trash(pkg.productId, false)
+	expect((await projects.detail(id)).items).toMatchObject([{ productId: pkg.productId }])
 	await projects.mark(id, { favorite: false })
 	expect((await projects.list()).projects[0]).toMatchObject({ favorite: false, note: "撮影用" })
 	await expect(projects.mark("0000000000000000", { favorite: true })).rejects.toThrow("見つかりません")

@@ -981,7 +981,7 @@
 		min-width: 0;
 		padding-top: 4px;
 	}
-	.pref > div > :is(.row, .list, .fold, .columns, .hosting, .form),
+	.pref > div > :is(.row, .list, .fold, .columns, .hosting, .form, .hidden-items),
 	.pref > form > .columns {
 		justify-self: stretch;
 	}
@@ -1218,8 +1218,24 @@
 			gap: 4px;
 			small {
 				flex: none;
+				min-width: 40px;
+				text-align: right;
+				font-variant-numeric: tabular-nums;
 			}
 		}
+		.slot {
+			flex: none;
+			display: grid;
+			place-items: center;
+			width: 28px;
+			height: 28px;
+		}
+	}
+	.hidden-items li {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 4px 0;
 	}
 	.avatar-entry {
 		display: flex;
@@ -1233,15 +1249,15 @@
 		&:hover {
 			background: var(--hover);
 		}
-		> span {
-			flex: 1;
-			min-width: 0;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			small {
-				margin-left: 8px;
-			}
+	}
+	:is(.avatar-entry, .hidden-items li) > span {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		small {
+			margin-left: 8px;
 		}
 	}
 	.fact {

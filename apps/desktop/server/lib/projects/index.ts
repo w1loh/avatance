@@ -5,6 +5,7 @@ import {
 	type BuildProgress,
 	type ProjectDetail,
 	type ProjectFile,
+	type ProjectItem,
 	type ProjectKind,
 	type ProjectSummary,
 	type ProjectUpdate,
@@ -14,6 +15,7 @@ import {
 import { UserError } from "../errors"
 import { sha256 } from "../hash"
 import type { Library } from "../library"
+import { LISTED } from "../library/rules"
 import { isDrivePath } from "../paths"
 import { isLocked } from "../placement"
 import { NO_PROGRESS, ProgressLog } from "../progress"
@@ -152,9 +154,9 @@ export class Projects {
 		return new Map(
 			this.lib
 				.all(`SELECT i.project_id, COUNT(*) n FROM project_items i WHERE
-        EXISTS (SELECT 1 FROM packages p JOIN products d ON d.id = p.product_id WHERE d.deleted_at IS NULL
+        EXISTS (SELECT 1 FROM packages p JOIN products d ON d.id = p.product_id WHERE ${LISTED}
           AND (i.place = 'assets' AND p.id = i.package_id OR i.place = 'packages' AND p.vpm_name = i.package_id))
-        OR EXISTS (SELECT 1 FROM indexes x JOIN products d ON d.id = x.product_id WHERE x.package_id = i.package_id AND d.deleted_at IS NULL)
+        OR EXISTS (SELECT 1 FROM indexes x JOIN products d ON d.id = x.product_id WHERE x.package_id = i.package_id AND ${LISTED})
         GROUP BY i.project_id`)
 				.map((row) => [row.project_id as string, row.n as number]),
 		)
@@ -250,6 +252,10 @@ export class Projects {
 		}
 	}
 
+	used(id: string): ProjectItem[] {
+		return this.overview.of(id)?.all ?? []
+	}
+
 	files(id: string, packageId: string): ProjectFile[] {
 		return this.lib.all(
 			"SELECT path, guid, size, state FROM project_assets WHERE project_id = ? AND package_id = ? ORDER BY path",
@@ -261,7 +267,7 @@ export class Projects {
 	async uses(productId: string): Promise<ProjectUse[]> {
 		const found = await Promise.all(
 			(await this.scanned()).map(async ({ place, overview }) => {
-				const items = overview.items.filter((i) => i.productId === productId)
+				const items = overview.all.filter((i) => i.productId === productId)
 				if (!items.length) return []
 				const kind = await kindOf(place.path)
 				const scannedAt = this.scannedAt(place.id)!

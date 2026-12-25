@@ -22,7 +22,9 @@ export const ADULT_TIP = "設定の「R-18 の商品の画像をぼかす」が�
 export const AVATAR_NAME_TIP =
 	"この商品のアバターの名前です。入力した名前は衣装などの「対応アバター」の候補に追加されます。"
 export const AVATAR_SCOPE_TIP =
-	"種類ごとに、入力する項目が変わります。「アバター用」は対応アバター、「アバター本体」はアバター名を入力します。「対象なし」はどちらも入力しません。"
+	"種類ごとに、入力する項目が変わります。「アバター用」は対応アバター、「アバター本体」はアバター名を入力します。「指定なし」は両方を入力します。"
+export const HIDE_TIP =
+	"商品の一覧、更新の確認、プロジェクトの照合の結果に表示しません。VCC・ALCOM での表示と導入済みのファイルは維持します。設定の「その他」で元に戻せます。"
 export const PACKAGE_TIP = "VCC・ALCOM に表示される単位です。"
 export const DEPS_TIP = "lilToon など、動作に必要なパッケージです。Packages 導入時に同時に追加されます。"
 export const INDEX_TIP =

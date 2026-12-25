@@ -11,9 +11,9 @@ const usedBy = (items: ProjectItem[]) => (row: ReleaseLicense) =>
 				(item.releaseIds.includes(row.version) || item.versions.includes(row.version)),
 	)
 
-export function credits(lib: Library, detail: ProjectDetail): Credits {
+export function credits(lib: Library, detail: ProjectDetail, used: ProjectItem[]): Credits {
 	const groups = new Map<string, ProjectItem[]>()
-	for (const item of detail.items) groups.set(item.productId, [...(groups.get(item.productId) ?? []), item])
+	for (const item of used) groups.set(item.productId, [...(groups.get(item.productId) ?? []), item])
 	const licenses = releaseLicenses(lib, [...groups.keys()]).filter((row) => row.license)
 	const products = [...groups].map(([productId, items]): CreditProduct => {
 		const product = lib.products.get(productId)
