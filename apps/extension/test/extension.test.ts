@@ -6,6 +6,7 @@ import { type Card, pickTab, viewOf } from "../lib/cards"
 import { readItem } from "../lib/item"
 import { parseDetails, parseFiles, parseItem, parseLibrary } from "../lib/parse"
 import { Queue } from "../lib/queue"
+import { findThumbs } from "../lib/thumb"
 
 const html = (body: string) => new DOMParser().parseFromString(body, "text/html")
 const file = (id: number, name: string) => `<div class="row"><div><div class="text-14">${name}</div></div>
@@ -247,5 +248,20 @@ describe("ダウンロードのカード", () => {
 		expect(pickTab(tabs, "https://accounts.booth.pm/library", itemPage)).toBe(1)
 		expect(pickTab(tabs, "", itemPage)).toBe(2)
 		expect(pickTab(tabs, "https://example.com/", () => false)).toBeNull()
+	})
+})
+
+describe("商品一覧の印", () => {
+	it("最近見た商品の並びを除き、商品ごとの説明欄を選ぶ", () => {
+		vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(170)
+		const link = (id: number) => `<a href="https://booth.pm/ja/items/${id}"><img></a>`
+		const item = (id: number) =>
+			`<li><div style="position: relative">${link(id)}</div><div class="summary"><a href="https://booth.pm/ja/items/${id}">衣装 ${id}</a></div></li>`
+		document.body.innerHTML = `<div><div style="position: relative">${link(1)}${link(2)}</div></div>
+			<div><div style="position: relative">${link(3)}</div></div><main><ul>${item(1)}${item(2)}</ul></main>`
+		const found = findThumbs(document)
+		expect([...found.keys()]).toEqual(["1", "2"])
+		expect([...found.values()].flat().map((e) => e.className)).toEqual(["summary", "summary"])
+		vi.restoreAllMocks()
 	})
 })
