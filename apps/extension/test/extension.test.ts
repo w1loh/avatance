@@ -3,6 +3,7 @@ import type { DownloadRequest } from "@avatance/shared"
 import { describe, expect, it, vi } from "vitest"
 import { AppError } from "../lib/app"
 import { type Card, pickTab, viewOf } from "../lib/cards"
+import { markDownload, openCard, startFile, updateFile } from "../lib/deck"
 import { readItem } from "../lib/item"
 import { parseDetails, parseFiles, parseItem, parseLibrary } from "../lib/parse"
 import { Queue } from "../lib/queue"
@@ -238,6 +239,37 @@ describe("ダウンロードのカード", () => {
 		expect([of("failed").tone, of("failed").detail]).toEqual(["error", "壊れています"])
 		expect([of("saved").title, of("saved").action]).toEqual(["Avatance に保存済みです", null])
 		expect(of("ignored").title).toBe("除外している商品のため取り込みませんでした")
+	})
+	it("やり直した後は、前のダウンロードの取り消しを無視する", async () => {
+		const stored: Record<string, any> = {}
+		const sent: [number, any][] = []
+		vi.stubGlobal("browser", {
+			storage: {
+				session: {
+					get: async () => structuredClone(stored),
+					set: async (values: object) => void Object.assign(stored, structuredClone(values)),
+				},
+			},
+			tabs: { sendMessage: async (tabId: number, { view }: any) => void sent.push([tabId, view]) },
+		})
+		const from = (tabId: number) => ({ key: "1", tabId, product: null, image: null, group: null })
+		const latest = () => [sent.at(-1)![0], sent.at(-1)![1].tone]
+		await startFile("10", from(1), 100)
+		await markDownload("10", 100, true)
+		expect(latest()).toEqual([1, "error"])
+		await startFile("10", from(2), 101)
+		expect(latest()).toEqual([2, "busy"])
+		await markDownload("10", 100, true)
+		expect(latest()).toEqual([2, "busy"])
+		await updateFile("10", { step: "inbox", hash: "a" })
+		await markDownload("10", 101, true)
+		expect(latest()).toEqual([2, "done"])
+		await openCard({ ...from(3), group: ["10", "11"] })
+		await startFile("10", from(3), 102)
+		await markDownload("10", 102, true)
+		await startFile("10", from(3), 103)
+		expect(stored.cards.at(-1)).toMatchObject({ group: ["10", "11"], files: [{ downloadId: 103 }] })
+		vi.unstubAllGlobals()
 	})
 	it("中断したファイルを待たず、残りの結果を示す", () => {
 		const file = (fileId: string, step: "stopped" | "downloading" | "inbox") => ({

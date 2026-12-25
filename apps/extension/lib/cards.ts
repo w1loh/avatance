@@ -6,6 +6,7 @@ export interface CardFile {
 	fileId: string
 	name: string
 	step: FileStep
+	downloadId?: number
 	hash?: string
 	error?: string
 }

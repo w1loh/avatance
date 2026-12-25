@@ -1236,16 +1236,6 @@
 		align-items: center;
 		gap: 8px;
 		padding: 4px 0;
-		> span {
-			flex: 1;
-			min-width: 0;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			small {
-				margin-left: 8px;
-			}
-		}
 	}
 	.avatar-entry {
 		display: flex;
@@ -1259,15 +1249,15 @@
 		&:hover {
 			background: var(--hover);
 		}
-		> span {
-			flex: 1;
-			min-width: 0;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			small {
-				margin-left: 8px;
-			}
+	}
+	:is(.avatar-entry, .hidden-items li) > span {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		small {
+			margin-left: 8px;
 		}
 	}
 	.fact {

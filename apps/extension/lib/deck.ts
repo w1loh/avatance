@@ -51,13 +51,14 @@ export async function openCard(card: CardBase): Promise<void> {
 	await show(await change((cards) => replace(cards, { ...card, files: [], at: Date.now() })))
 }
 
-export async function startFile(fileId: string, base: CardBase | null): Promise<Card | undefined> {
+export async function startFile(fileId: string, base: CardBase | null, downloadId: number): Promise<Card | undefined> {
 	const now = Date.now()
 	const card = await change((cards) => {
-		const again = cards.findLast((c) => c.files.some((f) => f.fileId === fileId && f.step === "stopped"))
-		if (again) {
-			again.files.find((f) => f.fileId === fileId)!.step = "downloading"
-			again.at = now
+		const again = cards.findLast((c) => now - c.at < FRESH && has(c, fileId))
+		const file = again?.files.find((f) => f.fileId === fileId && f.step === "stopped")
+		if (again && file) {
+			Object.assign(file, { step: "downloading", downloadId })
+			Object.assign(again, { at: now, tabId: base?.tabId ?? again.tabId })
 			return again
 		}
 		const target =
@@ -68,12 +69,23 @@ export async function startFile(fileId: string, base: CardBase | null): Promise<
 					) ?? replace(cards, { ...base, files: [], at: now }))
 				: undefined)
 		if (!target) return
-		target.files.push({ fileId, name: "", step: "downloading" })
+		target.files.push({ fileId, name: "", step: "downloading", downloadId })
 		target.at = now
 		return target
 	})
 	await show(card)
 	return card
+}
+
+export async function markDownload(fileId: string, downloadId: number, stopped: boolean): Promise<void> {
+	const card = await change((cards) => {
+		const target = cards.findLast((c) => has(c, fileId))
+		const file = target?.files.find((f) => f.fileId === fileId)
+		if (file?.downloadId !== downloadId || !["downloading", "stopped"].includes(file.step)) return
+		file.step = stopped ? "stopped" : "downloading"
+		return target
+	})
+	await show(card)
 }
 
 export async function updateFile(fileId: string, update: Partial<CardFile>): Promise<void> {

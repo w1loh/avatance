@@ -14,6 +14,7 @@ import {
 	type CardBase,
 	closeCard,
 	findCard,
+	markDownload,
 	openCard,
 	push,
 	startFile,
@@ -32,7 +33,6 @@ const POPUP_ONLY = new Set<Message["type"]>(["pair", "status"])
 const TAB_ONLY = new Set<Message["type"]>(["group", "trim", "reveal", "launch", "open", "hello"])
 const GROUP_LIMIT = 20
 const LAUNCH_WAIT = 60_000
-
 const WARNED = "warned"
 
 const baseName = (path: string) => path.split(/[\\/]/).pop() ?? ""
@@ -86,10 +86,10 @@ export default defineBackground(() => {
 	browser.downloads.onCreated.addListener(async (item) => {
 		const fileId = parseDownloadUrl(item.url)
 		if (!fileId) return
-		void hello(false)
-		const card = await startFile(fileId, await cardFor(fileId, item.referrer))
+		void reach("ping", {}).catch(() => {})
+		const card = await startFile(fileId, await cardFor(fileId, item.referrer), item.id)
 		const [now] = await browser.downloads.search({ id: item.id })
-		if (now?.state === "interrupted") await updateFile(fileId, { step: "stopped" })
+		if (now?.state === "interrupted") await markDownload(fileId, item.id, true)
 		if (card?.group?.includes(fileId)) await push(card.tabId, { type: "started", fileId })
 	})
 
@@ -99,8 +99,7 @@ export default defineBackground(() => {
 		const [item] = await browser.downloads.search({ id: delta.id })
 		const fileId = item && parseDownloadUrl(item.url)
 		if (!fileId) return
-		if (state !== "complete")
-			return updateFile(fileId, { step: state === "interrupted" ? "stopped" : "downloading" })
+		if (state !== "complete") return markDownload(fileId, delta.id, state === "interrupted")
 		const itemId = parseFileUrl(item.finalUrl ?? "", fileId)
 		const known = (await load("files"))[fileId]
 		const product = itemId && known?.itemId !== itemId ? await learn(itemId, [fileId]) : known
@@ -128,6 +127,7 @@ export default defineBackground(() => {
 		} catch (error) {
 			const warned = (await browser.storage.session.get(WARNED))[WARNED]
 			if (warned && !always) return null
+			await browser.storage.session.set({ [WARNED]: true })
 			return { text: (error as Error).message, launch: isUnreachable(error) }
 		}
 	}
@@ -219,11 +219,8 @@ export default defineBackground(() => {
 				await closeCard(card.key)
 				return true
 			}
-			case "hello": {
-				const trouble = await hello(message.always)
-				if (trouble) await browser.storage.session.set({ [WARNED]: true })
-				return trouble
-			}
+			case "hello":
+				return await hello(message.always)
 			case "open":
 				return await reach("reveal", { itemId: message.itemId })
 			case "launch":

@@ -9,7 +9,7 @@ import { newId } from "../ids"
 import { now } from "../time"
 import type { ProductPatch } from "./inputs"
 import { type ReleaseLicense, releaseLicenses } from "./licenses"
-import { AVAILABLE_INDEX, highest, latestRelease, MIGRATED, releaseLabel, TAKES_AVATARS } from "./rules"
+import { AVAILABLE_INDEX, highest, latestRelease, LISTED, MIGRATED, releaseLabel, TAKES_AVATARS } from "./rules"
 
 export const detailsOf = (row: Row): BoothDetails => {
 	const saved = row.details ? JSON.parse(row.details) : {}
@@ -224,14 +224,18 @@ export class Products {
 
 	countStale(before: string): number {
 		return this.lib.one(
-			`SELECT COUNT(*) n FROM products d WHERE kind = 'manual' AND deleted_at IS NULL AND hidden = 0
+			`SELECT COUNT(*) n FROM products d WHERE kind = 'manual' AND ${LISTED}
       AND NOT (${MIGRATED}) AND COALESCE(checked_at, created_at) < ?`,
 			before,
 		)!.n
 	}
 
 	trash(id: string, trashed: boolean): void {
-		this.lib.run("UPDATE products SET deleted_at = ? WHERE id = ?", trashed ? now() : null, this.get(id).id)
+		this.lib.run(
+			"UPDATE products SET deleted_at = ?, hidden = 0 WHERE id = ?",
+			trashed ? now() : null,
+			this.get(id).id,
+		)
 	}
 
 	async drop(id: string): Promise<void> {

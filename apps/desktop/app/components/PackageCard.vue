@@ -14,7 +14,7 @@ const status = computed((): { text: string; tone: Tone } | null => {
 	if (props.pkg.migratedTo) return { text: "移行済み", tone: "muted" }
 	if (props.pkg.shared) return { text: "共有", tone: "muted" }
 	if (latest.value?.builtError) return { text: "Packages 導入不可", tone: "muted" }
-	if (props.product.published && !props.pkg.published) return { text: "非表示", tone: "muted" }
+	if (props.product.published && !props.pkg.published) return { text: "VCC・ALCOM に非掲載", tone: "muted" }
 	return null
 })
 </script>
