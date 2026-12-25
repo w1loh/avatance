@@ -471,7 +471,7 @@ it("対応アバターを入力しない種類では、対応アバターを書�
 	seller.catalog.patchVariant(id, { avatars: ["架空のアバター"] })
 	await seller.publisher.export()
 	const category = lib.labels.list("categories").find((c) => c.name === "衣装")!.id
-	lib.labels.setAvatarScope(category, "none")
+	lib.labels.setAvatarScope(category, "self")
 	expect(variant(id).state).toBe("ready")
 	await seller.publisher.export()
 	expect(variant(id).state).toBe("exported")

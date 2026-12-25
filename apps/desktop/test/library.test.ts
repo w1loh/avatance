@@ -433,14 +433,16 @@ describe("BOOTH の情報", () => {
 	})
 	it("対応アバターのない種類では推定せず、設定済みの値も無効として扱う", async () => {
 		const file = await download("sailor_Shinano_v1.0.zip")
-		await lib.booth.addDetails({ itemId: "9", details: { ...details, category: "3D環境・ワールド" } })
+		await lib.booth.addDetails({ itemId: "9", details: { ...details, category: "3Dキャラクター" } })
 		expect(lib.files.inbox()[0]!.suggestion).toMatchObject({ avatars: [], packageName: "本体" })
 		const { id } = register(file.hash, { avatars: ["しなの"] })
 		expect(lib.products.list()[0]!.avatars).toEqual([])
 		lib.products.patch(id, { categoryId: categoryOf("衣装") })
 		expect(lib.products.list()[0]!.avatars).toEqual(["しなの"])
-		lib.labels.setAvatarScope(categoryOf("衣装"), "none")
+		lib.labels.setAvatarScope(categoryOf("衣装"), "self")
 		expect(lib.products.list()[0]!.avatars).toEqual([])
+		lib.labels.setAvatarScope(categoryOf("衣装"), "none")
+		expect(lib.products.list()[0]!.avatars).toEqual(["しなの"])
 		expect(lib.labels.list("categories").find((c) => c.name === "アバター")?.avatarScope).toBe("self")
 	})
 	it("選択できない商品と同じ BOOTH の商品は候補にせず、登録時に理由を示す", async () => {
@@ -466,7 +468,7 @@ describe("BOOTH の情報", () => {
 		const { id, releaseId } = register(file.hash, { avatars: ["しなの"] })
 		const pkg = lib.packages.get(lib.releases.get(releaseId).packageId)
 		expect(lib.builder.manifest(lib.releases.get(releaseId), pkg).description).toContain("しなの")
-		lib.products.patch(id, { categoryId: categoryOf("環境・ワールド") })
+		lib.products.patch(id, { categoryId: categoryOf("アバター") })
 		expect(lib.builder.manifest(lib.releases.get(releaseId), pkg).description).not.toContain("しなの")
 	})
 	it("最後のリリースを削除しても、利用者が編集した商品は残す", async () => {
@@ -797,6 +799,10 @@ describe("拡張との連携", () => {
 		const path = join(lib.dataDir, "a.zip")
 		writeFileSync(path, "x")
 		expect(await lib.booth.import(path, "1", product)).toBeNull()
+		expect(lib.booth.excluded()).toEqual([{ itemId: product.itemId, name: product.name, shop: expect.any(String) }])
+		await lib.booth.include(product.itemId)
+		expect(lib.booth.excluded()).toEqual([])
+		expect(await lib.booth.import(path, "1", product)).not.toBeNull()
 	})
 	it("ペアリングは正しいコードだけを、5回まで受け付ける", () => {
 		const origin = "chrome-extension://a"

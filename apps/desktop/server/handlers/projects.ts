@@ -63,7 +63,8 @@ export default (route: Route) => {
 	})
 	route("get", "/projects/:id/credits", async (event) => {
 		const { lib, projects } = useApp()
-		return credits(lib, await projects.detail(param(event)))
+		const id = param(event)
+		return credits(lib, await projects.detail(id), projects.used(id))
 	})
 	route("post", "/projects/:id/credits/unity", async (event) => {
 		const { lib, projects } = useApp()

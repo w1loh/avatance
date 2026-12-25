@@ -6,7 +6,7 @@ const { product } = useSync()
 const { selected, panelTab } = useNav()
 const { releaseRequest } = useRequests()
 const { attempt } = useNotice()
-const { trash, restore, purge, exclude } = useProductActions()
+const { hide, show, trash, restore, purge, exclude } = useProductActions()
 const { ask } = useModals()
 const { data: detail } = useLive(() => api<ProductDetail>("GET", `/products/${props.id}`), {
 	domains: ["library", "indexes", "projects"],
@@ -96,6 +96,10 @@ async function removeIndexed() {
 				<UButton icon="i-lucide-undo-2" @click="restore([shown])">復元</UButton>
 				<UButton icon="i-lucide-trash-2" color="error" @click="purge([shown])">完全に削除</UButton>
 			</div>
+			<div v-else-if="detail.product.hidden" class="banner">
+				<div>非表示にしています。</div>
+				<UButton icon="i-lucide-eye" @click="show([shown])">再表示</UButton>
+			</div>
 			<div class="panel-tabs">
 				<UTabs v-model="panelTab" :items="tabs" :content="false" variant="link" aria-label="商品の表示内容"
 					><template #trailing="{ item }"><small v-if="item.count">{{ item.count }}</small></template></UTabs
@@ -116,6 +120,9 @@ async function removeIndexed() {
 
 			<footer v-if="!detail.product.deletedAt" class="actions">
 				<template v-if="panelTab === 'detail'">
+					<UTooltip v-if="!detail.product.hidden" :text="HIDE_TIP"
+						><UButton icon="i-lucide-eye-off" @click="hide([shown])">非表示</UButton></UTooltip
+					>
 					<template v-if="detail.product.kind === 'manual'">
 						<UTooltip
 							v-if="ignorable"

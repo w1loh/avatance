@@ -250,6 +250,7 @@ export interface Product {
 	adult: boolean
 	thumbnail: string | null
 	published: boolean
+	hidden: boolean
 	checkedAt: string | null
 	createdAt: string
 	deletedAt: string | null
@@ -589,6 +590,7 @@ export interface Pulse {
 	revisions: Revisions
 	waiting: Waiting[]
 	reveal: Reveal | null
+	silent: boolean
 }
 
 export interface SetItem {
@@ -606,6 +608,12 @@ export interface AssetSet extends SetSummary {
 	items: SetItem[]
 }
 
+export interface ExcludedItem {
+	itemId: string
+	name: string
+	shop: string
+}
+
 export interface AppState {
 	revisions: Revisions
 	products: ProductSummary[]
@@ -621,4 +629,5 @@ export interface AppState {
 	settings: Settings
 	conflicts: NameConflict[]
 	extension: { pairedAt: string } | null
+	excluded: ExcludedItem[]
 }

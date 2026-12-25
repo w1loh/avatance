@@ -9,7 +9,7 @@ import {
 	type Wanted,
 } from "@avatance/shared"
 import type { Library } from "."
-import type { Reveal, SourceFile } from "../../../shared/types"
+import type { ExcludedItem, Reveal, SourceFile } from "../../../shared/types"
 import { type Row, transaction } from "../db"
 import { UserError } from "../errors"
 import { now } from "../time"
@@ -261,6 +261,20 @@ export class Booth {
 			}
 		})
 		return states
+	}
+
+	excluded(): ExcludedItem[] {
+		return this.lib
+			.all("SELECT item_id, name, shop FROM booth_items WHERE ignored = 1 ORDER BY name, item_id")
+			.map((row) => ({ itemId: row.item_id, name: row.name, shop: row.shop }))
+	}
+
+	async include(itemId: string): Promise<void> {
+		transaction(this.lib.db, () => {
+			this.lib.run("UPDATE booth_items SET ignored = 0 WHERE item_id = ?", itemId)
+			this.lib.run("UPDATE source_files SET ignored = 0 WHERE booth_item_id = ?", itemId)
+		})
+		await this.dropAbandoned(itemId)
 	}
 
 	async ignore(itemId: string): Promise<void> {

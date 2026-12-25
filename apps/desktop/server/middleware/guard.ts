@@ -42,7 +42,11 @@ export default defineEventHandler((event) => {
 		if (event.method !== "POST") return deny(405)
 		return pathname === "/ext/pair"
 			? undefined
-			: allow(() => useApp().lib.access.checkExtension(origin, bearer(event)))
+			: allow(() => {
+					const known = useApp().lib.access.checkExtension(origin, bearer(event))
+					if (known) heardExtension()
+					return known
+				})
 	}
 
 	setHeaders(event, {

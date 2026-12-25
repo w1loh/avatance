@@ -44,7 +44,7 @@ export class Labels {
 				.all(`SELECT ${by} key, avatar_scope FROM categories`)
 				.map((c) => [c.key as string, c.avatar_scope]),
 		)
-		return (key) => (scopes.get(key ?? "") ?? DEFAULT_AVATAR_SCOPE) === DEFAULT_AVATAR_SCOPE
+		return (key) => scopes.get(key ?? "") !== "self"
 	}
 
 	takesAvatars(categoryId: string | null): boolean {

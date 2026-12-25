@@ -1,16 +1,21 @@
 <script setup lang="ts">
-const { state, manual: listed } = useSync()
+const { state, live, product } = useSync()
 const { attempt } = useNotice()
 const updates = computed(() =>
 	state.value!.indexes.filter(
-		(p) => p.releases[0] && !p.releases[0].ready && !p.releases[0].blocked && !p.releases[0].removed,
+		(p) =>
+			!product(p.productId)?.hidden &&
+			p.releases[0] &&
+			!p.releases[0].ready &&
+			!p.releases[0].blocked &&
+			!p.releases[0].removed,
 	),
 )
 const conflicts = computed(() => state.value!.conflicts.filter((c) => !c.confirmed))
 const manual = computed(() =>
-	[...listed.value].sort(
-		(a, b) => (a.checkedAt ?? "").localeCompare(b.checkedAt ?? "") || a.createdAt.localeCompare(b.createdAt),
-	),
+	live.value
+		.filter((p) => p.kind === "manual")
+		.sort((a, b) => (a.checkedAt ?? "").localeCompare(b.checkedAt ?? "") || a.createdAt.localeCompare(b.createdAt)),
 )
 const tab = ref<"indexed" | "manual">(updates.value.length || conflicts.value.length ? "indexed" : "manual")
 const tabs = computed(() => [

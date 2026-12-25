@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ProductSummary } from "~~/shared/types"
 
-const { state, products: all } = useSync()
+const { state, products: all, live } = useSync()
 const { view, folderId, selected, go, settingsTab } = useNav()
 const { releaseRequest } = useRequests()
 const { purge, trash } = useProductActions()
@@ -32,11 +32,8 @@ const folderIds = computed(() => {
 	}
 	return ids
 })
-const scope = computed(() =>
-	all.value.filter(
-		(p) => !!p.deletedAt === trashed.value && (!folderIds.value || folderIds.value.has(p.folderId ?? "")),
-	),
-)
+const listed = computed(() => (trashed.value ? all.value.filter((p) => p.deletedAt) : live.value))
+const scope = computed(() => listed.value.filter((p) => !folderIds.value || folderIds.value.has(p.folderId ?? "")))
 
 const products = computed(() => {
 	const found = scope.value.filter((p) => matches(p))
@@ -74,7 +71,7 @@ useListKeys({
 		} else trash(marked.value.length ? marked.value : [selected.value!])
 	},
 })
-const stocked = computed(() => all.value.some((p) => !!p.deletedAt === trashed.value))
+const stocked = computed(() => !!listed.value.length)
 </script>
 
 <template>

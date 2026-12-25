@@ -21,6 +21,16 @@ async function trash(ids: string[]) {
 	toast(`${ids.length}件をゴミ箱へ移動しました。`, false, { label: "元に戻す", run: () => restore(ids) })
 }
 
+const show = (ids: string[]) => organize(ids, { hidden: false }, "表示を再開しました。")
+
+async function hide(ids: string[]) {
+	const { attempt, toast } = useNotice()
+	const { selected } = useNav()
+	if (!(await attempt(() => api("POST", "/products/bulk", { ids, hidden: true }))).ok) return
+	if (ids.includes(selected.value ?? "")) selected.value = null
+	toast(`${ids.length}件を非表示にしました。`, false, { label: "元に戻す", run: () => show(ids) })
+}
+
 async function removeEach(paths: string[], done: string): Promise<boolean> {
 	const { toast } = useNotice()
 	let failed = 0
@@ -65,6 +75,9 @@ async function exclude(itemId: string, name: string) {
 		.ok
 }
 
+const include = (itemId: string) =>
+	useNotice().attempt(() => api("DELETE", `/booth/${itemId}/ignore`), "除外を解除しました。")
+
 const linkedAvatars = (productId: string) =>
 	useSync()
 		.state.value!.avatars.filter((a) => a.productId === productId)
@@ -81,10 +94,13 @@ export const useProductActions = () => ({
 	check,
 	organize,
 	restore,
+	hide,
+	show,
 	trash,
 	purge,
 	deleteFiles,
 	exclude,
+	include,
 	linkedAvatars,
 	linkAvatars,
 })

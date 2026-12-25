@@ -11,7 +11,7 @@ export type View =
 	| "seller"
 	| "about"
 	| "settings"
-export type SettingsTab = "general" | "alcom" | "link" | "labels" | "avatars"
+export type SettingsTab = "general" | "alcom" | "link" | "labels" | "avatars" | "other"
 export type PanelTab = "detail" | "versions"
 
 export interface ProductDetail {

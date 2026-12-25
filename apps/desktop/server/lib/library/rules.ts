@@ -14,7 +14,7 @@ export const LIVE_RELEASE = "r.state = 'finalized' AND r.deleted_at IS NULL"
 
 export const PUBLISHED_RELEASE = `${LIVE_RELEASE} AND r.built_sha256 IS NOT NULL`
 
-export const TAKES_AVATARS = `COALESCE((SELECT avatar_scope FROM categories WHERE id = d.category_id), '${DEFAULT_AVATAR_SCOPE}') = '${DEFAULT_AVATAR_SCOPE}'`
+export const TAKES_AVATARS = `COALESCE((SELECT avatar_scope FROM categories WHERE id = d.category_id), '${DEFAULT_AVATAR_SCOPE}') <> 'self'`
 
 export const PUBLISHED_PACKAGE = "d.published = 1 AND d.deleted_at IS NULL AND p.published = 1 AND p.shared = 0"
 

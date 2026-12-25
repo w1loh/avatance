@@ -35,7 +35,7 @@ export interface NewProduct {
 }
 
 export interface BulkEdit {
-	patch: Pick<ProductPatch, "folderId" | "published" | "adult" | "categoryId">
+	patch: Pick<ProductPatch, "folderId" | "published" | "hidden" | "adult" | "categoryId">
 	addTags: string[]
 	removeTags: string[]
 	addAvatars: string[]
@@ -58,6 +58,7 @@ export class Products {
 			adult: !!row.adult,
 			thumbnail: row.thumbnail,
 			published: !!row.published,
+			hidden: !!row.hidden,
 			checkedAt: row.checked_at,
 			createdAt: row.created_at,
 			deletedAt: row.deleted_at,
@@ -176,7 +177,7 @@ export class Products {
 		transaction(this.lib.db, () => {
 			if (avatars && next.kind === "indexed") this.lib.avatars.setProduct(id, avatars)
 			this.lib.run(
-				"UPDATE products SET name = ?, shop = ?, url = ?, folder_id = ?, note = ?, adult = ?, published = ?, category_id = ? WHERE id = ?",
+				"UPDATE products SET name = ?, shop = ?, url = ?, folder_id = ?, note = ?, adult = ?, published = ?, hidden = ?, category_id = ? WHERE id = ?",
 				next.name,
 				next.shop,
 				next.url,
@@ -184,6 +185,7 @@ export class Products {
 				next.note,
 				Number(next.adult),
 				Number(next.published),
+				Number(next.hidden),
 				next.categoryId,
 				id,
 			)
@@ -222,7 +224,7 @@ export class Products {
 
 	countStale(before: string): number {
 		return this.lib.one(
-			`SELECT COUNT(*) n FROM products d WHERE kind = 'manual' AND deleted_at IS NULL
+			`SELECT COUNT(*) n FROM products d WHERE kind = 'manual' AND deleted_at IS NULL AND hidden = 0
       AND NOT (${MIGRATED}) AND COALESCE(checked_at, created_at) < ?`,
 			before,
 		)!.n

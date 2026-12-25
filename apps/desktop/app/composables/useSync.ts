@@ -9,8 +9,10 @@ const revisions = shallowRef<Revisions | null>(null)
 const waiting = shallowRef<Waiting[]>([])
 const reveal = shallowRef<Reveal | null>(null)
 const offline = ref<string | null>(null)
+const silent = ref(false)
 const products = computed(() => state.value?.products ?? [])
 const byId = computed(() => new Map(products.value.map((p) => [p.id, p])))
+const live = computed(() => products.value.filter((p) => !p.deletedAt && !p.hidden))
 const manual = computed(() => products.value.filter((p) => p.kind === "manual" && !p.deletedAt))
 const avatarNames = computed(() => state.value?.avatars.map((a) => a.name) ?? [])
 const tagNames = computed(() => state.value?.tags.map((t) => t.name) ?? [])
@@ -37,6 +39,7 @@ async function pulse() {
 		if (offline.value || !known || STATE_DOMAINS.some((d) => result.revisions[d] !== known[d])) await refresh()
 		else revisions.value = share(revisions.value, result.revisions)
 		if (result.reveal) reveal.value = result.reveal
+		if (result.silent) silent.value = true
 	} catch (error) {
 		offline.value = (error as Error).message
 	}
@@ -64,7 +67,9 @@ export const useSync = () => ({
 	waiting,
 	reveal,
 	offline,
+	silent,
 	products,
+	live,
 	manual,
 	avatarNames,
 	tagNames,
