@@ -11,7 +11,15 @@ const DEPTH = 5
 const MIN_WIDTH = 100
 const SUMMARY_DEPTH = 3
 
+const ITEM_LINK = 'a[href*="/items/"]'
+
 const seen = new WeakSet<Element>()
+
+const isOnly = (area: ParentNode, itemId: string) =>
+	[...area.querySelectorAll<HTMLAnchorElement>(ITEM_LINK)].every((link) => {
+		const other = parseItemUrl(link.href)
+		return !other || other === itemId
+	})
 
 function boxOf(link: HTMLAnchorElement): HTMLElement | null {
 	const image = link.querySelector("img")
@@ -34,17 +42,18 @@ function summaryOf(box: HTMLElement): HTMLElement | null {
 
 export function findThumbs(root: ParentNode): Map<string, HTMLElement[]> {
 	const found = new Map<string, HTMLElement[]>()
-	for (const link of root.querySelectorAll<HTMLAnchorElement>('a[href*="/items/"]')) {
+	for (const link of root.querySelectorAll<HTMLAnchorElement>(ITEM_LINK)) {
 		if (seen.has(link)) continue
 		const itemId = parseItemUrl(link.href)
 		if (!itemId) continue
 		const box = boxOf(link)
 		if (!box) continue
 		seen.add(link)
+		if (!isOnly(box, itemId)) continue
 		if (seen.has(box)) continue
 		seen.add(box)
 		const summary = summaryOf(box)
-		if (summary) found.set(itemId, [...(found.get(itemId) ?? []), summary])
+		if (summary && isOnly(summary, itemId)) found.set(itemId, [...(found.get(itemId) ?? []), summary])
 	}
 	return found
 }
