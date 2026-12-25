@@ -54,6 +54,12 @@ export async function openCard(card: CardBase): Promise<void> {
 export async function startFile(fileId: string, base: CardBase | null): Promise<Card | undefined> {
 	const now = Date.now()
 	const card = await change((cards) => {
+		const again = cards.findLast((c) => c.files.some((f) => f.fileId === fileId && f.step === "stopped"))
+		if (again) {
+			again.files.find((f) => f.fileId === fileId)!.step = "downloading"
+			again.at = now
+			return again
+		}
 		const target =
 			cards.find((c) => c.group?.includes(fileId) && !has(c, fileId)) ??
 			(base

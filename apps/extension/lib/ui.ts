@@ -77,9 +77,9 @@ export function layer(): { root: ShadowRoot; box: HTMLElement } {
 	return current
 }
 
-export function notify(text: string, tone: Tone, open?: () => void): HTMLElement {
+export function notify(text: string, tone: Tone, open?: () => void, hint = "Avatance で開く"): HTMLElement {
 	const element = document.createElement(open ? "button" : "div")
-	element.title = open ? `${BRAND}・Avatance で開く` : BRAND
+	element.title = open ? `${BRAND}・${hint}` : BRAND
 	element.style.cssText = `display: inline-flex; box-sizing: border-box; max-width: 360px; min-height: 34px; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 17px; background: #fff; color: #1f1f1f; box-shadow: 0 4px 16px rgb(0 0 0 / .16); font: 13px/1.5 ${FONT_FAMILY}; text-align: left; cursor: ${open ? "pointer" : "default"};`
 	if (open) element.addEventListener("click", open)
 	else element.setAttribute("role", "status")

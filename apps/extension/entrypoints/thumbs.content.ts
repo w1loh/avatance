@@ -1,4 +1,5 @@
 import { LIMITS } from "@avatance/shared"
+import { greet } from "../lib/greet"
 import { ask } from "../lib/messages"
 import { findThumbs, markThumb } from "../lib/thumb"
 
@@ -43,6 +44,7 @@ export default defineContentScript({
 			scheduled = true
 			setTimeout(scan, DELAY)
 		}
+		void greet()
 		scan()
 		new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true })
 	},

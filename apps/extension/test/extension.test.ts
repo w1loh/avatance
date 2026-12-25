@@ -239,6 +239,24 @@ describe("ダウンロードのカード", () => {
 		expect([of("saved").title, of("saved").action]).toEqual(["Avatance に保存済みです", null])
 		expect(of("ignored").title).toBe("除外している商品のため取り込みませんでした")
 	})
+	it("中断したファイルを待たず、残りの結果を示す", () => {
+		const file = (fileId: string, step: "stopped" | "downloading" | "inbox") => ({
+			fileId,
+			name: "a.zip",
+			step,
+			hash: fileId.repeat(32),
+		})
+		const only = viewOf({ ...base, files: [file("10", "stopped")] })
+		expect([only.tone, only.title, only.action]).toEqual(["error", "ダウンロードが中断されました", null])
+		const group = { ...base, group: ["10", "11", "12"] }
+		const busy = viewOf({
+			...group,
+			files: [file("10", "stopped"), file("11", "inbox"), file("12", "downloading")],
+		})
+		expect([busy.tone, busy.detail]).toEqual(["busy", "1 / 2 件を受け取りました"])
+		const rest = viewOf({ ...group, files: [file("10", "stopped"), file("11", "inbox"), file("12", "inbox")] })
+		expect([rest.tone, rest.action, rest.detail]).toEqual(["done", "release", "1 件のダウンロードが中断されました"])
+	})
 	it("ダウンロード元のタブを探す", () => {
 		const tabs = [
 			{ id: 1, url: "https://accounts.booth.pm/library" },
