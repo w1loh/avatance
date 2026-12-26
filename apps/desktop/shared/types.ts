@@ -231,6 +231,7 @@ export const CHECK_LIMIT = 10
 export const OPENABLE =
 	/\.(txt|md|pdf|rtf|docx|xlsx|json|csv|png|jpe?g|webp|gif|bmp|tga|psd|clip|exr|hdr|tiff?|fbx|obj|blend|vrm|spp|mp4|mov|webm|mp3|wav|ogg|cs|shader|hlsl|cginc|zip)$/i
 export const MODEL = /\.fbx$/i
+export const PREFAB = /\.prefab$/i
 
 export interface LookMaterial {
 	name: string
@@ -243,6 +244,26 @@ export interface LookMaterial {
 export interface ModelLook {
 	id: string | null
 	materials: LookMaterial[]
+}
+
+export interface PrefabUse {
+	mesh: string | null
+	hidden: string[]
+	materials: Record<string, (number | null)[]>
+}
+
+export interface PrefabModel {
+	path: string
+	scale: number
+	ids: Record<string, string>
+	remap: Record<string, number | null>
+	uses: PrefabUse[]
+}
+
+export interface PrefabLook {
+	id: string
+	materials: LookMaterial[]
+	models: PrefabModel[]
 }
 
 export const IMPORTABLE =

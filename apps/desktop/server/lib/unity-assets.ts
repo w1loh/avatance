@@ -3,13 +3,22 @@ import { createReadStream } from "node:fs"
 import { copyFile, link, rm } from "node:fs/promises"
 import { join } from "node:path"
 import type { Readable } from "node:stream"
-import { IMPORTABLE, MODEL, type ModelLook, type SourceFile, type UnityPackageInfo } from "../../shared/types"
+import {
+	IMPORTABLE,
+	MODEL,
+	PREFAB,
+	type ModelLook,
+	type PrefabLook,
+	type SourceFile,
+	type UnityPackageInfo,
+} from "../../shared/types"
 import { ZipReader } from "./archive"
 import { UserError } from "./errors"
 import { extract, safeName } from "./extract"
 import type { Library } from "./library"
+import { readMaterials, readPrefabLook } from "./looks"
 import { assetPath, placeAsset } from "./placement"
-import { extractAsset, listPathnames, packAsset, readMaterials } from "./unitypackage"
+import { extractAsset, listPathnames, packAsset } from "./unitypackage"
 
 const UNSUPPORTED = "この形式のファイルは Unity への導入に非対応です。"
 
@@ -143,6 +152,17 @@ export async function modelFile(
 const looks = new Map<string, { dir: string; textures: string[] }>()
 const KEPT_LOOKS = 4
 
+async function keepLook(dir: string, textures: string[]): Promise<string> {
+	const id = randomUUID()
+	looks.set(id, { dir, textures })
+	for (const [old, look] of looks) {
+		if (looks.size <= KEPT_LOOKS) break
+		looks.delete(old)
+		await rm(look.dir, { recursive: true, force: true }).catch(() => {})
+	}
+	return id
+}
+
 export async function modelLook(
 	lib: Library,
 	file: SourceFile,
@@ -154,14 +174,22 @@ export async function modelLook(
 	return withPack(lib, file, source, (read) =>
 		inTempDir(lib, async (dir) => {
 			const { materials, textures } = await readMaterials(read, dir)
-			const id = randomUUID()
-			looks.set(id, { dir, textures })
-			for (const [old, look] of looks) {
-				if (looks.size <= KEPT_LOOKS) break
-				looks.delete(old)
-				await rm(look.dir, { recursive: true, force: true }).catch(() => {})
-			}
-			return { id, materials }
+			return { id: await keepLook(dir, textures), materials }
+		}),
+	)
+}
+
+export async function prefabLook(
+	lib: Library,
+	file: SourceFile,
+	path: string,
+	source: string | undefined,
+): Promise<PrefabLook> {
+	if (!PREFAB.test(path) || source === undefined) throw new UserError(UNVIEWABLE)
+	return withPack(lib, file, source, (read) =>
+		inTempDir(lib, async (dir) => {
+			const { look, textures } = await readPrefabLook(read, path, dir)
+			return { id: await keepLook(dir, textures), ...look }
 		}),
 	)
 }

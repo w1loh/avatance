@@ -16,6 +16,20 @@ export interface Model {
 	max: Vec
 }
 
+export interface FbxMesh {
+	geometry: FBXNode
+	matrix: Mat
+	path: string[]
+	materials: string[]
+	order: number[]
+}
+
+export interface Fbx {
+	meshes: FbxMesh[]
+	collapsed: boolean
+	unit: number
+}
+
 const child = (node: FBXNode | undefined, name: string) => node?.nodes.find((n) => n.name === name)
 
 function values(node: FBXNode | undefined): number[] {
@@ -78,19 +92,16 @@ function parse(data: Uint8Array): FBXNode[] {
 	return head === "Kaydara FBX Binary" ? parseBinary(data) : parseText(new TextDecoder().decode(data))
 }
 
-function scene(root: FBXNode[]) {
+const nameOf = (node: FBXNode, type: string) => text(node.props[1]).split("\0")[0]!.replace(`${type}::`, "")
+
+export function openFbx(data: Uint8Array): Fbx {
+	const root = parse(data)
 	const top = (name: string) => root.find((n) => n.name === name)
 	const geometries = new Map<string, FBXNode>()
 	const models = new Map<string, FBXNode>()
 	const materials = new Map<string, string>()
 	for (const node of top("Objects")?.nodes ?? []) {
-		if (node.name === "Material")
-			materials.set(
-				key(node.props[0]),
-				text(node.props[1])
-					.split("\0")[0]!
-					.replace(/^Material::/, ""),
-			)
+		if (node.name === "Material") materials.set(key(node.props[0]), nameOf(node, "Material"))
 		if (node.name === "Geometry" && node.props[2] === "Mesh") geometries.set(key(node.props[0]), node)
 		if (node.name === "Model") models.set(key(node.props[0]), node)
 	}
@@ -119,18 +130,34 @@ function scene(root: FBXNode[]) {
 		globals.set(id, m)
 		return m
 	}
-	const placement = (geometry: string) => {
-		const owner = parents.get(geometry)
-		const model = owner ? models.get(owner) : undefined
-		return {
-			matrix: model ? multiply(world(owner!), geometric(model)) : up,
-			names: (owner && slots.get(owner)) || [""],
-		}
+	const parentOf = (id: string) => {
+		const parent = parents.get(id)
+		return parent !== undefined && models.has(parent) ? parent : undefined
 	}
-	return { geometries, placement }
+	const pathOf = (id: string | undefined) => {
+		const path: string[] = []
+		for (let at = id; at !== undefined && path.length <= 256; at = parentOf(at))
+			path.unshift(nameOf(models.get(at)!, "Model"))
+		return path
+	}
+	const [unit] = settings("UnitScaleFactor", [1, 0, 0])
+	return {
+		meshes: [...geometries].map(([id, geometry]) => {
+			const owner = parentOf(id)
+			return {
+				geometry,
+				matrix: owner === undefined ? up : multiply(world(owner), geometric(models.get(owner)!)),
+				path: pathOf(owner),
+				materials: (owner !== undefined && slots.get(owner)) || [""],
+				order: [...new Set(assignments(geometry))],
+			}
+		}),
+		collapsed: [...models.keys()].filter((id) => parentOf(id) === undefined).length === 1,
+		unit: unit > 0 ? unit : 1,
+	}
 }
 
-interface Builder {
+export interface Builder {
 	positions: number[]
 	lines: number[]
 	triangles: number[]
@@ -150,14 +177,22 @@ function uvReader(geometry: FBXNode) {
 	}
 }
 
-function materialReader(geometry: FBXNode, names: string[]) {
+function assignments(geometry: FBXNode): number[] {
 	const layer = child(geometry, "LayerElementMaterial")
 	const assigned = values(child(layer, "Materials"))
 	const same = String(child(layer, "MappingInformationType")?.props[0] ?? "AllSame") === "AllSame"
-	return (polygon: number) => names[(same ? assigned[0] : assigned[polygon]) ?? 0] ?? names[0]!
+	return same ? [assigned[0] ?? 0] : assigned
 }
 
-function addGeometry(out: Builder, geometry: FBXNode, matrix: Mat, names: string[]) {
+function materialReader(geometry: FBXNode, names: string[]) {
+	const assigned = assignments(geometry)
+	return (polygon: number) => names[(assigned.length === 1 ? assigned[0] : assigned[polygon]) ?? 0] ?? names[0]!
+}
+
+export const newBuilder = (): Builder => ({ positions: [], lines: [], triangles: [], parts: new Map() })
+
+export function addMesh(out: Builder, { geometry, matrix: own }: FbxMesh, names: string[], outer?: Mat) {
+	const matrix = outer ? multiply(outer, own) : own
 	const vertices = values(child(geometry, "Vertices"))
 	const polygons = values(child(geometry, "PolygonVertexIndex"))
 	const base = out.positions.length / 3
@@ -225,13 +260,7 @@ function bounds(positions: number[]) {
 	return { min, max }
 }
 
-export function readModel(data: Uint8Array): Model {
-	const { geometries, placement } = scene(parse(data))
-	const out: Builder = { positions: [], lines: [], triangles: [], parts: new Map() }
-	for (const [id, geometry] of geometries) {
-		const { matrix, names } = placement(id)
-		addGeometry(out, geometry, matrix, names)
-	}
+export function finish(out: Builder): Model {
 	return {
 		positions: new Float32Array(out.positions),
 		lines: new Uint32Array(out.lines),
@@ -243,4 +272,10 @@ export function readModel(data: Uint8Array): Model {
 		})),
 		...bounds(out.positions),
 	}
+}
+
+export function readModel(data: Uint8Array): Model {
+	const out = newBuilder()
+	for (const mesh of openFbx(data).meshes) addMesh(out, mesh, mesh.materials)
+	return finish(out)
 }

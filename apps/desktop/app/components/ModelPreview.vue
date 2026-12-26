@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PREFAB } from "~~/shared/types"
 import type { FileNode } from "~/composables/useFileTree"
 import type { Model } from "~/utils/fbx"
 import { viewer, type Projection, type Viewer, type ViewMode } from "~/utils/viewer"
@@ -22,9 +23,6 @@ let frame = 0
 const orbit = useOrbit(() => view, paint)
 
 const worker = new Worker(new URL("../workers/model.ts", import.meta.url), { type: "module" })
-const query = new URLSearchParams({ path: props.node.path })
-if (props.node.pack !== null) query.set("package", props.node.pack)
-const base = `/api/files/${props.node.file.hash}/model`
 
 const label = computed(() =>
 	problem.value ? problem.value : progress.value === null ? "形状を解析しています" : `読み込み中 ${progress.value}%`,
@@ -101,7 +99,12 @@ worker.onmessage = ({ data }: MessageEvent<ModelMessage>) => {
 			finish()
 	}
 }
-const request: ModelRequest = { model: `${base}?${query}`, look: `${base}/look?${query}` }
+const request: ModelRequest = {
+	base: `/api/files/${props.node.file.hash}`,
+	path: props.node.path,
+	pack: props.node.pack,
+	prefab: PREFAB.test(props.node.name),
+}
 worker.postMessage(request)
 watch([mode, projection], paint)
 

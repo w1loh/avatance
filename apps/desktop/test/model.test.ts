@@ -2,67 +2,12 @@ import { readFileSync, rmSync } from "node:fs"
 import { afterEach, beforeEach, expect, it } from "vitest"
 import { readModel } from "../app/utils/fbx"
 import { matchLooks } from "../app/utils/looks"
+import { readPrefabScene, unityId } from "../app/utils/prefab"
 import { Library } from "../server/lib/library"
-import { lookTexture, modelFile, modelLook } from "../server/lib/unity-assets"
-import { parseMaterial } from "../server/lib/unitypackage"
-import { guidOf, stream, tempDir, unityPackage, zip } from "./fixtures"
-
-const CUBE = [-1, -1, -1, 1, -1, -1, 1, 1, -1, -1, 1, -1, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1]
-const FACES = [0, 1, 2, -4, 4, 7, 6, -6, 0, 4, 5, -2, 1, 5, 6, -3, 2, 6, 7, -4, 3, 7, 4, -1]
-
-const UV = [0, 0, 1, 0, 1, 1, 0, 1]
-const UV_INDEX = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]
-
-function fbx({ up = 1, move = [0, 0, 0] } = {}) {
-	return Buffer.from(`; FBX 7.4.0 project file
-GlobalSettings:  {
-	Properties70:  {
-		P: "UpAxis", "int", "Integer", "",${up}
-	}
-}
-Objects:  {
-	Geometry: 10, "Geometry::Cube", "Mesh" {
-		Vertices: *${CUBE.length} {
-			a: ${CUBE.join(",")}
-		}
-		PolygonVertexIndex: *${FACES.length} {
-			a: ${FACES.join(",")}
-		}
-		LayerElementUV: 0 {
-			MappingInformationType: "ByPolygonVertex"
-			ReferenceInformationType: "IndexToDirect"
-			UV: *${UV.length} {
-				a: ${UV.join(",")}
-			}
-			UVIndex: *${UV_INDEX.length} {
-				a: ${UV_INDEX.join(",")}
-			}
-		}
-		LayerElementMaterial: 0 {
-			MappingInformationType: "ByPolygon"
-			Materials: *6 {
-				a: 0,0,0,0,1,1
-			}
-		}
-	}
-	Material: 30, "Material::mt_body", "" {
-	}
-	Material: 31, "Material::髪.001", "" {
-	}
-	Model: 20, "Model::Cube", "Mesh" {
-		Properties70:  {
-			P: "Lcl Translation", "Lcl Translation", "", "A",${move.join(",")}
-		}
-	}
-}
-Connections:  {
-	C: "OO",10,20
-	C: "OO",20,0
-	C: "OO",30,20
-	C: "OO",31,20
-}
-`)
-}
+import { parseMaterial } from "../server/lib/looks"
+import { parseModelMeta } from "../server/lib/prefab"
+import { lookTexture, modelFile, modelLook, prefabLook } from "../server/lib/unity-assets"
+import { fbx, guidOf, stream, tempDir, unityPackage, zip } from "./fixtures"
 
 it("FBX の辺を重複なく取り出し、配置を反映する", () => {
 	const wire = readModel(fbx({ move: [10, 0, 0] }))
@@ -186,4 +131,157 @@ it("unitypackage のマテリアルと参照先のテクスチャを取り出す
 	])
 	expect(readFileSync(lookTexture(look.id!, 0), "utf8")).toBe("png")
 	expect(() => lookTexture(look.id!, 1)).toThrow()
+})
+
+const MODEL = "Assets/A/Body.fbx"
+const material = (color: string) => `Material:\n  m_SavedProperties:\n    m_Colors:\n    - _Color: {${color}, a: 1}\n`
+const RED = "Assets/A/red.mat"
+const BLUE = "Assets/A/blue.mat"
+const MATERIALS = { [RED]: material("r: 1, g: 0, b: 0"), [BLUE]: material("r: 0, g: 0, b: 1") }
+const ref = (id: string, path: string, type = 3) => `{fileID: ${id}, guid: ${guidOf(path)},\n    type: ${type}}`
+const part = (id: number, name: string, { active = 1, enabled = 1, father = 0, materials = [RED, BLUE] } = {}) =>
+	`--- !u!1 &${id}
+GameObject:
+  m_IsActive: ${active}
+--- !u!4 &${id + 1}
+Transform:
+  m_GameObject: {fileID: ${id}}
+  m_Father: {fileID: ${father}}
+--- !u!137 &${id + 2}
+SkinnedMeshRenderer:
+  m_GameObject: {fileID: ${id}}
+  m_Enabled: ${enabled}
+  m_Materials:
+${materials.map((m) => `  - ${ref("2100000", m, 2)}`).join("\n")}
+  m_Mesh: ${ref(unityId("Mesh", name), MODEL)}
+`
+const instance = (
+	id: string,
+	source: string,
+	changes: [target: string, property: string, value: string, to?: string][],
+) =>
+	`--- !u!1001 &${id}
+PrefabInstance:
+  m_Modification:
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+${changes
+	.map(
+		([target, property, value, to]) => `    - target: ${ref(target, source)}
+      propertyPath: ${property}
+      value: ${value}
+      objectReference: ${to ? ref("2100000", to, 2) : "{fileID: 0}"}
+`,
+	)
+	.join("")}    m_RemovedComponents: []
+  m_SourcePrefab: ${ref("100100000", source)}
+`
+const yaml = (body: string) => `%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n${body}`
+
+async function prefab(files: Record<string, string>, path: string, nodes = ["Body", "Hat", "Bag"]) {
+	const model = fbx({ nodes })
+	const pack = await unityPackage({ [MODEL]: model, ...MATERIALS, ...files })
+	const file = await lib.files.importStream(stream(pack), "A.unitypackage")
+	const look = await prefabLook(lib, file, path, "")
+	const { model: scene, looks } = readPrefabScene(
+		look,
+		look.models.map(() => model),
+	)
+	return {
+		width: [scene.min[0], scene.max[0]],
+		parts: scene.parts.map((p) => [
+			(looks.find(([name]) => name === p.name)?.[1] as { name: string } | undefined)?.name,
+			p.positions.length / 9,
+		]),
+	}
+}
+
+it("Unity と同じ番号を名前から計算する", () => {
+	expect(unityId("GameObject", "//RootNode/root")).toBe("919132149155446097")
+})
+
+it("prefab が指定するマテリアルで表示し、非表示の部品を除く", async () => {
+	const path = "Assets/A/A.prefab"
+	const body = yaml(
+		part(1000, "Body", { materials: [BLUE, RED] }) +
+			part(2000, "Hat", { active: 0 }) +
+			part(3000, "Bag", { father: 2001 }),
+	)
+	expect(await prefab({ [path]: body }, path)).toEqual({
+		width: [-1, 1],
+		parts: [
+			["blue", 8],
+			["red", 4],
+		],
+	})
+	const disabled = yaml(part(1000, "Body", { enabled: 0 }) + part(2000, "Hat"))
+	expect((await prefab({ [path]: disabled }, path)).width).toEqual([2, 4])
+	const all = yaml(part(1000, "Body", { active: 0 }) + part(2000, "Hat", { father: 1001 }))
+	expect((await prefab({ [path]: all }, path)).width).toEqual([-1, 4])
+	const unknown = yaml(part(1000, "Missing"))
+	expect((await prefab({ [path]: unknown }, path)).width).toEqual([-1, 7])
+})
+
+it("FBX から作った prefab と、その派生の変更を反映する", async () => {
+	const base = "Assets/A/Base.prefab"
+	const variant = "Assets/A/Variant.prefab"
+	const renderer = (name: string) => unityId("SkinnedMeshRenderer", `//RootNode/root/${name}/SkinnedMeshRenderer`)
+	const object = (name: string) => unityId("GameObject", `//RootNode/root/${name}`)
+	const within = (id: string, owner: string) => String((BigInt(id) ^ BigInt(owner)) & ((1n << 63n) - 1n))
+	const files = {
+		[base]: yaml(
+			instance("5555555555", MODEL, [
+				[renderer("Body"), "m_Materials.Array.data[0]", "", RED],
+				[renderer("Body"), "'m_Materials.Array.data[1]'", "", RED],
+				[object("Hat"), "m_IsActive", "0"],
+				[object("Bag"), "m_IsActive", "0"],
+			]),
+		),
+		[variant]: yaml(
+			instance("7777777777", base, [
+				[within(renderer("Body"), "5555555555"), "m_Materials.Array.data[1]", "", BLUE],
+				[within(object("Hat"), "5555555555"), "m_IsActive", "1"],
+			]),
+		),
+	}
+	expect(await prefab(files, base)).toEqual({ width: [-1, 1], parts: [["red", 12]] })
+	const changed = await prefab(files, variant)
+	expect(changed.width).toEqual([-1, 4])
+	expect(changed.parts.slice(0, 2)).toEqual([
+		["red", 8],
+		["blue", 4],
+	])
+})
+
+it("表示できない prefab は理由を伝える", async () => {
+	const path = "Assets/A/A.prefab"
+	const loop = yaml(instance("5", path, []))
+	await expect(prefab({ [path]: loop }, path)).rejects.toThrow("この prefab が使う FBX は")
+	await expect(prefab({}, MODEL)).rejects.toThrow("表示に対応していない形式です。")
+	const outside = yaml(part(1000, "Body").replaceAll(guidOf(MODEL), "f".repeat(32)))
+	await expect(prefab({ [path]: outside }, path)).rejects.toThrow("この prefab が使う FBX は")
+})
+
+it("FBX の設定から番号の表、割り当て、倍率を読む", () => {
+	const guid = "a".repeat(32)
+	expect(
+		parseModelMeta(`ModelImporter:
+  internalIDToNameTable:
+  - first:
+      43: 4300002
+    second: "\\u9AEA"
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: mt_body
+    second: {fileID: 2100000, guid: ${guid}, type: 2}
+  meshes:
+    globalScale: 0.5
+`),
+	).toEqual({ scale: 0.5, ids: { "43:髪": "4300002" }, remap: { mt_body: guid } })
+	expect(parseModelMeta("  fileIDToRecycleName:\n    100000: Body\n    4300000: Body\n").ids).toEqual({
+		"1:Body": "100000",
+		"43:Body": "4300000",
+	})
 })

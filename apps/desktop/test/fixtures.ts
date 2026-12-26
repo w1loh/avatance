@@ -127,3 +127,70 @@ export const vn3Pdf = (special = "なし") =>
 		{ text: "架空のショップ", colored: true },
 		{ text: "によって作成されました。" },
 	])
+
+const CUBE = [-1, -1, -1, 1, -1, -1, 1, 1, -1, -1, 1, -1, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1]
+const FACES = [0, 1, 2, -4, 4, 7, 6, -6, 0, 4, 5, -2, 1, 5, 6, -3, 2, 6, 7, -4, 3, 7, 4, -1]
+
+const UV = [0, 0, 1, 0, 1, 1, 0, 1]
+const UV_INDEX = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]
+
+const geometry = (id: number) => `	Geometry: ${id}, "Geometry::Mesh", "Mesh" {
+		Vertices: *${CUBE.length} {
+			a: ${CUBE.join(",")}
+		}
+		PolygonVertexIndex: *${FACES.length} {
+			a: ${FACES.join(",")}
+		}
+		LayerElementUV: 0 {
+			MappingInformationType: "ByPolygonVertex"
+			ReferenceInformationType: "IndexToDirect"
+			UV: *${UV.length} {
+				a: ${UV.join(",")}
+			}
+			UVIndex: *${UV_INDEX.length} {
+				a: ${UV_INDEX.join(",")}
+			}
+		}
+		LayerElementMaterial: 0 {
+			MappingInformationType: "ByPolygon"
+			Materials: *6 {
+				a: 0,0,0,0,1,1
+			}
+		}
+	}`
+
+export function fbx({ up = 1, move = [0, 0, 0], nodes = ["Cube"] } = {}) {
+	return Buffer.from(`; FBX 7.4.0 project file
+GlobalSettings:  {
+	Properties70:  {
+		P: "UpAxis", "int", "Integer", "",${up}
+	}
+}
+Objects:  {
+${nodes.map((_, i) => geometry(i ? 100 + i : 10)).join("\n")}
+	Material: 30, "Material::mt_body", "" {
+	}
+	Material: 31, "Material::髪.001", "" {
+	}
+${nodes
+	.map(
+		(name, i) => `	Model: ${20 + i}, "Model::${name}", "Mesh" {
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",${move[0]! + i * 3},${move[1]},${move[2]}
+		}
+	}`,
+	)
+	.join("\n")}
+}
+Connections:  {
+${nodes
+	.map(
+		(_, i) => `	C: "OO",${i ? 100 + i : 10},${20 + i}
+	C: "OO",${20 + i},0
+	C: "OO",30,${20 + i}
+	C: "OO",31,${20 + i}`,
+	)
+	.join("\n")}
+}
+`)
+}

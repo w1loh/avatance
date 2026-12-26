@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MODEL } from "~~/shared/types"
+import { MODEL, PREFAB } from "~~/shared/types"
 import type { FileNode } from "~/composables/useFileTree"
 
 const props = defineProps<{ node: FileNode }>()
@@ -32,7 +32,11 @@ const image = computed(() => {
 		? `/api/files/${node.file.hash}/raw?view=1&path=${encodeURIComponent(node.path)}`
 		: ""
 })
-const model = computed(() => !props.node.nested && MODEL.test(props.node.name))
+const model = computed(
+	() =>
+		!props.node.nested &&
+		(MODEL.test(props.node.name) || (props.node.pack !== null && PREFAB.test(props.node.name))),
+)
 const previewable = computed(() => (!!image.value && !broken.value) || text.value !== null || model.value)
 const isDoc = computed(() => props.node.pack === null && props.node.file.inspection.docs.includes(props.node.path))
 

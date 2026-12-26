@@ -1,11 +1,14 @@
-import type { ModelLook } from "../../shared/types"
+import type { ModelLook, PrefabLook } from "../../shared/types"
 import { readModel, type Model } from "../utils/fbx"
 import { matchLooks } from "../utils/looks"
+import { readPrefabScene } from "../utils/prefab"
 import type { Look } from "../utils/viewer"
 
 export interface ModelRequest {
-	model: string
-	look: string
+	base: string
+	path: string
+	pack: string | null
+	prefab: boolean
 }
 
 export type ModelMessage =
@@ -20,12 +23,15 @@ export type ModelMessage =
 
 const send = (message: ModelMessage, transfer: Transferable[] = []) => postMessage(message, transfer)
 
-async function download(url: string, progress?: (loaded: number, total: number) => void) {
+async function open(url: string) {
 	const response = await fetch(url)
-	if (!response.ok) {
-		const body = await response.json().catch(() => null)
-		throw new Error(body?.error?.message ?? "読み込みに失敗しました。")
-	}
+	if (response.ok) return response
+	const body = await response.json().catch(() => null)
+	throw new Error(body?.error?.message ?? "読み込みに失敗しました。")
+}
+
+async function download(url: string, progress?: (loaded: number, total: number) => void) {
+	const response = await open(url)
 	const total = Number(response.headers.get("content-length")) || 0
 	const chunks: Uint8Array[] = []
 	let loaded = 0
@@ -46,44 +52,74 @@ async function download(url: string, progress?: (loaded: number, total: number) 
 	return data
 }
 
-self.onmessage = async ({ data: base }: MessageEvent<ModelRequest>) => {
-	const pending: Promise<ModelLook | null> = fetch(base.look)
-		.then((r) => (r.ok ? r.json() : null))
+function sendModel(model: Model) {
+	send({ type: "model", model }, [
+		model.positions.buffer,
+		model.lines.buffer,
+		model.triangles.buffer,
+		...model.parts.flatMap((p) => [p.positions.buffer, p.uvs.buffer]),
+	])
+}
+
+async function sendLooks(id: string, looks: [string, Look][]) {
+	send({ type: "looks", looks })
+	const used = new Set(looks.flatMap(([, m]) => (m.texture === null ? [] : [m.texture])))
+	let done = 0
+	for (const index of used) {
+		send({ type: "textures", done: done++, total: used.size })
+		try {
+			const blob = new Blob([await download(`/api/model/looks/${id}/${index}`)])
+			const image = await createImageBitmap(blob, {
+				resizeWidth: 1024,
+				resizeHeight: 1024,
+				resizeQuality: "medium",
+				imageOrientation: "flipY",
+				premultiplyAlpha: "premultiply",
+			})
+			send({ type: "texture", index, image }, [image])
+		} catch {}
+	}
+	send({ type: "textures", done, total: used.size })
+}
+
+type Address = (route: string, path: string) => string
+
+async function showModel(address: Address, path: string) {
+	const pending: Promise<ModelLook | null> = open(address("model/look", path))
+		.then((r) => r.json())
 		.catch(() => null)
+	const data = await download(address("model", path), (loaded, total) => send({ type: "progress", loaded, total }))
+	send({ type: "parsing" })
+	const model = readModel(data)
+	const names = model.parts.map((p) => p.name)
+	sendModel(model)
+	const look = await pending
+	if (names.length && look?.id) await sendLooks(look.id, [...matchLooks(names, look.materials)])
+}
+
+async function showPrefab(address: Address, path: string) {
+	const look: PrefabLook = await (await open(address("prefab", path))).json()
+	const files: Uint8Array[] = []
+	const count = look.models.length
+	for (const [i, model] of look.models.entries())
+		files.push(
+			await download(address("model", model.path), (loaded, total) =>
+				send({ type: "progress", loaded: i + (total ? loaded / total : 0), total: count }),
+			),
+		)
+	send({ type: "parsing" })
+	const { model, looks } = readPrefabScene(look, files)
+	sendModel(model)
+	if (looks.length) await sendLooks(look.id, looks)
+}
+
+self.onmessage = async ({ data: { base, path: root, pack, prefab } }: MessageEvent<ModelRequest>) => {
+	const address: Address = (route, path) =>
+		`${base}/${route}?${new URLSearchParams({ path, ...(pack === null ? {} : { package: pack }) })}`
 	try {
-		const data = await download(base.model, (loaded, total) => send({ type: "progress", loaded, total }))
-		send({ type: "parsing" })
-		const model = readModel(data)
-		const names = model.parts.map((p) => p.name)
-		send({ type: "model", model }, [
-			model.positions.buffer,
-			model.lines.buffer,
-			model.triangles.buffer,
-			...model.parts.flatMap((p) => [p.positions.buffer, p.uvs.buffer]),
-		])
-		const look = await pending
-		if (!model.parts.length || !look?.id) return send({ type: "end" })
-		const looks = [...matchLooks(names, look.materials)]
-		send({ type: "looks", looks })
-		const used = new Set(looks.flatMap(([, m]) => (m.texture === null ? [] : [m.texture])))
-		let done = 0
-		for (const index of used) {
-			send({ type: "textures", done: done++, total: used.size })
-			try {
-				const blob = new Blob([await download(`/api/model/looks/${look.id}/${index}`)])
-				const image = await createImageBitmap(blob, {
-					resizeWidth: 1024,
-					resizeHeight: 1024,
-					resizeQuality: "medium",
-					imageOrientation: "flipY",
-					premultiplyAlpha: "premultiply",
-				})
-				send({ type: "texture", index, image }, [image])
-			} catch {}
-		}
-		send({ type: "textures", done, total: used.size })
+		await (prefab ? showPrefab : showModel)(address, root)
 		send({ type: "end" })
 	} catch (error) {
-		send({ type: "error", message: error instanceof Error ? error.message : "FBX を読み込めませんでした。" })
+		send({ type: "error", message: error instanceof Error ? error.message : "モデルを読み込めませんでした。" })
 	}
 }

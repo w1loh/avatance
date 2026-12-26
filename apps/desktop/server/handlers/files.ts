@@ -12,6 +12,7 @@ import {
 	lookTexture,
 	modelFile,
 	modelLook,
+	prefabLook,
 	packagedFile,
 	placeFile,
 	unityEntries,
@@ -80,6 +81,7 @@ export default (route: Route) => {
 		}
 	})
 	route("get", "/files/:hash/model/look", (event) => modelLook(...modelQuery(event)))
+	route("get", "/files/:hash/prefab", (event) => prefabLook(...modelQuery(event)))
 	route("get", "/model/looks/:look/:index", async (event) => {
 		const file = lookTexture(
 			z.uuid().parse(getRouterParam(event, "look")),
