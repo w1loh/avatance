@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const { go } = useNav()
-const { avatars, avatarId, choose } = useFittingAvatar()
+const { avatars, avatarId, choose } = useOutfit()
 const LIMITS =
 	"衣装は FBX の位置と大きさのまま重ねます。prefab での移動や拡大縮小、Modular Avatar の設定、揺れもの、シェーダーの効果は反映しません。体型を変更したアバターとは合わない場合があります。"
 watch(

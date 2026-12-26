@@ -5,7 +5,7 @@ const props = defineProps<{ products: ProductSummary[] }>()
 const { selected } = useNav()
 const { toast } = useNotice()
 const { check } = useProductActions()
-const { categoryNames } = useFilters()
+const { categoryNames, values } = useFilters()
 const { marked, marquee, markedIds, allMarked, mark, toggleAll } = useMarked(() => props.products.map((p) => p.id))
 const shown = useGradual(() => props.products)
 const busy = ref(false)
@@ -80,7 +80,13 @@ async function confirm(ids: string[], open: boolean) {
 				<ProductRow
 					v-for="p in shown"
 					:key="p.id"
-					v-memo="[p, selected === p.id, markedIds.has(p.id), categoryNames.get(p.categoryId ?? '')]"
+					v-memo="[
+						p,
+						selected === p.id,
+						markedIds.has(p.id),
+						categoryNames.get(p.categoryId ?? ''),
+						values(p, 'avatars').join(),
+					]"
 					:data-mark="p.id"
 					:product="p"
 					:note="[p.shop, p.url ? '' : '商品ページの URL が未登録'].filter(Boolean).join(' / ')"
@@ -91,7 +97,7 @@ async function confirm(ids: string[], open: boolean) {
 					@drag="dragProducts($event, p.id, marked)"
 				>
 					<td>{{ categoryNames.get(p.categoryId ?? "") }}</td>
-					<td>{{ shortList(p.avatars) }}</td>
+					<td>{{ shortList(values(p, "avatars")) }}</td>
 					<td>{{ p.latestLabel }}</td>
 					<td class="date">{{ formatDate(p.checkedAt) || "未確認" }}</td>
 				</ProductRow>

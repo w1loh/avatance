@@ -32,7 +32,6 @@ export function useModelMotion(paint: () => void) {
 	const rigs = new Map<Figure, Rig | null>()
 	let lead: Figure | null = null
 	let recording: Recording | null = null
-	let loading: Promise<void> | undefined
 	let time = 0
 	let last = 0
 	let frame = 0
@@ -46,7 +45,7 @@ export function useModelMotion(paint: () => void) {
 		}
 	}
 	async function record() {
-		recording = await loadRecording()
+		recording = await loadRecording().catch(() => null)
 		applyMotion()
 		paint()
 	}
@@ -72,7 +71,6 @@ export function useModelMotion(paint: () => void) {
 		const rig = figure && rigOf(figure.model.bones)
 		for (const one of rigs.keys()) rigs.set(one, rig && (one === lead ? rig : follow(rig, one.model.bones)))
 		posable.value = !!rig
-		if (rig) loading ??= record()
 		clips.value = figure?.clips ?? []
 		clip.value = null
 		applyMotion()
@@ -91,6 +89,7 @@ export function useModelMotion(paint: () => void) {
 
 	watch([motion, clip], () => {
 		time = 0
+		if (movingMotion.value && !recording) void record()
 		applyMotion()
 		applyClip()
 		paint()
@@ -102,7 +101,10 @@ export function useModelMotion(paint: () => void) {
 		last = performance.now()
 		frame = requestAnimationFrame(tick)
 	})
-	onBeforeUnmount(() => cancelAnimationFrame(frame))
+	onBeforeUnmount(() => {
+		cancelAnimationFrame(frame)
+		rigs.clear()
+	})
 
 	return { add, remove, dress, clips, posable, motion, clip, playing, moving }
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { FittingRoom } from "~/composables/useFitting"
+import type { FittingState } from "~/composables/useFitting"
 
-const props = defineProps<{ fitting: FittingRoom }>()
+const props = defineProps<{ fitting: FittingState }>()
 const { avatars, avatarId, room, problem, worn, choose, toggle } = props.fitting
 const { product } = useSync()
 const query = ref("")

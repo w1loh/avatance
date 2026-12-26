@@ -3,8 +3,9 @@ import type { Avatar, Definition } from "~~/shared/types"
 type Kind = "categories" | "tags"
 
 function usage(kind: Kind | "avatars", key: string) {
+	const { values } = useFilters()
 	return useSync().state.value!.products.filter((p) =>
-		kind === "categories" ? p.categoryId === key : p[kind].includes(key),
+		kind === "categories" ? p.categoryId === key : values(p, kind).includes(key),
 	).length
 }
 

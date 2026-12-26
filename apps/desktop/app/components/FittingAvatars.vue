@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { avatars, choose } = useFittingAvatar()
+const { avatars, choose } = useOutfit()
 </script>
 
 <template>
@@ -7,11 +7,7 @@ const { avatars, choose } = useFittingAvatar()
 	<ul class="cards" aria-label="アバター">
 		<li v-for="{ id, name, product } in avatars" :key="id">
 			<button type="button" @click="choose(id)">
-				<span class="thumb" :class="{ blur: isBlurred(product) }"
-					><img v-if="product.thumbnail" :src="thumbUrl(product.thumbnail)!" alt="" loading="lazy" /><UIcon
-						v-else
-						name="i-lucide-user-round"
-				/></span>
+				<ProductThumb :product="product" icon="i-lucide-user-round" />
 				<span class="name">{{ name }}</span>
 				<small>{{ product.name }}</small>
 			</button>

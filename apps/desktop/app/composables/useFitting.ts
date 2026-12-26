@@ -1,11 +1,7 @@
 import type { Fitting, FittingItem, FittingPrefab } from "~~/shared/types"
 import { newEdits, type Edits } from "~/utils/clip"
 import type { ModelStage } from "./useModelStage"
-
-export interface Garment extends FittingItem {
-	prefab: FittingPrefab
-	edits: Edits
-}
+import type { Garment } from "./useOutfit"
 
 const MAX_WORN = 8
 
@@ -19,7 +15,7 @@ function renew(garment: Garment | undefined, item: FittingItem): Garment {
 }
 
 export function useFitting(stage: ModelStage) {
-	const { avatars, avatarId, garments, choose: enter } = useFittingAvatar()
+	const { avatars, avatarId, garments, choose: enter } = useOutfit()
 	const { toast } = useNotice()
 	const models = useWornModels(stage)
 	const room = shallowRef<Fitting | null>(null)
@@ -114,4 +110,4 @@ export function useFitting(stage: ModelStage) {
 	}
 }
 
-export type FittingRoom = ReturnType<typeof useFitting>
+export type FittingState = ReturnType<typeof useFitting>

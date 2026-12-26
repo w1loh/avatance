@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import type { FittingRoom, Garment } from "~/composables/useFitting"
+import type { FittingState } from "~/composables/useFitting"
+import type { Garment } from "~/composables/useOutfit"
 
-const props = defineProps<{ fitting: FittingRoom; garment: Garment; leads: boolean }>()
+const props = defineProps<{ fitting: FittingState; garment: Garment; leads: boolean }>()
 const open = ref(props.leads)
 const { loadings, figures, change, edit, remove } = props.fitting
 const { product } = useSync()

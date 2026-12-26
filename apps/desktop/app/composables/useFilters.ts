@@ -78,7 +78,10 @@ const ownAvatars = computed(() => {
 	return owned
 })
 const wearing = (p: ProductSummary) => [...new Set([...(ownAvatars.value.get(p.id) ?? []), ...p.avatars])]
-const isLead = (p: ProductSummary) => !!ownAvatars.value.get(p.id)?.some((name) => filters.avatars.includes(name))
+const leads = computed(
+	() => new Set(avatars.value.filter((a) => filters.avatars.includes(a.name)).map((a) => a.productId)),
+)
+const isLead = (p: ProductSummary) => leads.value.has(p.id)
 const avatarAliases = computed(() => new Map(avatars.value.map((a) => [a.name, a.aliases])))
 
 const indexStates = computed(() => {

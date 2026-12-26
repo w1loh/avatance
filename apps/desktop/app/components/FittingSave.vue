@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { avatars, avatarId, garments } = useFittingAvatar()
+const { avatars, avatarId, garments } = useOutfit()
 const { create } = useSets()
 const naming = ref(false)
 const saving = ref(false)

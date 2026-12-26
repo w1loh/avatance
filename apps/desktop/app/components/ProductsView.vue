@@ -5,7 +5,7 @@ const { state, products: all, live } = useSync()
 const { view, folderId, selected, go, settingsTab } = useNav()
 const { releaseRequest } = useRequests()
 const { purge, trash } = useProductActions()
-const { filters, category, period, query, matches, isLead, indexStates, categoryNames, clear } = useFilters()
+const { filters, category, period, query, values, matches, isLead, indexStates, categoryNames, clear } = useFilters()
 const { take } = useIntake()
 const { scale, zoom } = useItemScale()
 const layout = ref<"card" | "list">(localStorage.getItem("layout") === "list" ? "list" : "card")
@@ -157,13 +157,12 @@ const stocked = computed(() => !!listed.value.length)
 				<ProductCard
 					v-for="p in shown"
 					:key="p.id"
-					v-memo="[p, selected === p.id, markedIds.has(p.id), isBlurred(p), indexStates.get(p.id), isLead(p)]"
+					v-memo="[p, selected === p.id, markedIds.has(p.id), indexStates.get(p.id), isLead(p)]"
 					:data-mark="p.id"
 					:product="p"
 					:on="selected === p.id"
 					:marked="markedIds.has(p.id)"
 					:lead="isLead(p)"
-					:blur="isBlurred(p)"
 					:index="indexStates.get(p.id)"
 					@open="selected = p.id"
 					@mark="mark(p.id)"
@@ -193,6 +192,7 @@ const stocked = computed(() => !!listed.value.length)
 							markedIds.has(p.id),
 							indexStates.get(p.id),
 							isLead(p),
+							values(p, 'avatars').join(),
 							categoryNames.get(p.categoryId ?? ''),
 						]"
 						:data-mark="p.id"
@@ -205,7 +205,7 @@ const stocked = computed(() => !!listed.value.length)
 						@drag="dragProducts($event, p.id, marked)"
 					>
 						<td>{{ categoryNames.get(p.categoryId ?? "") }}</td>
-						<td>{{ shortList(p.avatars) }}</td>
+						<td>{{ shortList(values(p, "avatars")) }}</td>
 						<td>{{ p.latestLabel }}</td>
 						<td class="date">{{ formatDate(p.createdAt) }}</td>
 						<td><ProductStates :product="p" :index="indexStates.get(p.id)" :lead="isLead(p)" /></td>

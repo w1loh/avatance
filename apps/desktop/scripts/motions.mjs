@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
+import { UNIT } from "../app/utils/recording.ts"
 
 const FPS = 30
 const CLIPS = {
@@ -118,11 +119,12 @@ const limbs = Object.fromEntries(
 const clips = Object.fromEntries(
 	Object.entries(CLIPS).map(([id, name]) => {
 		const clip = libraries.map((find) => find(name)).find(Boolean)
+		if (!clip) throw new Error(`${name} がありません。`)
 		const frames = Math.round(clip.length * FPS) + 1
 		const values = Array.from({ length: frames }, (_, i) => {
 			const pose = clip.pose((i / (frames - 1)) * clip.length)
 			return [
-				...minus(pose.hips.position, rest.hips.position).map((v) => (v / leg) * 8192),
+				...minus(pose.hips.position, rest.hips.position).map((v) => (v / leg) * UNIT),
 				...ROLES.flatMap((role) =>
 					unit(times(pose[role].rotation, inverse(rest[role].rotation))).map((v) => v * 32767),
 				),

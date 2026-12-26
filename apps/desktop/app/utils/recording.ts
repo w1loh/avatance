@@ -24,7 +24,7 @@ export interface Snapshot {
 	turns: Map<Role, Mat>
 }
 
-const UNIT = 8192
+export const UNIT = 8192
 
 function takeOf({ length, frames, data }: Source["clips"][string]): Take {
 	const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
@@ -37,7 +37,18 @@ export const readRecording = ({ roles, limbs, clips }: Source): Recording => ({
 	takes: new Map(Object.entries(clips).map(([id, clip]) => [id, takeOf(clip)])),
 })
 
-export const loadRecording = async () => readRecording((await import("../assets/motions.json")).default)
+let loaded: Promise<Recording> | undefined
+
+export function loadRecording(): Promise<Recording> {
+	loaded ??= import("../assets/motions.json").then(
+		(file) => readRecording(file.default),
+		(error) => {
+			loaded = undefined
+			throw error
+		},
+	)
+	return loaded
+}
 
 export function snapshot({ roles }: Recording, { length, frames, values }: Take, time: number): Snapshot {
 	const at = ((time % length) / length) * (frames - 1)

@@ -1,7 +1,7 @@
 import { SIDES, type Rig, type Role } from "./humanoid"
-import { arc, chain, identity, multiply, restPose, transform, translation, type Mat, type Vec } from "./matrix"
+import { arc, chain, identity, restPose, transform, translation, type Mat, type Vec } from "./matrix"
 import type { Arm, Motion } from "./motions"
-import { snapshot, type Recording, type Take } from "./recording"
+import { snapshot, type Recording, type Snapshot, type Take } from "./recording"
 
 export type Pose = Map<Role, Mat>
 
@@ -13,7 +13,15 @@ const CHAINS: Role[][] = [
 	]),
 ]
 const GROUND_SAMPLES = 24
-const grounds = new WeakMap<Rig["joints"], Map<Take, number>>()
+
+interface Fit {
+	leg: number
+	to: Mat
+	from: Mat
+	starts: Map<Role, Mat>
+	grounds: Map<Take, number>
+}
+const fits = new WeakMap<Rig["joints"], Fit>()
 
 function facing([x, , z]: Vec): { to: Mat; from: Mat } {
 	const to = identity()
@@ -85,11 +93,12 @@ function hold(rig: Rig, { upper, lower }: Arm): Map<Role, Mat> {
 	)
 }
 
-function replay(rig: Rig, recording: Recording, take: Take, time: number, leg: number): Pose {
+function fitOf(rig: Rig, { limbs }: Recording): Fit {
+	const known = fits.get(rig.joints)
+	if (known) return known
 	const { to, from } = facing(rig.left)
-	const { hips, turns } = snapshot(recording, take, time)
 	const straight = (role: Role, next: Role) => {
-		const limb = recording.limbs[role]
+		const limb = limbs[role]
 		return limb ? aim(between(rig, role, next), transform(to, ...limb)) : identity()
 	}
 	const starts = new Map(
@@ -104,22 +113,27 @@ function replay(rig: Rig, recording: Recording, take: Take, time: number, leg: n
 			]
 		}),
 	)
+	const fit = { leg: legOf(rig), to, from, starts, grounds: new Map() }
+	fits.set(rig.joints, fit)
+	return fit
+}
+
+function replay(rig: Rig, { leg, to, from, starts }: Fit, { hips, turns }: Snapshot, lift = 0): Pose {
 	const turned = new Map(
 		[...turns].map(([role, turn]) => [role, chain(to, turn, from, starts.get(role) ?? identity())]),
 	)
-	return place(rig, turned, transform(to, ...(hips.map((v) => v * leg) as Vec)))
+	const [x, y, z] = transform(to, ...(hips.map((v) => v * leg) as Vec))
+	return place(rig, turned, [x, y + lift, z])
 }
 
-function groundOf(rig: Rig, recording: Recording, take: Take, leg: number): number {
-	const known = grounds.get(rig.joints) ?? new Map<Take, number>()
-	grounds.set(rig.joints, known)
-	const found = known.get(take)
+function groundOf(rig: Rig, fit: Fit, recording: Recording, take: Take): number {
+	const found = fit.grounds.get(take)
 	if (found !== undefined) return found
 	const heights = Array.from({ length: GROUND_SAMPLES }, (_, i) =>
-		heightOf(rig, leg, replay(rig, recording, take, (take.length * i) / GROUND_SAMPLES, leg)),
+		heightOf(rig, fit.leg, replay(rig, fit, snapshot(recording, take, (take.length * i) / GROUND_SAMPLES))),
 	)
 	const ground = Math.min(...heights)
-	known.set(take, ground)
+	fit.grounds.set(take, ground)
 	return ground
 }
 
@@ -127,9 +141,8 @@ export function poseAt(rig: Rig, { id, arm }: Motion, recording: Recording | nul
 	if (arm) return place(rig, hold(rig, arm), [0, 0, 0])
 	const take = recording?.takes.get(id)
 	if (!recording || !take) return null
-	const leg = legOf(rig)
-	const lift = translation([0, -groundOf(rig, recording, take, leg), 0])
-	return new Map([...replay(rig, recording, take, time, leg)].map(([role, m]) => [role, multiply(lift, m)]))
+	const fit = fitOf(rig, recording)
+	return replay(rig, fit, snapshot(recording, take, time), -groundOf(rig, fit, recording, take))
 }
 
 export function spread({ bones, roles }: Rig, pose: Pose): Float32Array {
