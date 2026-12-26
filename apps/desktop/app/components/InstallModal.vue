@@ -15,6 +15,7 @@ const { duplicates, mode, plan, replace, busy, problem, counts, writes, review, 
 	target,
 	selection,
 )
+const check = useInstallCheck(project, selection.chosen)
 const projectItems = computed(() =>
 	projects.value.map((p) => ({
 		label: p.running ? `${p.name}（起動中）` : p.name,
@@ -106,6 +107,7 @@ onBeforeUnmount(() => {
 						duplicates === null ? "重複を確認しています。" : ""
 					}}
 				</p>
+				<InstallCheckNotes :check="check" />
 				<p v-if="request.skipped?.length" class="note">
 					{{ request.skipped.join("、") }}は含めていません。Packages の商品は VCC・ALCOM で追加してください。
 				</p>

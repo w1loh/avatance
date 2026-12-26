@@ -752,6 +752,37 @@ it("Assets の商品に必要なパッケージの不足を示す", async () => 
 	])
 })
 
+it("導入前に、必要なパッケージの不足と導入済みのバリエーションを示す", async () => {
+	const root = join(dir, "p")
+	settings([root])
+	const deps = { "jp.example.shader": ">=1.7.0" }
+	const files = (own: string) => ({ "Assets/S/a.png": "1", "Assets/S/b.fbx": own, [`Assets/S/${own}.prefab`]: own })
+	const first = await register("衣装", "1.0.0", files("甲"), { product: { name: "衣装" }, packageName: "甲用", deps })
+	const variant = { productId: first.productId, packageName: "乙用", deps }
+	const second = await register("衣装", "1.0.0", files("乙"), variant)
+	const id = projectId(root)
+	const refs = [first, second].map((p) => ({ releaseId: p.releases[0]!.id }))
+	const needs = [{ name: "jp.example.shader", label: "jp.example.shader", range: ">=1.7.0", version: null }]
+	expect(await projects.check(id, refs)).toEqual({ needs, variants: [] })
+
+	for (const [path, body] of Object.entries(files("甲"))) write(`p/${path}`, body)
+	for (const path of Object.keys(files("甲")))
+		write(`p/${path}.meta`, `fileFormatVersion: 2\nguid: ${guidOf(path)}\n`)
+	write("p/Packages/vpm-manifest.json", JSON.stringify({ locked: { "jp.example.shader": { version: "1.7.0" } } }))
+	await projects.start(id)
+	expect(await projects.check(id, refs.slice(1))).toEqual({ needs: [], variants: ["甲用"] })
+	expect(await projects.check(id, refs.slice(0, 1))).toEqual({ needs: [], variants: [] })
+	expect(await projects.check(id, refs)).toEqual({ needs: [], variants: [] })
+
+	const [release] = second.releases
+	const input = { releaseId: release!.id, hash: release!.files[0]!.hash, entry: "衣装.unitypackage" }
+	const plan = await projects.installer.plan(id, [input])
+	expect(kinds(plan)).toEqual({ "Assets/S/a.png": "same", "Assets/S/b.fbx": "old", "Assets/S/乙.prefab": "add" })
+	expect(plan.leftover).toEqual([])
+	write("p/Assets/S/b.fbx", "edited")
+	expect(kinds(await projects.installer.plan(id, [input]))).toMatchObject({ "Assets/S/b.fbx": "edited" })
+})
+
 it("衝突、ALCOM の素材、重複した導入を検出する", async () => {
 	const { root, pkg, id, input } = await ready({ "Assets/S/a.png": "1", "Assets/S/lib.shader": "1" })
 	put("p/Packages", "com.lib/lib.shader", "9", guidOf("Assets/S/lib.shader"))

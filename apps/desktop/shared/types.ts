@@ -58,7 +58,17 @@ export interface ProjectItem {
 	migrated: boolean
 	unowned: boolean
 	placement: Placement | null
-	needs: { name: string; label: string; range: string; version: string | null }[]
+	needs: PackageNeed[]
+}
+export interface PackageNeed {
+	name: string
+	label: string
+	range: string
+	version: string | null
+}
+export interface InstallCheck {
+	needs: PackageNeed[]
+	variants: string[]
 }
 export const hasUpdate = (item: Pick<ProjectItem, "newer" | "place" | "duplicate">) =>
 	!!item.newer && !(item.place === "assets" && item.duplicate)

@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises"
 import { isAbsolute, join, resolve } from "node:path"
 import {
 	type BuildProgress,
+	type InstallCheck,
 	type ProjectDetail,
 	type ProjectFile,
 	type ProjectItem,
@@ -19,12 +20,13 @@ import { LISTED } from "../library/rules"
 import { isDrivePath } from "../paths"
 import { isLocked } from "../placement"
 import { NO_PROGRESS, ProgressLog } from "../progress"
-import { readObject } from "./files"
+import { readObject, readPackages } from "./files"
 import { Installer } from "./installer"
 import { ItemBuilder } from "./items"
 import type { Scan } from "./judge"
 import { alcomProjects } from "./listed"
 import { Overview } from "./overview"
+import { precheck, type ReleaseRef } from "./precheck"
 import { Remover } from "./remover"
 import { Scanner } from "./scanner"
 import { Watcher } from "./watcher"
@@ -254,6 +256,12 @@ export class Projects {
 
 	used(id: string): ProjectItem[] {
 		return this.overview.of(id)?.all ?? []
+	}
+
+	async check(id: string, refs: ReleaseRef[]): Promise<InstallCheck> {
+		const { path } = await this.find(id)
+		const installed = new Map((await readPackages(path)).map((p) => [p.name, p.version]))
+		return precheck({ lib: this.lib, builder: this.builder, items: this.used(id), installed }, refs)
 	}
 
 	files(id: string, packageId: string): ProjectFile[] {
