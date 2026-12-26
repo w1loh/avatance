@@ -684,6 +684,9 @@
 			}
 		}
 	}
+	.cards li.lead > button {
+		box-shadow: inset 0 0 0 1px var(--blue);
+	}
 	.cards li.on > button,
 	.cards li:has(> :checked) > button {
 		background: var(--on);
@@ -762,6 +765,9 @@
 		}
 		&[data-tone="ok"] {
 			color: var(--ok);
+		}
+		&[data-tone="info"] {
+			color: var(--blue);
 		}
 	}
 	.badge {
@@ -889,6 +895,9 @@
 	}
 	.list tbody tr:hover {
 		background: var(--hover);
+	}
+	.list tbody tr.lead > td:first-child {
+		box-shadow: inset 3px 0 var(--blue);
 	}
 	.list tbody tr:is(.on, :has(.row-check:checked)) {
 		background: var(--on);

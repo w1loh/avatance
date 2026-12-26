@@ -5,7 +5,7 @@ const { state, products: all, live } = useSync()
 const { view, folderId, selected, go, settingsTab } = useNav()
 const { releaseRequest } = useRequests()
 const { purge, trash } = useProductActions()
-const { filters, category, period, query, matches, indexStates, categoryNames, clear } = useFilters()
+const { filters, category, period, query, matches, isLead, indexStates, categoryNames, clear } = useFilters()
 const { take } = useIntake()
 const { scale, zoom } = useItemScale()
 const layout = ref<"card" | "list">(localStorage.getItem("layout") === "list" ? "list" : "card")
@@ -45,7 +45,8 @@ const products = computed(() => {
 		name: (a, b) => text(a.name, b.name),
 		shop: (a, b) => text(a.shop, b.shop) || text(a.name, b.name),
 	}
-	return order[sort.value] ? found.sort(order[sort.value]) : found
+	if (order[sort.value]) found.sort(order[sort.value])
+	return [...found.filter(isLead), ...found.filter((p) => !isLead(p))]
 })
 const { marked, marquee, markedIds, mark } = useMarked(() => products.value.map((p) => p.id), selected)
 const shown = useGradual(
@@ -156,11 +157,12 @@ const stocked = computed(() => !!listed.value.length)
 				<ProductCard
 					v-for="p in shown"
 					:key="p.id"
-					v-memo="[p, selected === p.id, markedIds.has(p.id), isBlurred(p), indexStates.get(p.id)]"
+					v-memo="[p, selected === p.id, markedIds.has(p.id), isBlurred(p), indexStates.get(p.id), isLead(p)]"
 					:data-mark="p.id"
 					:product="p"
 					:on="selected === p.id"
 					:marked="markedIds.has(p.id)"
+					:lead="isLead(p)"
 					:blur="isBlurred(p)"
 					:index="indexStates.get(p.id)"
 					@open="selected = p.id"
@@ -190,12 +192,14 @@ const stocked = computed(() => !!listed.value.length)
 							selected === p.id,
 							markedIds.has(p.id),
 							indexStates.get(p.id),
+							isLead(p),
 							categoryNames.get(p.categoryId ?? ''),
 						]"
 						:data-mark="p.id"
 						:product="p"
 						:on="selected === p.id"
 						:marked="markedIds.has(p.id)"
+						:lead="isLead(p)"
 						@open="selected = p.id"
 						@mark="mark(p.id)"
 						@drag="dragProducts($event, p.id, marked)"
@@ -204,7 +208,7 @@ const stocked = computed(() => !!listed.value.length)
 						<td>{{ shortList(p.avatars) }}</td>
 						<td>{{ p.latestLabel }}</td>
 						<td class="date">{{ formatDate(p.createdAt) }}</td>
-						<td><ProductStates :product="p" :index="indexStates.get(p.id)" /></td>
+						<td><ProductStates :product="p" :index="indexStates.get(p.id)" :lead="isLead(p)" /></td>
 					</ProductRow>
 				</tbody>
 			</table>
