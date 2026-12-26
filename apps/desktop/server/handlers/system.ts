@@ -80,6 +80,10 @@ export default (route: Route) => {
 		const { to } = z.object({ to: z.enum(Object.keys(LINKS) as [keyof typeof LINKS]) }).parse(await readJson(event))
 		openExternal(LINKS[to])
 	})
+	route("post", "/pages/open", async (event) => {
+		const { url } = z.object({ url: z.url({ protocol: /^https$/ }).max(2000) }).parse(await readJson(event))
+		openPage(url)
+	})
 	route("post", "/library/open", () => openPage(LIBRARY_URL))
 	route("get", "/update", (event) => checkUpdate(getQuery(event).force === "1"))
 	route("post", "/update/open", () => openUrl(releaseUrl()))
