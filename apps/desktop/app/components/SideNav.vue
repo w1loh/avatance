@@ -89,7 +89,7 @@ function showTrash() {
 			<NavButton icon="i-lucide-refresh-cw" label="更新の確認" :active="view === 'check'" @click="go('check')" />
 			<NavButton
 				icon="i-lucide-cuboid"
-				label="プロジェクト"
+				label="Unity プロジェクト"
 				:active="view === 'projects'"
 				@click="go('projects')"
 			/>

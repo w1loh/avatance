@@ -30,7 +30,7 @@ Avatance（アバタンス）は BOOTH などで購入した VRChat 向けの素
 |---|---|---|
 | 配置先 | プロジェクトの `Packages` | プロジェクトの `Assets` |
 | 操作する画面 | VCC・ALCOM | Avatance |
-| 更新と削除 | VCC・ALCOM | Avatance の「プロジェクト」 |
+| 更新と削除 | VCC・ALCOM | Avatance の「Unity プロジェクト」 |
 | 向いている素材 | 元のファイルを書き換えずに使う服、髪、小道具 | 元のファイルを編集する素材、プログラムを含む素材 |
 
 どちらを使うかは[導入方法の選び方](./choose)を参照してください。

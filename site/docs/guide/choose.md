@@ -16,7 +16,7 @@ order: 20
 |---|---|---|
 | 配置先 | プロジェクトの `Packages` | プロジェクトの `Assets` |
 | 導入の操作 | VCC・ALCOM で追加 | Avatance で導入先を選択 |
-| 更新と削除 | VCC・ALCOM | Avatance の「[プロジェクト](./project-items)」 |
+| 更新と削除 | VCC・ALCOM | Avatance の「[Unity プロジェクト](./project-items)」 |
 | 元のファイルの編集 | 更新や再導入の際に元の内容に戻る | 維持。上書きするかを更新時に選択 |
 | プログラムを含む素材 | [条件](./packages#packages-導入不可-となる素材)を満たす素材のみ | 対応 |
 | Unity の起動中の導入 | 不可 | 可能。Unity の「Import」で確定 |
