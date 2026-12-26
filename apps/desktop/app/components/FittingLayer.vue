@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { FittingRoom, Garment } from "~/composables/useFitting"
 
-const props = defineProps<{ fitting: FittingRoom; garment: Garment; leads: boolean; open: boolean }>()
-const emit = defineEmits<{ toggle: [] }>()
+const props = defineProps<{ fitting: FittingRoom; garment: Garment; leads: boolean }>()
+const open = ref(props.leads)
 const { loadings, figures, change, edit, remove } = props.fitting
 const { product } = useSync()
 const summary = computed(() => product(props.garment.productId))
@@ -27,7 +27,7 @@ const chosen = computed(() => props.garment.prefabs.indexOf(props.garment.prefab
 <template>
 	<li>
 		<div class="layer-head">
-			<button type="button" :aria-expanded="open" :disabled="!figure" @click="emit('toggle')">
+			<button type="button" :aria-expanded="open && !!figure" :disabled="!figure" @click="open = !open">
 				<ProductCell :product="summary" :name="name" />
 				<UIcon v-if="figure" name="i-lucide-chevron-right" />
 			</button>

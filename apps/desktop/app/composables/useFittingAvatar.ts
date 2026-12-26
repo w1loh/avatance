@@ -1,6 +1,7 @@
 import type { Garment } from "./useFitting"
 
 const avatarId = ref("")
+let wornBy = ""
 const garments = ref<Garment[]>([])
 
 export function useFittingAvatar() {
@@ -12,7 +13,10 @@ export function useFittingAvatar() {
 		}),
 	)
 	function choose(id: string) {
-		garments.value = []
+		if (id && id !== wornBy) {
+			garments.value = []
+			wornBy = id
+		}
 		avatarId.value = id
 	}
 	return { avatars, avatarId, garments, choose }

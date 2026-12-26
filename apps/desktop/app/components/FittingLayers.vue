@@ -3,7 +3,6 @@ import type { FittingRoom } from "~/composables/useFitting"
 
 const props = defineProps<{ fitting: FittingRoom }>()
 const { room, garments, leadId } = props.fitting
-const opened = ref<string | null>(null)
 </script>
 
 <template>
@@ -15,8 +14,6 @@ const opened = ref<string | null>(null)
 				:fitting="fitting"
 				:garment="garment"
 				:leads="garment.productId === leadId"
-				:open="opened === garment.productId"
-				@toggle="opened = opened === garment.productId ? null : garment.productId"
 			/>
 		</template>
 	</ul>

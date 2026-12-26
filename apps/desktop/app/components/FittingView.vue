@@ -16,6 +16,14 @@ watch(
 	<section class="page" :class="{ fitting: avatarId }">
 		<PageBar>
 			<header class="page-head">
+				<UButton
+					v-if="avatarId"
+					icon="i-lucide-arrow-left"
+					variant="ghost"
+					aria-label="アバターの一覧に戻る"
+					title="アバターの一覧に戻る"
+					@click="choose('')"
+				/>
 				<h2>試着室</h2>
 				<HelpTip :text="LIMITS" />
 			</header>
