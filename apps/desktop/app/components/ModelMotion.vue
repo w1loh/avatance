@@ -7,10 +7,7 @@ const NONE = -1
 const motions = [{ label: "元の姿勢", value: null }, ...MOTIONS.map(({ id, label }) => ({ label, value: id }))]
 const clipItems = computed(() => [
 	{ label: "なし", description: undefined, value: NONE },
-	...clips.value.map(({ path }, value) => {
-		const at = path.lastIndexOf("/")
-		return { label: path.slice(at + 1).replace(/\.anim$/i, ""), description: path.slice(0, Math.max(at, 0)), value }
-	}),
+	...clips.value.map(({ path }, value) => assetChoice(path, value)),
 ])
 const label = computed(() => (playing.value ? "一時停止" : "再生"))
 </script>

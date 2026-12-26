@@ -86,19 +86,20 @@ export function frameOf(actors: Actor[], clip?: BoundClip, time = 0): Frame {
 }
 
 export interface Edits {
-	shown: Record<string, boolean>
-	weights: Record<string, Record<string, number>>
+	shown: Map<string, boolean>
+	weights: Map<string, Map<string, number>>
 }
 
+export const newEdits = (): Edits => ({ shown: new Map(), weights: new Map() })
 export const actorKey = (actor: Actor) => actor.path.join("/")
 
 export function adjust({ shown, weights }: Frame, actors: Actor[], edits: Edits): Frame {
 	const keys = actors.map(actorKey)
 	return {
-		shown: shown.map((on, i) => edits.shown[keys[i]!] ?? on),
+		shown: shown.map((on, i) => edits.shown.get(keys[i]!) ?? on),
 		weights: weights.map((list, i) => {
-			const own = edits.weights[keys[i]!]
-			return own ? list.map((weight, k) => own[actors[i]!.shapes[k]!] ?? weight) : list
+			const own = edits.weights.get(keys[i]!)
+			return own ? list.map((weight, k) => own.get(actors[i]!.shapes[k]!) ?? weight) : list
 		}),
 	}
 }

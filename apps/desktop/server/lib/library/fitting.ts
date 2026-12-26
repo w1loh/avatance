@@ -1,5 +1,5 @@
 import type { Library } from "."
-import type { Fitting as Room, FittingItem, FittingPrefab } from "../../../shared/types"
+import type { Fitting, FittingItem, FittingPrefab } from "../../../shared/types"
 import type { Row } from "../db"
 import { UserError } from "../errors"
 import { ProgressLog } from "../progress"
@@ -35,7 +35,7 @@ const toSource = (row: Row): Source => ({
 	entries: row.entries ? JSON.parse(row.entries) : null,
 })
 
-export class Fitting {
+export class Fittings {
 	constructor(private readonly lib: Library) {}
 
 	private prefabs(sources: Source[]): FittingPrefab[] {
@@ -61,7 +61,7 @@ export class Fitting {
 		})
 	}
 
-	async get(avatarId: string): Promise<Room> {
+	async get(avatarId: string): Promise<Fitting> {
 		const avatar = this.lib.avatars.list().find((a) => a.id === avatarId)
 		if (!avatar) throw new UserError("アバターが見つかりません。", 404)
 		const { productId } = avatar
@@ -72,7 +72,10 @@ export class Fitting {
 			sources(`${MANUAL} AND p.id IN (SELECT package_id FROM package_avatars WHERE avatar_id = ?)`, avatarId),
 		]
 		const hashes = new Set([...own, ...worn].flat().map((source) => source.hash))
-		await this.lib.assetIndex.index(new ProgressLog(), [...hashes])
+		const waiting = [...hashes].filter((hash) =>
+			this.lib.one("SELECT 1 FROM source_files WHERE hash = ? AND indexed = 0", hash),
+		)
+		if (waiting.length) await this.lib.assetIndex.index(new ProgressLog(), waiting)
 		return {
 			avatar: this.items(own[0]!, own[1]!)[0] ?? null,
 			items: this.items(worn[0]!, worn[1]!).filter((item) => item.productId !== productId),

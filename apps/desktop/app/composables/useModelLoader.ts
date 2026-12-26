@@ -74,8 +74,8 @@ export function useModelLoader(stage: ModelStage) {
 		running.add(stop)
 		worker.postMessage(request)
 
-		const label = computed(
-			() => problem.value || (progress.value === null ? "形状を解析しています" : `読み込み中 ${progress.value}%`),
+		const label = computed(() =>
+			progress.value === null ? "形状を解析しています" : `読み込み中 ${progress.value}%`,
 		)
 		return { progress, problem, coloring, figure, label, done, stop }
 	}

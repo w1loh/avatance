@@ -17,13 +17,8 @@ const status = computed(() => {
 })
 const prefabs = computed(() =>
 	props.garment.prefabs.map(({ package: pack, path }, value) => {
-		const at = path.lastIndexOf("/")
-		const folder = path.slice(0, Math.max(at, 0))
-		return {
-			label: path.slice(at + 1).replace(/\.prefab$/i, ""),
-			description: pack ? `${pack.split("/").pop()}：${folder}` : folder,
-			value,
-		}
+		const choice = assetChoice(path, value)
+		return pack ? { ...choice, description: `${assetChoice(pack, 0).label}：${choice.description}` } : choice
 	}),
 )
 const chosen = computed(() => props.garment.prefabs.indexOf(props.garment.prefab))
@@ -61,7 +56,6 @@ const chosen = computed(() => props.garment.prefabs.indexOf(props.garment.prefab
 		<p v-else-if="status" class="note" role="status">{{ status }}</p>
 		<FittingParts
 			v-if="open && figure"
-			:key="figure.actors.length"
 			:actors="figure.actors"
 			:edits="garment.edits"
 			@edit="edit(garment, $event)"

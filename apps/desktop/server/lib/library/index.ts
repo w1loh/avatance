@@ -13,7 +13,7 @@ import { Avatars } from "./avatars"
 import { Booth } from "./booth"
 import { ReleaseBuilder } from "./builder"
 import { Files } from "./files"
-import { Fitting } from "./fitting"
+import { Fittings } from "./fitting"
 import { Folders } from "./folders"
 import { Labels } from "./labels"
 import { Packages } from "./packages"
@@ -39,7 +39,7 @@ export class Library {
 	readonly packages = new Packages(this)
 	readonly releases = new Releases(this)
 	readonly builder = new ReleaseBuilder(this)
-	readonly fitting = new Fitting(this)
+	readonly fittings = new Fittings(this)
 	readonly sharing = new Sharing(this)
 	readonly booth = new Booth(this)
 	readonly assetIndex = new AssetIndex(this)

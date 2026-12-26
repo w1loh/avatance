@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import type { ModelStage } from "~/composables/useModelStage"
 
-const props = defineProps<{ stage: ModelStage; name: string }>()
+const props = defineProps<{
+	stage: ModelStage
+	name: string
+	label: string
+	problem?: string
+	progress?: number | null
+	notice?: string | null
+}>()
 const { ready, camera, mode, projection, orbit, motion } = props.stage
 const canvas = useTemplateRef("canvas")
 const PROJECTIONS = [
@@ -54,9 +61,14 @@ onMounted(() => props.stage.mount(canvas.value!))
 		</div>
 		<ViewGizmo v-if="ready" :angle="camera" @look="orbit.look" />
 		<div v-if="ready" class="foot">
-			<slot />
+			<span v-if="problem || notice" class="loading" :role="problem ? 'alert' : 'status'">{{
+				problem || notice
+			}}</span>
 			<ModelMotion :motion="motion" />
 		</div>
-		<slot v-else name="state" />
+		<div v-else class="state" :role="problem ? 'alert' : 'status'">
+			<UProgress v-if="!problem" :model-value="progress ?? null" size="xs" :aria-label="label" />
+			<span>{{ problem || label }}</span>
+		</div>
 	</div>
 </template>

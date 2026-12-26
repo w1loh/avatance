@@ -31,7 +31,7 @@ async function sell(name: string, avatars: string[], data?: Buffer) {
 	return { packageId, productId: lib.packages.get(packageId).productId, hash }
 }
 const avatarId = (name: string) => lib.avatars.list().find((a) => a.name === name)!.id
-const room = (name = "モデルA") => lib.fitting.get(avatarId(name))
+const room = (name = "モデルA") => lib.fittings.get(avatarId(name))
 
 it("アバターと、そのアバターに対応する衣装を返す", async () => {
 	const body = await sell("Body", ["モデルA"])
@@ -62,7 +62,7 @@ it("アバターと、そのアバターに対応する衣装を返す", async (
 			},
 		],
 	})
-	await expect(lib.fitting.get("ない")).rejects.toThrow("見つかりません")
+	await expect(lib.fittings.get("ない")).rejects.toThrow("見つかりません")
 })
 
 it("最新のリリースのみを対象とし、zip の中の unitypackage も扱う", async () => {

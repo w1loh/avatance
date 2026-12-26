@@ -1,6 +1,6 @@
 import { readFileSync, rmSync } from "node:fs"
 import { afterEach, beforeEach, expect, it } from "vitest"
-import { adjust, frameOf, valueAt, type Actor } from "../app/utils/clip"
+import { adjust, frameOf, newEdits, valueAt, type Actor, type Edits } from "../app/utils/clip"
 import type { FbxBone } from "../app/utils/fbx"
 import { follow, rigOf } from "../app/utils/humanoid"
 import { matchLooks } from "../app/utils/looks"
@@ -348,14 +348,9 @@ it("衣装の骨をアバターの姿勢に合わせる", () => {
 })
 
 it("手動の調整をアニメーションより優先する", () => {
-	const actor = (name: string): Actor => ({
-		path: ["", name],
-		off: [],
-		enabled: true,
-		weights: [10, 20],
-		shapes: ["a", "b"],
-	})
-	const actors = [actor("Body"), actor("Hat")]
+	const shapes = ["a", "constructor"]
+	const actor = (name: string): Actor => ({ path: [name], off: [], enabled: true, weights: [10, 20], shapes })
+	const actors = [actor("Body"), actor("toString")]
 	const frame = {
 		shown: [true, false],
 		weights: [
@@ -363,9 +358,10 @@ it("手動の調整をアニメーションより優先する", () => {
 			[0, 0],
 		],
 	}
-	expect(adjust(frame, actors, { shown: {}, weights: {} })).toEqual(frame)
-	expect(adjust(frame, actors, { shown: { "/Hat": true, "/Body": false }, weights: { "/Body": { a: 0 } } })).toEqual({
-		shown: [false, true],
+	expect(adjust(frame, actors, newEdits())).toEqual(frame)
+	const edits: Edits = { shown: new Map([["Body", false]]), weights: new Map([["Body", new Map([["a", 0]])]]) }
+	expect(adjust(frame, actors, edits)).toEqual({
+		shown: [false, false],
 		weights: [
 			[0, 20],
 			[0, 0],

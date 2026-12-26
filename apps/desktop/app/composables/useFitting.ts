@@ -1,7 +1,5 @@
 import type { Fitting, FittingItem, FittingPrefab } from "~~/shared/types"
-import type { Edits } from "~/utils/clip"
-import type { ModelLoading } from "./useModelLoader"
-import type { Figure } from "./useModelMotion"
+import { newEdits, type Edits } from "~/utils/clip"
 import type { ModelStage } from "./useModelStage"
 
 export interface Garment extends FittingItem {
@@ -9,28 +7,26 @@ export interface Garment extends FittingItem {
 	edits: Edits
 }
 
-export const MAX_WORN = 8
-const avatarId = ref<string | null>(null)
+const MAX_WORN = 8
+const avatarId = ref("")
 const garments = ref<Garment[]>([])
 
 const samePrefab = (a: FittingPrefab, b: FittingPrefab) =>
 	a.hash === b.hash && a.package === b.package && a.path === b.path
-const garmentOf = ({ productId, prefabs }: FittingItem): Garment => ({
-	productId,
-	prefabs,
-	prefab: prefabs[0]!,
-	edits: { shown: {}, weights: {} },
-})
+const garmentOf = (item: FittingItem): Garment => ({ ...item, prefab: item.prefabs[0]!, edits: newEdits() })
+
+function renew(garment: Garment | undefined, item: FittingItem): Garment {
+	const prefab = garment && item.prefabs.find((p) => samePrefab(p, garment.prefab))
+	return prefab ? { ...garment, ...item, prefab } : garmentOf(item)
+}
 
 export function useFitting(stage: ModelStage) {
 	const { state, product } = useSync()
 	const { toast } = useNotice()
-	const open = useModelLoader(stage)
+	const models = useWornModels(stage)
 	const room = shallowRef<Fitting | null>(null)
-	const loadings = shallowReactive(new Map<string, ModelLoading>())
-	const figures = shallowReactive(new Map<string, Figure>())
-	const tickets = new Map<string, symbol>()
-	let queue: Promise<void> = Promise.resolve()
+	const problem = ref("")
+	let left = false
 
 	const avatars = computed(() =>
 		state.value!.avatars.filter(({ productId }) => {
@@ -39,97 +35,65 @@ export function useFitting(stage: ModelStage) {
 		}),
 	)
 	const leadId = computed(() => room.value?.avatar?.productId)
-	const outfits = computed(() => garments.value.filter((g) => g.productId !== leadId.value))
-	const isWorn = (id: string) => garments.value.some((g) => g.productId === id)
+	const worn = computed(() => new Set(garments.value.map((g) => g.productId)))
 
-	function takeOff(id: string) {
-		const figure = figures.get(id)
-		if (figure) stage.remove(figure)
-		figures.delete(id)
-	}
-	async function load(garment: Garment, ticket: symbol) {
-		const id = garment.productId
-		if (tickets.get(id) !== ticket) return
-		const { hash, package: pack, path } = garment.prefab
-		const loading = open(
-			{ base: `/api/files/${hash}`, path, pack, prefab: true },
-			{
-				leads: id === leadId.value,
-				edits: garment.edits,
-				placed(figure) {
-					takeOff(id)
-					figures.set(id, figure)
-				},
-			},
-		)
-		loadings.set(id, loading)
-		await loading.done
-		if (loading.problem.value && tickets.get(id) === ticket) takeOff(id)
-	}
-	function request(garment: Garment) {
-		const ticket = Symbol()
-		loadings.get(garment.productId)?.stop()
-		loadings.delete(garment.productId)
-		tickets.set(garment.productId, ticket)
-		queue = queue.then(() => load(garment, ticket))
-	}
-	function clear(id: string) {
-		tickets.delete(id)
-		loadings.get(id)?.stop()
-		loadings.delete(id)
-		takeOff(id)
-	}
-
-	function toggle(item: FittingItem) {
-		if (isWorn(item.productId)) return remove(item.productId)
-		if (outfits.value.length >= MAX_WORN) return toast(`重ねられるのは${MAX_WORN}点までです。`, true)
-		garments.value.push(garmentOf(item))
-		request(garments.value.at(-1)!)
+	function show({ productId, prefab: { hash, package: pack, path }, edits }: Garment) {
+		models.put(productId, {
+			request: { base: `/api/files/${hash}`, path, pack, prefab: true },
+			leads: productId === leadId.value,
+			edits,
+		})
 	}
 	function remove(id: string) {
-		clear(id)
+		models.remove(id)
 		garments.value = garments.value.filter((g) => g.productId !== id)
+	}
+	function toggle(item: FittingItem) {
+		if (worn.value.has(item.productId)) return remove(item.productId)
+		if (garments.value.filter((g) => g.productId !== leadId.value).length >= MAX_WORN)
+			return toast(`重ねられるのは${MAX_WORN}点までです。`, true)
+		garments.value.push(garmentOf(item))
+		show(garments.value.at(-1)!)
 	}
 	function change(garment: Garment, prefab: FittingPrefab) {
 		garment.prefab = prefab
-		request(garment)
+		show(garment)
 	}
-	function edit({ productId, edits }: Garment, change: (edits: Edits) => void) {
-		change(edits)
-		const figure = figures.get(productId)
-		if (figure) stage.dress(figure)
+	function edit({ productId, edits }: Garment, run: (edits: Edits) => void) {
+		run(edits)
+		models.dress(productId)
 	}
 
 	function reconcile({ avatar, items }: Fitting) {
-		const known = new Map(garments.value.map((g) => [g.productId, g]))
-		const byId = new Map(items.map((item) => [item.productId, item]))
-		const offered = [avatar, ...[...known.keys()].map((id) => byId.get(id))].filter((item) => !!item)
-		const kept = new Set(offered.map((item) => item.productId))
-		for (const id of known.keys()) if (!kept.has(id)) clear(id)
-		garments.value = offered.map((item) => {
-			const old = known.get(item.productId)
-			const prefab = old && item.prefabs.find((p) => samePrefab(p, old.prefab))
-			return prefab ? { ...old, ...item, prefab } : garmentOf(item)
+		const old = new Map(garments.value.map((g) => [g.productId, g]))
+		const offered = new Map(items.map((item) => [item.productId, item]))
+		if (avatar) offered.set(avatar.productId, avatar)
+		const order = new Set([...(avatar ? [avatar.productId] : []), ...old.keys()])
+		for (const id of order) if (!offered.has(id)) models.remove(id)
+		garments.value = [...order].flatMap((id) => {
+			const item = offered.get(id)
+			return item ? [renew(old.get(id), item)] : []
 		})
 		for (const garment of garments.value) {
-			const old = known.get(garment.productId)
-			if (!old || !tickets.has(garment.productId) || !samePrefab(old.prefab, garment.prefab)) request(garment)
+			const before = old.get(garment.productId)
+			if (!before || !models.has(garment.productId) || !samePrefab(before.prefab, garment.prefab)) show(garment)
 		}
 	}
 	async function refresh() {
 		const id = avatarId.value
 		if (!id) return
+		problem.value = ""
 		try {
 			const next = await api<Fitting>("GET", `/fitting/${id}`)
-			if (id !== avatarId.value) return
+			if (left || id !== avatarId.value) return
 			room.value = next
 			reconcile(next)
 		} catch (error) {
-			toast((error as Error).message, true)
+			if (id === avatarId.value) problem.value = (error as Error).message
 		}
 	}
 	function choose(id: string) {
-		for (const { productId } of garments.value) clear(productId)
+		for (const { productId } of garments.value) models.remove(productId)
 		garments.value = []
 		room.value = null
 		avatarId.value = id
@@ -138,22 +102,26 @@ export function useFitting(stage: ModelStage) {
 	watch(
 		avatars,
 		(list) => {
-			if (!list.some((a) => a.id === avatarId.value) && (list.length || avatarId.value)) choose(list[0]?.id ?? "")
+			if (!list.some((a) => a.id === avatarId.value)) choose(list[0]?.id ?? "")
 		},
 		{ immediate: true },
 	)
 	watch([avatarId, revisionOf(["library", "indexes"])], refresh, { immediate: true })
-	onBeforeUnmount(() => tickets.clear())
+	onBeforeUnmount(() => {
+		left = true
+	})
 
+	const { loadings, figures } = models
 	return {
 		avatars,
 		avatarId,
 		room,
+		problem,
 		garments,
+		worn,
 		leadId,
 		loadings,
 		figures,
-		isWorn,
 		choose,
 		toggle,
 		remove,

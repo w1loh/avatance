@@ -16,13 +16,12 @@ const { progress, problem, coloring, label } = useModelLoader(stage)(
 </script>
 
 <template>
-	<ModelStage :stage="stage" :name="node.name">
-		<span v-if="coloring" class="loading" role="status">{{ coloring }}</span>
-		<template #state>
-			<div class="state" :role="problem ? 'alert' : 'status'">
-				<UProgress v-if="!problem" :model-value="progress" size="xs" :aria-label="label" />
-				<span>{{ label }}</span>
-			</div>
-		</template>
-	</ModelStage>
+	<ModelStage
+		:stage="stage"
+		:name="node.name"
+		:label="label"
+		:problem="problem"
+		:progress="progress"
+		:notice="coloring"
+	/>
 </template>
