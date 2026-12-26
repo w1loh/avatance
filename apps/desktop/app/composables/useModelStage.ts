@@ -13,8 +13,8 @@ export function useModelStage() {
 	const motion = useModelMotion(paint)
 
 	function paint() {
-		cancelAnimationFrame(frame)
-		frame = requestAnimationFrame(() => {
+		frame ||= requestAnimationFrame(() => {
+			frame = 0
 			if (!view) return
 			view.setMode(mode.value)
 			view.setProjection(projection.value)
