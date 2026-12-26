@@ -4,6 +4,7 @@ import { join, resolve } from "node:path"
 import { LIBRARY_URL } from "@avatance/shared"
 import { z } from "zod"
 import { LINKS } from "../../shared/types"
+import { listBackups } from "../lib/backups"
 import { confirmConflict } from "../lib/conflicts"
 import { UserError } from "../lib/errors"
 import { Id } from "../lib/ids"
@@ -38,6 +39,10 @@ export default (route: Route) => {
 	route("get", "/data-dir", () => ({ path: dataDir() }))
 	route("post", "/data-dir", async (event) =>
 		moveData(z.object({ path: z.string().trim().min(1).max(1000) }).parse(await readJson(event)).path),
+	)
+	route("get", "/backups", () => listBackups(useApp().lib.dataDir))
+	route("post", "/backups/restore", async (event) =>
+		restoreLibrary(z.object({ name: z.string().max(100) }).parse(await readJson(event)).name),
 	)
 	route("post", "/pair", () => useApp().lib.access.startPairing())
 	route("post", "/waiting/:key/dismiss", (event) => useApp().delivery.dismiss(getRouterParam(event, "key")!))

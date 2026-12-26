@@ -398,6 +398,20 @@ describe.skipIf(!existsSync(join(ROOT, ".output/server/index.mjs")))("サーバ�
 		})
 	})
 
+	it("控えの状態に戻し、続けて使える", async () => {
+		const before = await api("GET", "/state")
+		const [backup] = await api("GET", "/backups")
+		expect(backup).toMatchObject({ kind: "daily" })
+		expect(await api("POST", "/backups/restore", { name: backup.name })).toEqual({ missing: 0 })
+		const after = await api("GET", "/state")
+		expect(after.revisions.library).toBeGreaterThan(before.revisions.library)
+		const saved = (await api("GET", "/backups")).find((b: any) => b.kind === "restore")
+		await api("POST", "/backups/restore", { name: saved.name })
+		expect((await api("GET", "/state")).products.length).toBe(before.products.length)
+		expect((await call("POST", "/api/backups/restore", { body: { name: "../x" }, headers: cookie })).status).toBe(
+			404,
+		)
+	})
 	it("保存先を移しても内容が残る", async () => {
 		const before = await api("GET", "/state")
 		expect(

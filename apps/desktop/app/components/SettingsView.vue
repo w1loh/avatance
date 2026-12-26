@@ -214,7 +214,10 @@ async function move() {
 					<DefinitionList kind="tags" label="タグ" />
 				</div>
 			</template>
-			<HiddenItems v-else-if="settingsTab === 'other'" />
+			<template v-else-if="settingsTab === 'other'">
+				<HiddenItems />
+				<BackupList />
+			</template>
 			<template v-else>
 				<div class="pref">
 					<h3>

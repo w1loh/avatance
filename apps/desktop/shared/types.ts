@@ -624,6 +624,16 @@ export interface ExcludedItem {
 	shop: string
 }
 
+export type BackupKind = "daily" | "update" | "restore"
+export interface Backup {
+	name: string
+	kind: BackupKind
+	createdAt: string
+	products: number | null
+}
+export interface RestoreResult {
+	missing: number
+}
 export interface AppState {
 	revisions: Revisions
 	products: ProductSummary[]

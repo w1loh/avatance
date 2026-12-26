@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { cp, readdir, rm } from "node:fs/promises"
 import { homedir } from "node:os"
 import { isAbsolute, join, resolve } from "node:path"
-import type { AppState, Pulse, Settings } from "../../shared/types"
+import type { AppState, Pulse, RestoreResult, Settings } from "../../shared/types"
+import { applyRestore, prepareRestore } from "../lib/backups"
 import { Bundler } from "../lib/bundle"
 import { nameConflicts, takeConflicts } from "../lib/conflicts"
 import { cpuLoad } from "../lib/cpu"
@@ -87,15 +88,31 @@ export function closeApp(): void {
 	app = null
 }
 
+function assertIdle({ delivery, projects }: App, action: string): void {
+	if (delivery.waiting().some((w) => !w.error))
+		throw new UserError(`VCC・ALCOM への受け渡しの完了後に${action}してください。`, 409)
+	if (projects.busy) throw new UserError(`プロジェクトの照合の完了後に${action}してください。`, 409)
+}
+
+export function restoreLibrary(name: string): RestoreResult {
+	const app = useApp()
+	const { lib } = app
+	assertIdle(app, "復元")
+	const restoration = prepareRestore(lib.store, name)
+	lib.backup("restore")
+	closeApp()
+	applyRestore(lib.store, restoration)
+	return { missing: restoration.missing }
+}
+
 export async function moveData(target: string): Promise<void> {
-	const { lib, delivery, projects } = useApp()
+	const app = useApp()
+	const { lib } = app
 	if (!isDrivePath(target)) throw new UserError("ドライブ名から始まる場所を入力してください。")
 	const from = resolve(lib.dataDir)
 	const to = resolve(target)
 	if (isInside(from, to)) throw new UserError("今の保存先とは別の場所を選択してください。")
-	if (delivery.waiting().some((w) => !w.error))
-		throw new UserError("VCC・ALCOM への受け渡しの完了後に変更してください。", 409)
-	if (projects.busy) throw new UserError("プロジェクトの照合の完了後に変更してください。", 409)
+	assertIdle(app, "変更")
 	const existed = existsSync(to)
 	if (existed && (await readdir(to)).length) throw new UserError("空のフォルダを選択してください。")
 	const changes = changeCount(lib)
@@ -187,7 +204,7 @@ export function checkConflicts(): void {
 
 export async function routine(): Promise<void> {
 	const { lib, indexes } = useApp()
-	await lib.backup()
+	lib.backup()
 	void fillLicenses(lib).catch(logError)
 	await indexes.refreshDaily()
 	const updates = indexes.takeUpdates()
