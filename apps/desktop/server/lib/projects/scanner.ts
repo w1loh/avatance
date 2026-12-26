@@ -39,7 +39,7 @@ export class Scanner {
 		const manual = [
 			...group(
 				this.lib
-					.all(`SELECT r.id, r.package_id, p.migrated_to, rf.hash, rf.entries FROM release_files rf JOIN releases r ON r.id = rf.release_id
+					.all(`SELECT r.id, r.package_id, p.product_id, p.migrated_to, rf.hash, rf.entries FROM release_files rf JOIN releases r ON r.id = rf.release_id
       JOIN packages p ON p.id = r.package_id JOIN products d ON d.id = p.product_id
       WHERE rf.kind = 'unity' AND r.state = 'finalized' AND r.deleted_at IS NULL AND d.deleted_at IS NULL`),
 				(r) => r.id as string,
@@ -49,6 +49,7 @@ export class Scanner {
 			.map(([releaseId, files]) => ({
 				releaseId,
 				packageId: files[0]!.package_id,
+				productId: files[0]!.product_id,
 				assets: files.flatMap(({ hash, entries }) => {
 					const chosen: string[] | null = entries ? JSON.parse(entries) : null
 					return (assets.get(hash) ?? []).filter((a) => !chosen || chosen.includes(a.entry))
@@ -56,11 +57,11 @@ export class Scanner {
 			}))
 		return [
 			...manual,
-			...indexed.map(({ releaseId, packageId, hashes, print }) => {
+			...indexed.map(({ releaseId, packageId, productId, hashes, print }) => {
 				const found = hashes.flatMap((hash) => assets.get(hash) ?? [])
 				return found.length || !print
-					? { releaseId, packageId, assets: found }
-					: { releaseId, packageId, assets: [], filter: new Filter(packageId, print) }
+					? { releaseId, packageId, productId, assets: found }
+					: { releaseId, packageId, productId, assets: [], filter: new Filter(packageId, print) }
 			}),
 		]
 	}

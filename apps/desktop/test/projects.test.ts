@@ -21,8 +21,18 @@ const found = (name: string, body: string) => ({ guid: name, path: `X/${name}`, 
 
 it("内容の一致が最も多いバージョンを選ぶ", () => {
 	const candidates = [
-		{ releaseId: "r1", packageId: "p", assets: [asset("a.png", "1"), asset("b.fbx", "1"), asset("c.mat", "1")] },
-		{ releaseId: "r2", packageId: "p", assets: [asset("a.png", "2"), asset("b.fbx", "1"), asset("c.mat", "2")] },
+		{
+			releaseId: "r1",
+			packageId: "p",
+			productId: "p",
+			assets: [asset("a.png", "1"), asset("b.fbx", "1"), asset("c.mat", "1")],
+		},
+		{
+			releaseId: "r2",
+			packageId: "p",
+			productId: "p",
+			assets: [asset("a.png", "2"), asset("b.fbx", "1"), asset("c.mat", "2")],
+		},
 	]
 	expect(judge(candidates, [found("a.png", "1"), found("b.fbx", "1"), found("c.mat", "2")]).items).toMatchObject([
 		{
@@ -50,17 +60,64 @@ it("unitypackage ごとに導入の有無を判定する", () => {
 		asset(`${entry}2.png`, "1", entry),
 	])
 	const { items } = judge(
-		[{ releaseId: "r", packageId: "p", assets }],
+		[{ releaseId: "r", packageId: "p", productId: "p", assets }],
 		[found("乙1.png", "1"), found("乙2.png", "1")],
 	)
 	expect(items).toMatchObject([{ state: "installed", entries: ["乙"], present: 2, total: 2 }])
 })
 
+it("同じ商品のバリエーションは、固有の素材があるものだけを示す", () => {
+	const variant = (id: string, own: string[]) => ({
+		releaseId: id,
+		packageId: id,
+		productId: "d",
+		assets: ["a", "b", "c", ...own].map((name) => asset(name, "1")),
+	})
+	const candidates = [variant("甲", ["甲1"]), variant("乙", ["乙1"]), variant("丙", ["丙1"])]
+	const common = ["a", "b", "c"].map((name) => found(name, "1"))
+	const ids = (list: ReturnType<typeof judge>) => list.items.map((i) => i.packageId)
+
+	const one = judge(candidates, [...common, found("乙1", "edited")])
+	expect(ids(one)).toEqual(["乙"])
+	expect([...one.files.keys()]).toEqual(["乙"])
+	expect(one.shared).toBe(0)
+	expect(ids(judge(candidates, [...common, found("甲1", "1"), found("丙1", "1")]))).toEqual(["甲", "丙"])
+	expect(ids(judge(candidates, common))).toEqual(["甲", "乙", "丙"])
+	expect(
+		ids(
+			judge(
+				candidates.map((c) => ({ ...c, productId: c.packageId })),
+				[...common, found("乙1", "1")],
+			),
+		),
+	).toEqual(["甲", "乙", "丙"])
+})
+
+it("素材の識別番号が同じバリエーションは、内容の一致で区別する", () => {
+	const candidates = ["1", "2"].map((body) => ({
+		releaseId: body,
+		packageId: body,
+		productId: "d",
+		assets: [asset("a.png", "0"), asset("b.fbx", body)],
+	}))
+	expect(judge(candidates, [found("a.png", "0"), found("b.fbx", "2")]).items).toMatchObject([
+		{ packageId: "2", changed: 0 },
+	])
+})
+
+it("1つの商品にあるアバター別の unitypackage は、固有の素材があるものだけを示す", () => {
+	const assets = ["甲", "乙"].flatMap((entry) => ["a", "b", `${entry}1`].map((name) => asset(name, "1", entry)))
+	const candidates = [{ releaseId: "r", packageId: "p", productId: "p", assets }]
+	expect(judge(candidates, [found("a", "1"), found("b", "1"), found("乙1", "1")]).items).toMatchObject([
+		{ entries: ["乙"], present: 3, total: 3 },
+	])
+})
+
 it("少数の一致と共通の素材を区別する", () => {
 	const assets = ["a", "b", "c", "d", "e"].map((name) => asset(name, "1"))
 	const candidates = [
-		{ releaseId: "r", packageId: "p", assets },
-		{ releaseId: "s", packageId: "q", assets: [asset("a", "1")] },
+		{ releaseId: "r", packageId: "p", productId: "p", assets },
+		{ releaseId: "s", packageId: "q", productId: "q", assets: [asset("a", "1")] },
 	]
 	expect(judge(candidates, [found("a", "1")])).toMatchObject({
 		items: [{ packageId: "q", state: "installed" }],
