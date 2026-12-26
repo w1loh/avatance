@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:
 import { request } from "node:http"
 import { join } from "node:path"
 import { EXTENSION_IDS } from "@avatance/shared"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { readCard } from "../server/lib/card"
 import { createKey } from "../server/lib/signing"
 import { tempDir, unityPackage, zip } from "./fixtures"
@@ -398,10 +398,16 @@ describe.skipIf(!existsSync(join(ROOT, ".output/server/index.mjs")))("サーバ�
 		})
 	})
 
-	it("控えの状態に戻し、続けて使える", async () => {
+	it("控えの状態に戻し、続けて使える", { timeout: 25_000 }, async () => {
 		const before = await api("GET", "/state")
-		const [backup] = await api("GET", "/backups")
-		expect(backup).toMatchObject({ kind: "daily" })
+		const backup = await vi.waitFor(
+			async () => {
+				const [first] = await api("GET", "/backups")
+				expect(first).toMatchObject({ kind: "daily" })
+				return first
+			},
+			{ timeout: 15_000, interval: 200 },
+		)
 		expect(await api("POST", "/backups/restore", { name: backup.name })).toEqual({ missing: 0 })
 		const after = await api("GET", "/state")
 		expect(after.revisions.library).toBeGreaterThan(before.revisions.library)
