@@ -1,11 +1,10 @@
 import { closeView, waitStarted } from "./card"
 import { chipFor } from "./chip"
-import { ask } from "./messages"
+import { ask, GROUP_LIMIT } from "./messages"
 import { applyPalette, FONT_FAMILY } from "./palette"
 import type { LibraryPage } from "./parse"
 import { BRAND, isolate, LOGO, MARK_SIZE } from "./ui"
 
-export const TOGETHER_LIMIT = 20
 const GAP = 3000
 const TIMEOUT = 30_000
 
@@ -48,7 +47,7 @@ export function offerTogether(page: LibraryPage): void {
 			caption.textContent = `選んだ ${chosen.length} 件をダウンロードして1つにまとめる`
 			button.disabled = chosen.length < 2
 			bar.host.style.display = chosen.length || note.textContent ? "block" : "none"
-			for (const box of boxes) box.disabled = !box.checked && chosen.length >= TOGETHER_LIMIT
+			for (const box of boxes) box.disabled = !box.checked && chosen.length >= GROUP_LIMIT
 		}
 		for (const { fileId, name } of product.files) {
 			const target = page.buttons.get(fileId)
@@ -62,7 +61,7 @@ export function offerTogether(page: LibraryPage): void {
 			boxes.push(box)
 		}
 		button.addEventListener("click", async () => {
-			const fileIds = chosen.slice(0, TOGETHER_LIMIT)
+			const fileIds = chosen.slice(0, GROUP_LIMIT)
 			button.disabled = true
 			for (const box of boxes) box.disabled = true
 			try {

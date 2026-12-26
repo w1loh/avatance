@@ -1,6 +1,8 @@
 import type { BoothDetails, BoothProduct, ItemState, LibraryRequest, LibraryResponse } from "@avatance/shared"
 import type { CardView } from "./cards"
 
+export const GROUP_LIMIT = 20
+
 export interface Status {
 	paired: boolean
 	connected: boolean
