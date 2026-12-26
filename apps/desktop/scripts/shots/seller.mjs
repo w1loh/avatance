@@ -6,11 +6,13 @@ import { pathToFileURL } from "node:url"
 const PASSPHRASE = "correct horse battery"
 const PROFILE = { name: "ショップG", author: "作者G", prefix: "com.example.shop-g" }
 
-export default async ({ b, O, root, dataDir, call, up, mk, shot, crop, save, draw, icons, size, maskFolder }) => {
+const helpers = (ctx) => {
+	const { b, O, root, call, up, mk } = ctx
 	const out = join(root, "out")
+	const folder = join(root, "live/example.github.io/shop")
 	mkdirSync(out, { recursive: true })
 	const get = async (path) => (await fetch(O + "/api" + path)).json()
-	const publish = (host) => cpSync(out, join(root, "live", host, "shop"), { recursive: true })
+	const publish = () => cpSync(out, folder, { recursive: true })
 	const close = async () => {
 		await b.run(`document.querySelector('.modal [data-slot=close]')?.click()`)
 		await b.sleep(400)
@@ -44,7 +46,60 @@ export default async ({ b, O, root, dataDir, call, up, mk, shot, crop, save, dra
 		await b.click("公開を確認", ".modal button")
 		await b.sleep(1500)
 	}
+	const openDress = async () => {
+		await visit("商品管理")
+		await b.run(`document.querySelector('.seller-list tbody tr').click()`)
+		await b.sleep(600)
+	}
+	let n = 100
+	const add = async (variant, version, files, description = "") => {
+		const rows = []
+		for (const [name, linked] of files) {
+			const data = await mk(name.replace(/_v.*|\.zip/g, "").replace("星空の", ""), version)
+			rows.push({
+				sha256: (await up(name, data)).hash,
+				url: linked ? `https://manage.booth.pm/items/5000001/downloadables/${++n}` : "",
+			})
+		}
+		const { id } = await call(`/seller/variants/${variant}/versions`, { version, description, files: rows })
+		for (let i = 0; i < 40; i++) {
+			await b.sleep(250)
+			if (!JSON.stringify(await get("/seller")).includes('"checking":true')) break
+		}
+		return id
+	}
+	const receive = async (variant) => {
+		const card = await call(`/seller/variants/${variant}/card`)
+		await fetch(O + "/api/offers?name=" + encodeURIComponent(card.name), {
+			method: "POST",
+			body: Buffer.from(card.data, "base64"),
+		})
+	}
+	const review = async () => {
+		await b.goto(O + "/")
+		await b.click("配布インデックス", "button.justify-between")
+		await b.click("内容を確認")
+		await b.sleep(1200)
+	}
+	return {
+		...ctx,
+		out,
+		folder,
+		publish,
+		close,
+		mask,
+		fill,
+		visit,
+		exportAll,
+		verify,
+		openDress,
+		add,
+		receive,
+		review,
+	}
+}
 
+async function shopSettings({ b, O, call, crop, size, maskFolder, out, close, visit }) {
 	await call("/settings", { seller: true })
 	await b.goto(O + "/")
 	await b.click("設定", "button.justify-between")
@@ -65,6 +120,10 @@ export default async ({ b, O, root, dataDir, call, up, mk, shot, crop, save, dra
 	await crop("seller-backup", ".modal")
 	await close()
 	await call(`/seller/keys/${key}/backup`, { passphrase: PASSPHRASE })
+	return key
+}
+
+async function createItems({ b, call, crop, draw, close, fill, visit }) {
 	await visit("商品管理")
 	await b.click("商品を追加")
 	await b.sleep(500)
@@ -95,31 +154,13 @@ export default async ({ b, O, root, dataDir, call, up, mk, shot, crop, save, dra
 		[dress, "sparkles", "#bcc6e0", "#3f4f86"],
 		[boots, "footprints", "#d2c7be", "#5f4a3c"],
 	]) {
-		const png = await draw(icons[icon].body, bg, fg)
-		const thumbnail = await b.run(`new Promise(done => {
-			const i = new Image()
-			i.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 500; c.getContext('2d').drawImage(i, 0, 0, 500, 500); done(c.toDataURL('image/webp', .9)) }
-			i.src = ${JSON.stringify(png)}
-		})`)
+		const thumbnail = await draw(icon, bg, fg, 500, "image/webp")
 		await call("/seller/items/" + id, { thumbnail }, "PATCH")
 	}
-	let n = 100
-	const add = async (variant, version, files, description = "") => {
-		const rows = []
-		for (const [name, linked] of files) {
-			const data = await mk(name.replace(/_v.*|\.zip/g, "").replace("星空の", ""), version)
-			rows.push({
-				sha256: (await up(name, data)).hash,
-				url: linked ? `https://manage.booth.pm/items/5000001/downloadables/${++n}` : "",
-			})
-		}
-		const { id } = await call(`/seller/variants/${variant}/versions`, { version, description, files: rows })
-		for (let i = 0; i < 40; i++) {
-			await b.sleep(250)
-			if (!JSON.stringify(await get("/seller")).includes('"checking":true')) break
-		}
-		return id
-	}
+	return { standard, full, plain }
+}
+
+async function draftVersion({ call, crop, size, openDress, add }, { standard }) {
 	const unlinked = await add(
 		standard,
 		"1.0.0",
@@ -130,15 +171,19 @@ export default async ({ b, O, root, dataDir, call, up, mk, shot, crop, save, dra
 		"初回のリリースです。",
 	)
 	await size(1160)
-	await visit("商品管理")
-	await b.run(`document.querySelector('.seller-list tbody tr').click()`)
-	await b.sleep(600)
+	await openDress()
 	await crop("seller-draft", ".panel", {
 		h: 975,
 		rings: [".panel .seller-files li:nth-child(2) input"],
 	})
 	await size(800)
 	await call(`/seller/versions/${unlinked}`, undefined, "DELETE")
+}
+
+async function publishVersions(
+	{ b, call, shot, crop, save, out, publish, close, mask, visit, exportAll, verify, openDress, add },
+	{ standard, full, plain },
+) {
 	await add(standard, "1.0.0", [["星空のワンピース_v1.0.0.zip", 1]], "初回のリリースです。")
 	await add(plain, "1.0.0", [["月のブーツ_v1.0.0.zip", 1]])
 	await visit("商品管理")
@@ -146,7 +191,7 @@ export default async ({ b, O, root, dataDir, call, up, mk, shot, crop, save, dra
 	await crop("seller-exported", ".modal")
 	await verify()
 	await crop("seller-unpublished", ".modal")
-	publish("example.github.io")
+	publish()
 	await verify()
 	await crop("seller-published", ".modal")
 	await close()
@@ -160,9 +205,7 @@ export default async ({ b, O, root, dataDir, call, up, mk, shot, crop, save, dra
 		"袖の長さの調整を追加しました。",
 	)
 	await add(full, "1.0.0", [["星空のワンピース_フルセット_v1.0.0.zip", 0]])
-	await visit("商品管理")
-	await b.run(`document.querySelector('.seller-list tbody tr').click()`)
-	await b.sleep(600)
+	await openDress()
 	await mask()
 	await shot("seller")
 	await b.run(`document.querySelector('.placement').scrollIntoView({ block: 'center' })`)
@@ -173,25 +216,14 @@ export default async ({ b, O, root, dataDir, call, up, mk, shot, crop, save, dra
 	await crop("seller-keys", ".prefs", { pad: 18, py: -5, h: 462 })
 
 	await call("/seller/export", {})
-	publish("example.github.io")
+	publish()
 	await b.goto(pathToFileURL(join(out, "index.html")).href)
 	await save("public-page", { x: 190, y: 0, width: 900, height: 620 })
+}
 
-	const receive = async () => {
-		const card = await call(`/seller/variants/${standard}/card`)
-		await fetch(O + "/api/offers?name=" + encodeURIComponent(card.name), {
-			method: "POST",
-			body: Buffer.from(card.data, "base64"),
-		})
-	}
-	const review = async () => {
-		await b.goto(O + "/")
-		await b.click("配布インデックス", "button.justify-between")
-		await b.click("内容を確認")
-		await b.sleep(1200)
-	}
+async function receiveOffer({ b, dataDir, call, crop, close, receive, review }, { standard, plain }) {
 	await call(`/seller/variants/${plain}/card`)
-	await receive()
+	await receive(standard)
 	const db = new DatabaseSync(join(dataDir, "library.sqlite"))
 	db.exec("PRAGMA busy_timeout = 5000")
 	db.exec("UPDATE offers SET item_id = '5000001', item_name = '星空のワンピース', shop = 'ショップG'")
@@ -205,27 +237,44 @@ export default async ({ b, O, root, dataDir, call, up, mk, shot, crop, save, dra
 	await b.sleep(500)
 	await crop("index-versions", ".panel", { h: 310 })
 	await b.run(`document.querySelector('.panel > header button').click()`)
+}
 
-	const folder = join(root, "live/example.github.io/shop")
+async function brokenIndex({ b, crop, folder }) {
 	cpSync(join(folder, "moon-boots/standard/index.json"), join(folder, "starry-dress/standard/index.json"))
 	await b.click("配布インデックス", "button.justify-between")
 	await b.click("更新を確認")
 	await b.sleep(1500)
 	await crop("index-error", "main", { h: 250 })
+}
 
+async function replaceKey({ call, crop, folder, publish, close, receive, review }, { standard }, key) {
 	const renewed = (await call(`/seller/keys/${key}/replace`, { name: "ショップ鍵（新）" })).id
 	await call(`/seller/keys/${renewed}/backup`, { passphrase: PASSPHRASE })
 	await call("/seller/export", {})
 	rmSync(folder, { recursive: true })
-	publish("example.github.io")
-	await receive()
+	publish()
+	await receive(standard)
 	await review()
 	await crop("offer-rekeyed", ".modal")
 	await close()
+}
 
+async function moveShop({ call, crop, out, close, visit, exportAll }) {
 	await call("/seller", { ...PROFILE, url: "https://example.com/shop/", output: out })
 	await visit("商品管理")
 	await exportAll()
 	await crop("seller-moved", ".modal")
 	await close()
+}
+
+export default async (ctx) => {
+	const kit = helpers(ctx)
+	const key = await shopSettings(kit)
+	const variants = await createItems(kit)
+	await draftVersion(kit, variants)
+	await publishVersions(kit, variants)
+	await receiveOffer(kit, variants)
+	await brokenIndex(kit)
+	await replaceKey(kit, variants, key)
+	await moveShop(kit)
 }

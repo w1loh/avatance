@@ -1,17 +1,10 @@
 <script setup lang="ts">
-import type { Token } from "marked"
 import { MermaidFigure } from "#components"
-import { markdownNodes, parseMarkdown } from "~/utils/markdown"
+import { markdownNodes } from "~/utils/markdown"
 
 const props = defineProps<{ text: string; path: string; hash: string }>()
 const { attempt } = useNotice()
-const tokens = computed<Token[] | null>(() => {
-	try {
-		return parseMarkdown(props.text, /\.md$/i.test(props.path))
-	} catch {
-		return null
-	}
-})
+const { tokens, failed } = useMarkdown({ source: props.text, indented: isMarkdownFile(props.path) })
 const Content = () =>
 	markdownNodes(tokens.value!, {
 		diagram: (code) => h(MermaidFigure, { code }),
@@ -27,5 +20,9 @@ const Content = () =>
 
 <template>
 	<article v-if="tokens" class="document"><Content /></article>
-	<pre v-else>{{ text }}</pre>
+	<template v-else-if="failed">
+		<p class="note">整形できないため、原文を表示しています。</p>
+		<pre>{{ text }}</pre>
+	</template>
+	<div v-else class="document" aria-busy="true"></div>
 </template>

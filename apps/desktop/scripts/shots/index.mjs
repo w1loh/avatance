@@ -275,11 +275,11 @@ const wheel = async (q, deltaY, times) => {
 	}
 	await b.sleep(400)
 }
-const draw = (body, bg, fg) =>
+const draw = (icon, bg, fg, side = 480, type = "image/png") =>
 	b.run(`new Promise(done => {
 		const i = new Image()
-		i.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 480; c.getContext('2d').drawImage(i, 0, 0, 480, 480); done(c.toDataURL('image/png')) }
-		i.src = 'data:image/svg+xml,' + encodeURIComponent(${JSON.stringify(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 48 48"><rect width="48" height="48" fill="${bg}"/><circle cx="24" cy="24" r="17" fill="#fff" opacity=".38"/><g transform="translate(12.5 12.5) scale(.96)" color="${fg}" stroke-width="1.5">${body.replaceAll('stroke-width="2"', 'stroke-width="1.5"')}</g></svg>`)})
+		i.onload = () => { const c = document.createElement('canvas'); c.width = c.height = ${side}; c.getContext('2d').drawImage(i, 0, 0, ${side}, ${side}); done(c.toDataURL('${type}', .9)) }
+		i.src = 'data:image/svg+xml,' + encodeURIComponent(${JSON.stringify(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 48 48"><rect width="48" height="48" fill="${bg}"/><circle cx="24" cy="24" r="17" fill="#fff" opacity=".38"/><g transform="translate(12.5 12.5) scale(.96)" color="${fg}" stroke-width="1.5">${icons[icon].body.replaceAll('stroke-width="2"', 'stroke-width="1.5"')}</g></svg>`)})
 	})`)
 
 try {
@@ -310,7 +310,7 @@ try {
 			productId ??= (await (await fetch(`${O}/api/releases/${id}`)).json()).product.id
 		}
 		ids[name] = productId
-		await call(`/products/${productId}/thumbnail`, { image: await draw(icons[icon].body, bg, fg) })
+		await call(`/products/${productId}/thumbnail`, { image: await draw(icon, bg, fg) })
 		await call("/products/bulk", {
 			ids: [productId],
 			categoryId: state.categories[cat].id,
@@ -736,7 +736,7 @@ try {
 	await b.sleep(2500)
 	await shot("about")
 
-	await seller({ b, O, root, dataDir, call, up, mk, shot, crop, save, draw, icons, size, maskFolder })
+	await seller({ b, O, root, dataDir, call, up, mk, shot, crop, save, draw, size, maskFolder })
 
 	if (!dry) {
 		const all = { ...JSON.parse(readFileSync(sizesFile, "utf8")), ...sizes }

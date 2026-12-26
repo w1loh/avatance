@@ -1,4 +1,4 @@
-import { Marked, type Token, type Tokens } from "marked"
+import type { Token, Tokens } from "marked"
 import { h, type VNodeChild } from "vue"
 
 export interface MarkdownParts {
@@ -9,8 +9,6 @@ export interface MarkdownParts {
 
 const MAX_DEPTH = 24
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" }
-const markdown = new Marked({ gfm: true, breaks: true })
-const plain = new Marked({ gfm: true, breaks: true, tokenizer: { code: () => undefined } })
 
 const decode = (text: string) =>
 	text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]+));/gi, (whole, decimal, hex, name) => {
@@ -28,7 +26,22 @@ const strip = (html: string) =>
 	).trim()
 const isWeb = (href: string) => URL.parse(href)?.protocol === "https:"
 
-export const parseMarkdown = (source: string, indented: boolean): Token[] => (indented ? markdown : plain).lexer(source)
+const link = (href: string, children: VNodeChild[], open: MarkdownParts["open"]) =>
+	isWeb(href)
+		? h(
+				"a",
+				{
+					href,
+					title: href,
+					rel: "noreferrer",
+					onClick: (event: MouseEvent) => {
+						event.preventDefault()
+						open(href)
+					},
+				},
+				children,
+			)
+		: h("span", { title: href }, children)
 
 export function markdownNodes(tokens: Token[], parts: MarkdownParts, depth = 0): VNodeChild[] {
 	const inner = (token: Token): VNodeChild[] => {
@@ -37,29 +50,16 @@ export function markdownNodes(tokens: Token[], parts: MarkdownParts, depth = 0):
 		return depth < MAX_DEPTH ? markdownNodes(children, parts, depth + 1) : [token.raw]
 	}
 	const cells = (tag: "th" | "td", row: Tokens.TableCell[]) =>
-		row.map((cell) =>
-			h(
-				tag,
-				{ style: cell.align ? { textAlign: cell.align } : undefined },
-				markdownNodes(cell.tokens, parts, depth + 1),
+		h(
+			"tr",
+			row.map((cell) =>
+				h(
+					tag,
+					{ style: cell.align ? { textAlign: cell.align } : undefined },
+					markdownNodes(cell.tokens, parts, depth + 1),
+				),
 			),
 		)
-	const link = (href: string, children: VNodeChild[]) =>
-		isWeb(href)
-			? h(
-					"a",
-					{
-						href,
-						title: href,
-						rel: "noreferrer",
-						onClick: (event: MouseEvent) => {
-							event.preventDefault()
-							parts.open(href)
-						},
-					},
-					children,
-				)
-			: h("span", { title: href }, children)
 
 	return tokens.map((token): VNodeChild => {
 		switch (token.type) {
@@ -99,20 +99,22 @@ export function markdownNodes(tokens: Token[], parts: MarkdownParts, depth = 0):
 				const { header, rows } = token as Tokens.Table
 				return h("div", { class: "table" }, [
 					h("table", [
-						h("thead", h("tr", cells("th", header))),
+						h("thead", cells("th", header)),
 						h(
 							"tbody",
-							rows.map((row) => h("tr", cells("td", row))),
+							rows.map((row) => cells("td", row)),
 						),
 					]),
 				])
 			}
 			case "link":
-				return link((token as Tokens.Link).href, inner(token))
+				return link((token as Tokens.Link).href, inner(token), parts.open)
 			case "image": {
 				const { href, text } = token as Tokens.Image
 				const src = parts.image(href)
-				return src ? h("img", { src, alt: text, loading: "lazy" }) : link(href, [decode(text) || href])
+				return src
+					? h("img", { src, alt: text, loading: "lazy" })
+					: link(href, [decode(text) || href], parts.open)
 			}
 			case "html": {
 				const { block, text } = token as Tokens.HTML

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest"
 import { Fragment, h } from "vue"
 import { renderToString } from "vue/server-renderer"
 import { looksMarkdown, siblingPath } from "../app/utils/documents"
-import { markdownNodes, parseMarkdown } from "../app/utils/markdown"
+import { parseMarkdown } from "../app/utils/lexer"
+import { markdownNodes } from "../app/utils/markdown"
 
 const html = async (text: string, indented = true) =>
 	(
@@ -81,9 +82,11 @@ describe("Markdown の表示", () => {
 	it("深い入れ子でも止まらない", async () => {
 		expect(await html(`${"> ".repeat(60)}終わり`)).toContain("終わり")
 	})
-	it("長い1行でも判定が遅くならない", () => {
+	it("同じ記号が続いても判定が遅くならない", () => {
 		const start = performance.now()
-		for (const unit of ["|", "[", "```", "<a", "-"]) looksMarkdown("a.txt", unit.repeat(200_000 / unit.length))
+		for (const unit of ["|", "[", "[a](", "```", "<a", "-", "|\n", "**a"])
+			looksMarkdown("a.txt", unit.repeat(200_000 / unit.length))
+		looksMarkdown("a.txt", `|\n${" ".repeat(199_000)}x`)
 		expect(performance.now() - start).toBeLessThan(1000)
 	})
 	it("ZIP の外を指す画像を除外する", () => {

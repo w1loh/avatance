@@ -230,6 +230,15 @@ export interface Package {
 export const CHECK_LIMIT = 10
 export const OPENABLE =
 	/\.(txt|md|pdf|rtf|docx|xlsx|json|csv|png|jpe?g|webp|gif|bmp|tga|psd|clip|exr|hdr|tiff?|fbx|obj|blend|vrm|spp|mp4|mov|webm|mp3|wav|ogg|cs|shader|hlsl|cginc|zip)$/i
+export const IMAGE_TYPES: Record<string, string> = {
+	png: "image/png",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	webp: "image/webp",
+	gif: "image/gif",
+	bmp: "image/bmp",
+}
+export const extensionOf = (path: string) => /\.([^./\\]+)$/.exec(path)?.[1]!.toLowerCase() ?? ""
 export const MODEL = /\.fbx$/i
 export const PREFAB = /\.prefab$/i
 
