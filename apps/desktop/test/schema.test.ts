@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite"
 import { describe, expect, it } from "vitest"
 import { openDatabase } from "../server/lib/db"
 import { LEGACY } from "../server/lib/legacy"
+import { addAvatars } from "../server/lib/schema"
 import { legacyDatabase, tempDir } from "./fixtures"
 
 const shape = (db: DatabaseSync) => {
@@ -75,4 +76,21 @@ describe("データベースの構成", () => {
 		db.close()
 		rmSync(dir, { recursive: true, force: true })
 	})
+})
+
+it("登録済みのアバターを維持し、追加された組み込みのアバターを登録する", () => {
+	const db = openDatabase(":memory:")
+	const row = (name: string) => db.prepare("SELECT name, aliases FROM avatars WHERE name = ?").get(name)
+	const before = db.prepare("SELECT name, aliases FROM avatars ORDER BY name").all()
+	addAvatars(db)
+	expect(db.prepare("SELECT name, aliases FROM avatars ORDER BY name").all()).toEqual(before)
+	db.exec(`DELETE FROM avatars WHERE name IN ('連翹', '桔梗', 'Azure');
+		UPDATE avatars SET name = 'Stier', aliases = '["うちの子"]' WHERE name = 'シュティーアー'`)
+	addAvatars(db)
+	expect(row("連翹")).toEqual({ name: "連翹", aliases: '["rengyo"]' })
+	expect(row("Azure")).toEqual({ name: "Azure", aliases: "[]" })
+	expect(row("桔梗")).toBeUndefined()
+	expect(row("シュティーアー")).toBeUndefined()
+	expect(JSON.parse(row("Stier")!.aliases as string)).toEqual(["うちの子", "シュティーアー", "シュティーア"])
+	db.close()
 })

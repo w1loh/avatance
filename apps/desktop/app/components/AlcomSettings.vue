@@ -111,7 +111,7 @@ async function link(published: boolean, shop?: string) {
 							<th data-width="110">Packages 導入</th>
 							<th data-width="110">対象の商品</th>
 							<th data-width="80">分割</th>
-							<th />
+							<th data-width="230" />
 						</tr>
 					</thead>
 					<tbody>

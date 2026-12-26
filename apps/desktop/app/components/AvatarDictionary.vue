@@ -4,11 +4,13 @@ import { GENERIC_AVATAR, type Avatar } from "~~/shared/types"
 const { state } = useSync()
 const { attempt } = useNotice()
 const { saveAvatar, removeAvatar } = useLabels()
+const { values } = useFilters()
 const text = ref("")
 const editing = ref<{ old?: Avatar; name: string; aliases: string[] } | null>(null)
 const counts = computed(() => {
 	const found = new Map<string, number>()
-	for (const name of state.value!.products.flatMap((p) => p.avatars)) found.set(name, (found.get(name) ?? 0) + 1)
+	for (const name of state.value!.products.flatMap((p) => values(p, "avatars")))
+		found.set(name, (found.get(name) ?? 0) + 1)
 	return found
 })
 const items = computed(() => {

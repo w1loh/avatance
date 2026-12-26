@@ -19,6 +19,7 @@ media.addEventListener("change", () => (system.value = media.matches ? "dark" : 
 watch(theme, (next, old) => document.documentElement.classList.replace(old, next))
 
 export const useTheme = () => ({
+	theme,
 	name: computed(() => NAMES[choice.value]),
 	icon: computed(() => ICONS[choice.value]),
 	nextName: computed(() => NAMES[NEXT[choice.value]]),

@@ -1,4 +1,4 @@
-import type { ProjectItem } from "~~/shared/types"
+import type { PackageNeed, ProjectItem } from "~~/shared/types"
 import type { InstallRequest } from "~/types"
 
 const METHODS = { packages: "Packages 導入", assets: "Assets 導入", "assets-only": "Assets 導入" } as const
@@ -7,6 +7,9 @@ export const recommendedMethod = (item: ProjectItem) => (item.placement ? METHOD
 
 export const differsFromSeller = (item: ProjectItem) =>
 	!!item.placement && !item.duplicate && (item.placement === "packages") !== (item.place === "packages")
+
+export const needText = (need: PackageNeed) =>
+	`${need.label} ${need.range} が必要（${need.version ? `導入済み ${need.version}` : "未導入"}）`
 
 export function itemRemarks(item: ProjectItem): string[] {
 	if (item.place === "packages") return item.migrated ? ["移行前のパッケージ"] : []

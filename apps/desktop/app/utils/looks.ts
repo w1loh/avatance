@@ -1,5 +1,6 @@
 import type { LookMaterial } from "~~/shared/types"
-import type { Look } from "./viewer"
+
+export type Look = Omit<LookMaterial, "name">
 
 const simplify = (name: string) =>
 	name

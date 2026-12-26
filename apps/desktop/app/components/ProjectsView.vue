@@ -42,7 +42,7 @@ async function remove(project: ProjectSummary) {
 		<PageBar>
 			<header class="page-head">
 				<h2>
-					プロジェクト<small v-if="projects">{{
+					Unity プロジェクト<small v-if="projects">{{
 						shown.length < projects.length ? `${shown.length} / ${projects.length}` : projects.length
 					}}</small>
 				</h2>

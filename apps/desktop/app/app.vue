@@ -126,6 +126,7 @@ watch([view, projectId, settingsTab], scrollMainToTop)
 						<InboxView v-if="view === 'inbox'" />
 						<CheckView v-else-if="view === 'check'" />
 						<ProjectsView v-else-if="view === 'projects'" />
+						<FittingView v-else-if="view === 'fitting'" />
 						<SetView v-else-if="view === 'set'" />
 						<IndexesView v-else-if="view === 'indexes'" />
 						<SellerView v-else-if="view === 'seller'" />

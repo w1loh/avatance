@@ -18,6 +18,7 @@ interface Origin {
 	file: Pick & Omit<SourceFile, "ignored" | "createdAt" | "boothItemId">
 	own: Pick[]
 	others: Pick[]
+	variants: Pick[]
 }
 export type InstallInput = { hash: string; entry: string; guids?: string[] } & (
 	| { releaseId: string }
@@ -59,6 +60,7 @@ export class Installer {
 		if ("releaseId" in input) {
 			const release = this.lib.releases.get(input.releaseId)
 			const file = release.files.find((f) => f.hash === input.hash && f.kind === "unity")
+			const { productId } = this.lib.packages.get(release.packageId)
 			if (release.state !== "finalized" || release.deletedAt || !file) throw missing()
 			return {
 				vpmName: this.lib.packages.get(release.packageId).vpmName,
@@ -69,6 +71,13 @@ export class Installer {
 						`${SOURCE} WHERE r.package_id = ? AND r.id <> ? AND r.state = 'finalized'`,
 						release.packageId,
 						release.id,
+					),
+				),
+				variants: picks(
+					this.lib.all(
+						`${SOURCE} JOIN packages p ON p.id = r.package_id WHERE p.product_id = ? AND p.id <> ? AND r.state = 'finalized'`,
+						productId,
+						release.packageId,
 					),
 				),
 			}
@@ -102,6 +111,7 @@ export class Installer {
 					),
 				),
 			],
+			variants: [],
 		}
 	}
 
@@ -124,7 +134,8 @@ export class Installer {
 			return () => progress.advance(1)
 		})
 		const others = this.assets(origins.flatMap((o) => o.others))
-		const old = new Set(others.map((o) => `${o.guid}/${o.sha256}`))
+		const variants = this.assets(origins.flatMap((o) => o.variants))
+		const old = new Set([...others, ...variants].map((o) => `${o.guid}/${o.sha256}`))
 		progress.stage(
 			"内容を比較",
 			80,

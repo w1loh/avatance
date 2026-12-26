@@ -14,10 +14,10 @@ const Picked = z.object({
 		.max(100_000)
 		.optional(),
 })
-const InstallInput = z.union([
-	Picked.extend({ releaseId: Id }),
-	Picked.extend({ packageId: PackageId, version: z.string().min(1).max(100) }),
-])
+const OwnRelease = z.object({ releaseId: Id })
+const IndexedRelease = z.object({ packageId: PackageId, version: z.string().min(1).max(100) })
+const ReleaseRef = z.union([OwnRelease, IndexedRelease])
+const InstallInput = z.union([Picked.extend(OwnRelease.shape), Picked.extend(IndexedRelease.shape)])
 
 export default (route: Route) => {
 	route("get", "/projects", async (event) => {
@@ -77,6 +77,12 @@ export default (route: Route) => {
 	route("post", "/projects/:id/watch", (event) => useApp().projects.watch(param(event)))
 	route("post", "/projects/:id/unity", (event) => useApp().projects.openUnity(param(event)))
 	route("get", "/projects/:id/state", async (event) => ({ state: await useApp().projects.state(param(event)) }))
+	route("post", "/projects/:id/check", async (event) =>
+		useApp().projects.check(
+			param(event),
+			z.object({ items: z.array(ReleaseRef).min(1).max(200) }).parse(await readJson(event)).items,
+		),
+	)
 	route("post", "/projects/:id/plan", async (event) =>
 		useApp().projects.installer.plan(
 			param(event),

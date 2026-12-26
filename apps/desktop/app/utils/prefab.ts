@@ -1,0 +1,131 @@
+import type { PrefabLook, PrefabModel, PrefabUse } from "../../shared/types"
+import { bindClips, frameOf, type Actor, type BoundClip } from "./clip"
+import { openFbx, type Fbx, type FbxMesh } from "./fbx"
+import { matchLooks, type Look } from "./looks"
+import { addBones, addMesh, finish, newBuilder, type Model } from "./mesh"
+import { xxhash64 } from "./xxhash"
+
+const ROOT = "//RootNode"
+const MASK = (1n << 63n) - 1n
+const TYPES = { GameObject: 1, MeshRenderer: 23, Mesh: 43, SkinnedMeshRenderer: 137 }
+const RENDERERS = ["SkinnedMeshRenderer", "MeshRenderer"] as const
+
+export const unityId = (type: keyof typeof TYPES, path: string) => String(xxhash64(`Type:${type}->${path}0`) & MASK)
+
+interface Identity {
+	below: string[]
+	mesh: string
+	objects: string[]
+	renderers: string[]
+}
+
+function identify({ path }: FbxMesh, collapsed: boolean, ids: Record<string, string>): Identity {
+	const below = collapsed ? path.slice(1) : path
+	const at = (depth: number) => [`${ROOT}/root`, ...below.slice(0, depth)].join("/")
+	const known = (type: keyof typeof TYPES, name: string) => ids[`${TYPES[type]}:${name}`]
+	const nameAt = (depth: number) => (depth ? below[depth - 1]! : ROOT)
+	return {
+		below,
+		mesh: known("Mesh", path.at(-1)!) ?? unityId("Mesh", path.at(-1)!),
+		objects: Array.from(
+			{ length: below.length + 1 },
+			(_, depth) => known("GameObject", nameAt(depth)) ?? unityId("GameObject", at(depth)),
+		),
+		renderers: RENDERERS.map(
+			(type) => known(type, nameAt(below.length)) ?? unityId(type, `${at(below.length)}/${type}`),
+		),
+	}
+}
+
+interface Casting {
+	mesh: FbxMesh
+	slots: (number | null)[]
+	actor: Actor
+}
+
+function castOf(mesh: FbxMesh, use: PrefabUse, identity: Identity): Casting | null {
+	const shapes = mesh.shapes.map((shape) => shape.name)
+	const { below, objects, renderers } = identity
+	const id = use.mesh ?? renderers.find((r) => use.materials[r] ?? use.weights[r]) ?? ""
+	if (use.mesh !== null && use.mesh !== identity.mesh) return null
+	const root = use.path.length ? use.path : [""]
+	const hidden = objects.flatMap((o, depth) => (use.hidden.includes(o) ? [root.length - 1 + depth] : []))
+	return {
+		mesh,
+		slots: use.materials[id] ?? [],
+		actor: {
+			path: use.mesh === null ? [...root, ...below] : root,
+			off: [...use.off, ...hidden],
+			enabled: use.enabled && !renderers.some((r) => use.hidden.includes(r)),
+			weights: shapes.map((_, i) => use.weights[id]?.[i] ?? 0),
+			shapes,
+		},
+	}
+}
+
+const plain = (mesh: FbxMesh): Casting => ({
+	mesh,
+	slots: [],
+	actor: {
+		path: ["", ...mesh.path],
+		off: [],
+		enabled: true,
+		weights: mesh.shapes.map(() => 0),
+		shapes: mesh.shapes.map((shape) => shape.name),
+	},
+})
+
+function castIn({ meshes, collapsed }: Fbx, { ids, uses }: PrefabModel): Casting[] {
+	const identities = meshes.map((mesh) => identify(mesh, collapsed, ids))
+	const known = new Set(identities.map((i) => i.mesh))
+	if (uses.every((use) => use.mesh !== null && !known.has(use.mesh))) return meshes.map(plain)
+	return meshes.flatMap((mesh, i) => {
+		const casts = uses.flatMap((use) => castOf(mesh, use, identities[i]!) ?? [])
+		const seen = casts.find(({ actor }) => actor.enabled && !actor.off.length)
+		return seen ?? casts[0] ?? []
+	})
+}
+
+export interface PrefabScene {
+	model: Model
+	looks: [string, Look][]
+	actors: Actor[]
+	clips: BoundClip[]
+}
+
+export function readPrefabScene(look: PrefabLook, files: Uint8Array[]): PrefabScene {
+	const { models, materials } = look
+	const out = newBuilder()
+	const looks = new Map<string, Look>()
+	const actors: Actor[] = []
+	const guessed = new Map<string, number>()
+	const guess = (name: string) => {
+		const index = guessed.get(name) ?? materials.findIndex((m) => m === matchLooks([name], materials).get(name))
+		guessed.set(name, index)
+		return index
+	}
+	models.forEach((model, i) => {
+		const fbx = openFbx(files[i]!)
+		const size = fbx.unit * model.scale
+		const bones = addBones(out, fbx.bones, size)
+		for (const { mesh, slots, actor } of castIn(fbx, model)) {
+			const names = mesh.materials.map((name, at) => {
+				const index = slots[mesh.order.indexOf(at)] ?? model.remap[name] ?? guess(name)
+				const found = materials[index]
+				const part = found ? `look:${index}` : `name:${name}`
+				if (found) looks.set(part, found)
+				return part
+			})
+			addMesh(out, mesh, names, bones, size)
+			actors.push(actor)
+		}
+	})
+	if (!frameOf(actors).shown.some(Boolean))
+		for (const actor of actors) Object.assign(actor, { off: [], enabled: true })
+	return {
+		model: finish(out, frameOf(actors).shown),
+		looks: [...looks],
+		actors,
+		clips: bindClips(look.clips, actors),
+	}
+}

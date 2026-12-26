@@ -1,68 +1,21 @@
 import { readFileSync, rmSync } from "node:fs"
 import { afterEach, beforeEach, expect, it } from "vitest"
-import { readModel } from "../app/utils/fbx"
+import { adjust, frameOf, newEdits, valueAt, type Actor, type Edits } from "../app/utils/clip"
+import type { FbxBone } from "../app/utils/fbx"
+import { follow, rigOf } from "../app/utils/humanoid"
 import { matchLooks } from "../app/utils/looks"
+import { readModel } from "../app/utils/mesh"
+import { MOTIONS } from "../app/utils/motions"
+import { poseAt, spread } from "../app/utils/pose"
+import { readPrefabScene, unityId } from "../app/utils/prefab"
+import { loadRecording } from "../app/utils/recording"
+import { parseClip } from "../server/lib/clips"
 import { Library } from "../server/lib/library"
-import { lookTexture, modelFile, modelLook } from "../server/lib/unity-assets"
-import { parseMaterial } from "../server/lib/unitypackage"
-import { guidOf, stream, tempDir, unityPackage, zip } from "./fixtures"
-
-const CUBE = [-1, -1, -1, 1, -1, -1, 1, 1, -1, -1, 1, -1, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1]
-const FACES = [0, 1, 2, -4, 4, 7, 6, -6, 0, 4, 5, -2, 1, 5, 6, -3, 2, 6, 7, -4, 3, 7, 4, -1]
-
-const UV = [0, 0, 1, 0, 1, 1, 0, 1]
-const UV_INDEX = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]
-
-function fbx({ up = 1, move = [0, 0, 0] } = {}) {
-	return Buffer.from(`; FBX 7.4.0 project file
-GlobalSettings:  {
-	Properties70:  {
-		P: "UpAxis", "int", "Integer", "",${up}
-	}
-}
-Objects:  {
-	Geometry: 10, "Geometry::Cube", "Mesh" {
-		Vertices: *${CUBE.length} {
-			a: ${CUBE.join(",")}
-		}
-		PolygonVertexIndex: *${FACES.length} {
-			a: ${FACES.join(",")}
-		}
-		LayerElementUV: 0 {
-			MappingInformationType: "ByPolygonVertex"
-			ReferenceInformationType: "IndexToDirect"
-			UV: *${UV.length} {
-				a: ${UV.join(",")}
-			}
-			UVIndex: *${UV_INDEX.length} {
-				a: ${UV_INDEX.join(",")}
-			}
-		}
-		LayerElementMaterial: 0 {
-			MappingInformationType: "ByPolygon"
-			Materials: *6 {
-				a: 0,0,0,0,1,1
-			}
-		}
-	}
-	Material: 30, "Material::mt_body", "" {
-	}
-	Material: 31, "Material::髪.001", "" {
-	}
-	Model: 20, "Model::Cube", "Mesh" {
-		Properties70:  {
-			P: "Lcl Translation", "Lcl Translation", "", "A",${move.join(",")}
-		}
-	}
-}
-Connections:  {
-	C: "OO",10,20
-	C: "OO",20,0
-	C: "OO",30,20
-	C: "OO",31,20
-}
-`)
-}
+import { parseMaterial } from "../server/lib/looks"
+import { parseModelMeta } from "../server/lib/model-meta"
+import { readPrefab } from "../server/lib/prefab"
+import { lookTexture, modelFile, modelLook, prefabLook } from "../server/lib/unity-assets"
+import { fbx, figure, guidOf, stream, tempDir, unityPackage, zip } from "./fixtures"
 
 it("FBX の辺を重複なく取り出し、配置を反映する", () => {
 	const wire = readModel(fbx({ move: [10, 0, 0] }))
@@ -71,7 +24,7 @@ it("FBX の辺を重複なく取り出し、配置を反映する", () => {
 	expect(wire.triangles.length / 3).toBe(12)
 	expect(wire.min).toEqual([9, -1, -1])
 	expect(wire.max).toEqual([11, 1, 1])
-	expect(wire.parts.map((p) => [p.name, p.positions.length / 9, p.uvs.length / 6])).toEqual([
+	expect(wire.parts.map((p) => [p.name, p.points.length / 3, p.uvs.length / 6])).toEqual([
 		["mt_body", 8, 8],
 		["髪.001", 4, 4],
 	])
@@ -186,4 +139,404 @@ it("unitypackage のマテリアルと参照先のテクスチャを取り出す
 	])
 	expect(readFileSync(lookTexture(look.id!, 0), "utf8")).toBe("png")
 	expect(() => lookTexture(look.id!, 1)).toThrow()
+})
+
+const MODEL = "Assets/A/Body.fbx"
+const material = (color: string) => `Material:\n  m_SavedProperties:\n    m_Colors:\n    - _Color: {${color}, a: 1}\n`
+const RED = "Assets/A/red.mat"
+const BLUE = "Assets/A/blue.mat"
+const MATERIALS = { [RED]: material("r: 1, g: 0, b: 0"), [BLUE]: material("r: 0, g: 0, b: 1") }
+const ref = (id: string, path: string, type = 3) => `{fileID: ${id}, guid: ${guidOf(path)},\n    type: ${type}}`
+const part = (id: number, name: string, { active = 1, enabled = 1, father = 0, materials = [RED, BLUE] } = {}) =>
+	`--- !u!1 &${id}
+GameObject:
+  m_IsActive: ${active}
+--- !u!4 &${id + 1}
+Transform:
+  m_GameObject: {fileID: ${id}}
+  m_Father: {fileID: ${father}}
+--- !u!137 &${id + 2}
+SkinnedMeshRenderer:
+  m_GameObject: {fileID: ${id}}
+  m_Enabled: ${enabled}
+  m_Materials:
+${materials.map((m) => `  - ${ref("2100000", m, 2)}`).join("\n")}
+  m_Mesh: ${ref(unityId("Mesh", name), MODEL)}
+`
+const instance = (
+	id: string,
+	source: string,
+	changes: [target: string, property: string, value: string, to?: string][],
+) =>
+	`--- !u!1001 &${id}
+PrefabInstance:
+  m_Modification:
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+${changes
+	.map(
+		([target, property, value, to]) => `    - target: ${ref(target, source)}
+      propertyPath: ${property}
+      value: ${value}
+      objectReference: ${to ? ref("2100000", to, 2) : "{fileID: 0}"}
+`,
+	)
+	.join("")}    m_RemovedComponents: []
+  m_SourcePrefab: ${ref("100100000", source)}
+`
+const yaml = (body: string) => `%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n${body}`
+
+async function prefab(files: Record<string, string>, path: string, model = fbx({ nodes: ["Body", "Hat", "Bag"] })) {
+	const pack = await unityPackage({ [MODEL]: model, ...MATERIALS, ...files })
+	const file = await lib.files.importStream(stream(pack), "A.unitypackage")
+	const look = await prefabLook(lib, file, path, "")
+	const {
+		model: scene,
+		looks,
+		actors,
+		clips,
+	} = readPrefabScene(
+		look,
+		look.models.map(() => model),
+	)
+	return {
+		width: [scene.min[0], scene.max[0]],
+		clips: clips.map((clip) => ({ path: clip.path, ...frameOf(actors, clip, clip.length) })),
+		shown: frameOf(actors).shown,
+		weights: frameOf(actors).weights,
+		parts: scene.parts
+			.filter((p) => frameOf(actors).shown[p.mesh])
+			.map((p) => [
+				(looks.find(([name]) => name === p.name)?.[1] as { name: string } | undefined)?.name,
+				p.points.length / 3,
+			]),
+	}
+}
+
+it("Unity と同じ番号を名前から計算する", () => {
+	expect(unityId("GameObject", "//RootNode/root")).toBe("919132149155446097")
+})
+
+it("prefab が指定するマテリアルで表示し、非表示の部品を除く", async () => {
+	const path = "Assets/A/A.prefab"
+	const body = yaml(
+		part(1000, "Body", { materials: [BLUE, RED] }) +
+			part(2000, "Hat", { active: 0 }) +
+			part(3000, "Bag", { father: 2001 }),
+	)
+	expect(await prefab({ [path]: body }, path)).toMatchObject({
+		width: [-1, 1],
+		parts: [
+			["blue", 8],
+			["red", 4],
+		],
+	})
+	const disabled = yaml(part(1000, "Body", { enabled: 0 }) + part(2000, "Hat"))
+	expect((await prefab({ [path]: disabled }, path)).width).toEqual([2, 4])
+	const all = yaml(part(1000, "Body", { active: 0 }) + part(2000, "Hat", { father: 1001 }))
+	expect((await prefab({ [path]: all }, path)).width).toEqual([-1, 4])
+	const unknown = yaml(part(1000, "Missing"))
+	expect((await prefab({ [path]: unknown }, path)).width).toEqual([-1, 7])
+})
+
+it("FBX から作った prefab と、その派生の変更を反映する", async () => {
+	const base = "Assets/A/Base.prefab"
+	const variant = "Assets/A/Variant.prefab"
+	const renderer = (name: string) => unityId("SkinnedMeshRenderer", `//RootNode/root/${name}/SkinnedMeshRenderer`)
+	const object = (name: string) => unityId("GameObject", `//RootNode/root/${name}`)
+	const within = (id: string, owner: string) => String((BigInt(id) ^ BigInt(owner)) & ((1n << 63n) - 1n))
+	const files = {
+		[base]: yaml(
+			instance("5555555555", MODEL, [
+				[renderer("Body"), "m_Materials.Array.data[0]", "", RED],
+				[renderer("Body"), "'m_Materials.Array.data[1]'", "", RED],
+				[object("Hat"), "m_IsActive", "0"],
+				[object("Bag"), "m_IsActive", "0"],
+			]),
+		),
+		[variant]: yaml(
+			instance("7777777777", base, [
+				[within(renderer("Body"), "5555555555"), "m_Materials.Array.data[1]", "", BLUE],
+				[within(object("Hat"), "5555555555"), "m_IsActive", "1"],
+			]),
+		),
+	}
+	expect(await prefab(files, base)).toMatchObject({ width: [-1, 1], parts: [["red", 12]] })
+	const changed = await prefab(files, variant)
+	expect(changed.width).toEqual([-1, 4])
+	expect(changed.parts.slice(0, 2)).toEqual([
+		["red", 8],
+		["blue", 4],
+	])
+})
+
+it("表示できない prefab は理由を伝える", async () => {
+	const path = "Assets/A/A.prefab"
+	const loop = yaml(instance("5", path, []))
+	await expect(prefab({ [path]: loop }, path)).rejects.toThrow("この prefab が使う FBX は")
+	await expect(prefab({}, MODEL)).rejects.toThrow("表示に対応していない形式です。")
+	const outside = yaml(part(1000, "Body").replaceAll(guidOf(MODEL), "f".repeat(32)))
+	await expect(prefab({ [path]: outside }, path)).rejects.toThrow("この prefab が使う FBX は")
+})
+
+it("FBX の設定から番号の表、割り当て、倍率を読む", () => {
+	const guid = "a".repeat(32)
+	expect(
+		parseModelMeta(`ModelImporter:
+  internalIDToNameTable:
+  - first:
+      43: 4300002
+    second: "\\u9AEA"
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: mt_body
+    second: {fileID: 2100000, guid: ${guid}, type: 2}
+  meshes:
+    globalScale: 0.5
+`),
+	).toEqual({ scale: 0.5, ids: { "43:髪": "4300002" }, remap: { mt_body: guid } })
+	expect(parseModelMeta("  fileIDToRecycleName:\n    100000: Body\n    4300000: Body\n").ids).toEqual({
+		"1:Body": "100000",
+		"43:Body": "4300000",
+	})
+})
+
+const recording = await loadRecording()
+const motionOf = (id: string) => MOTIONS.find((m) => m.id === id)!
+
+function posed(id: string, time = 0) {
+	const model = readModel(figure())
+	const rig = rigOf(model.bones)!
+	const bones = spread(rig, poseAt(rig, motionOf(id), recording, time)!)
+	const place = (point: number) => {
+		const m = bones.subarray(model.joints[point * 4]! * 16)
+		const [x, y, z] = model.positions.subarray(point * 3, point * 3 + 3)
+		return [0, 1, 2].map((r) => m[r]! * x! + m[4 + r]! * y! + m[8 + r]! * z! + m[12 + r]!)
+	}
+	const middle = (name: string) => {
+		const bone = model.bones.findIndex((b) => b.name === name)
+		const points = Array.from({ length: model.positions.length / 3 }, (_, i) => i).filter(
+			(i) => model.joints[i * 4] === bone,
+		)
+		return [0, 1, 2].map((axis) => points.reduce((sum, p) => sum + place(p)[axis]!, 0) / points.length)
+	}
+	const heights = Array.from({ length: model.positions.length / 3 }, (_, i) => place(i)[1]!)
+	return { middle, floor: Math.min(...heights), values: [...bones] }
+}
+
+it("衣装の骨をアバターの姿勢に合わせる", () => {
+	const { bones } = readModel(figure())
+	const rig = rigOf(bones)!
+	const pose = poseAt(rig, motionOf("walk"), recording, 0.3)!
+	const body = spread(rig, pose)
+	const at = (list: FbxBone[], values: Float32Array, name: string) => {
+		const i = list.findIndex((b) => b.name === name)
+		return [...values.subarray(i * 16, i * 16 + 16)]
+	}
+	const root: FbxBone = { name: "", parent: -1, position: [0, 0, 0] }
+	const hat: FbxBone[] = [
+		root,
+		{ name: "Head", parent: 0, position: [0, 140, 0] },
+		{ name: "Ribbon", parent: 1, position: [0, 150, 0] },
+	]
+	const worn = spread(follow(rig, hat), pose)
+	expect(at(hat, worn, "Head")).toEqual(at(bones, body, "Head"))
+	expect(at(hat, worn, "Ribbon")).toEqual(at(bones, body, "Head"))
+	const coat = bones.map((bone) => ({ ...bone, position: bone.position.map((v) => v + 1) as FbxBone["position"] }))
+	expect(spread(follow(rig, coat), pose)).toEqual(body)
+})
+
+it("手動の調整をアニメーションより優先する", () => {
+	const shapes = ["a", "constructor"]
+	const actor = (name: string): Actor => ({ path: [name], off: [], enabled: true, weights: [10, 20], shapes })
+	const actors = [actor("Body"), actor("toString")]
+	const frame = {
+		shown: [true, false],
+		weights: [
+			[100, 20],
+			[0, 0],
+		],
+	}
+	expect(adjust(frame, actors, newEdits())).toEqual(frame)
+	const edits: Edits = { shown: new Map([["Body", false]]), weights: new Map([["Body", new Map([["a", 0]])]]) }
+	expect(adjust(frame, actors, edits)).toEqual({
+		shown: [false, false],
+		weights: [
+			[0, 20],
+			[0, 0],
+		],
+	})
+})
+
+it("骨の名前から人型を判別する", () => {
+	const names = (list: string[]) =>
+		rigOf([
+			{ name: "", parent: -1, position: [0, 0, 0] },
+			...list.map((name, i): FbxBone => {
+				const x = /R_|Right/.test(name) ? -1 : 1
+				return { name, parent: i ? 1 : 0, position: [x, i, 0] }
+			}),
+		])?.roles.slice(1)
+	expect(names(["Hips", "Left leg", "Right leg", "Left knee", "Head_end", "Skirt.L"])).toEqual([
+		"hips",
+		"upperLegL",
+		"upperLegR",
+		"lowerLegL",
+		undefined,
+		undefined,
+	])
+	expect(names(["mixamorig:Hips", "mixamorig:LeftUpLeg", "mixamorig:RightUpLeg", "mixamorig:LeftLeg"])).toEqual([
+		"hips",
+		"upperLegL",
+		"upperLegR",
+		"lowerLegL",
+	])
+	expect(names(["root", "L_UpperArm", "R_UpperArm", "upper_arm.L.001"])).toEqual([
+		undefined,
+		"upperArmL",
+		"upperArmR",
+		"upperArmL",
+	])
+	expect(names(["Armature", "Ribbon.L", "Ribbon.R"])).toBeUndefined()
+})
+
+it("姿勢と動きを人型に反映し、足を床にそろえる", () => {
+	expect(posed("spread").middle("Hand.L")[1]).toBeCloseTo(131, 0)
+	const stand = posed("stand")
+	expect(stand.middle("Hand.L")[1]).toBeLessThan(95)
+	expect(stand.middle("Hand.L")[0]).toBeCloseTo(-stand.middle("Hand.R")[0]!, 3)
+	expect(posed("cheer").middle("Hand.R")[1]).toBeGreaterThan(160)
+	const sit = posed("sit")
+	expect(sit.middle("Hips")[1]).toBeLessThan(75)
+	expect(sit.middle("Foot.L")[2]).toBeGreaterThan(15)
+	const { length } = recording.takes.get("walk")!
+	const stride = (time: number) => {
+		const { middle } = posed("walk", time)
+		return ["Foot", "Hand"].map((name) => middle(`${name}.L`)[2]! - middle(`${name}.R`)[2]!)
+	}
+	const steps = Array.from({ length: 12 }, (_, i) => stride((length * i) / 12)).sort((p, q) => p[0]! - q[0]!)
+	expect(steps[0]![0]).toBeLessThan(-30)
+	expect(steps[11]![0]).toBeGreaterThan(30)
+	expect(steps[0]![1]).toBeGreaterThan(0)
+	expect(steps[11]![1]).toBeLessThan(0)
+	expect([...recording.takes.keys()].sort()).toEqual(MOTIONS.flatMap(({ id, arm }) => (arm ? [] : [id])).sort())
+	for (const [id, take] of recording.takes) {
+		const samples = Array.from({ length: 24 }, (_, i) => posed(id, (take.length * i) / 24))
+		expect(samples.every(({ values }) => values.every(Number.isFinite))).toBe(true)
+		expect(Math.abs(Math.min(...samples.map(({ floor }) => floor))), id).toBeLessThan(4)
+		const [end, start] = [posed(id, take.length - 1e-6).values, posed(id).values]
+		expect(Math.max(...end.map((v, i) => Math.abs(v - start[i]!))), id).toBeLessThan(3)
+	}
+})
+
+const curve = (attribute: string, path: string, type: number, keys: [number, number][]) => `  - serializedVersion: 2
+    curve:
+      serializedVersion: 2
+      m_Curve:
+${keys
+	.map(
+		([time, value]) => `      - serializedVersion: 3
+        time: ${time}
+        value: ${value}
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+`,
+	)
+	.join("")}      m_PreInfinity: 2
+    attribute: ${attribute}
+    path: ${path}
+    classID: ${type}
+    script: {fileID: 0}
+`
+const anim = (...curves: string[]) =>
+	`%YAML 1.1\n--- !u!74 &7400000\nAnimationClip:\n  m_FloatCurves:\n${curves.join("")}  m_PPtrCurves: []\n  m_EditorCurves:\n${curves.join("")}`
+
+it("アニメーションから表情と表示の切り替えを読む", () => {
+	const clip = parseClip(
+		"a.anim",
+		anim(
+			curve('"blendShape.\\u7B11\\u9854"', "Body", 137, [
+				[0, 0],
+				[1, 100],
+			]),
+			curve("m_IsActive", "Costume/Hat", 1, [
+				[0, 1],
+				[1, 1],
+			]),
+			curve("material._Hue", "Body", 137, [[0, 1]]),
+		),
+	)
+	expect(clip).toEqual({
+		path: "a.anim",
+		length: 1,
+		curves: [
+			{ target: "shape", name: "笑顔", path: "Body", keys: [0, 0, 0, 0, 1, 100, 0, 0] },
+			{ target: "object", name: "", path: "Costume/Hat", keys: [0, 1, 0, 0] },
+		],
+	})
+	const { keys } = clip!.curves[0]!
+	expect([-1, 0, 0.5, 1, 2].map((time) => valueAt(keys, time))).toEqual([0, 0, 50, 100, 100])
+	expect(valueAt([0, 0, null, null, 1, 1, null, null], 0.9)).toBe(0)
+	expect(parseClip("b.anim", anim(curve("RootT.x", "", 95, [[0, 1]])))).toBeNull()
+})
+
+it("prefab に合うアニメーションだけを選び、部品に反映する", async () => {
+	const path = "Assets/A/A.prefab"
+	const named = (body: string, names: string[]) =>
+		names.reduce(
+			(text, name) => text.replace("GameObject:\n  m_IsActive", `GameObject:\n  m_Name: ${name}\n  m_IsActive`),
+			body,
+		)
+	const root =
+		"--- !u!1 &10\nGameObject:\n  m_Name: Costume\n  m_IsActive: 1\n--- !u!4 &11\nTransform:\n  m_GameObject: {fileID: 10}\n  m_Father: {fileID: 0}\n"
+	const parts = part(1000, "Body", { father: 11 }) + part(2000, "Hat", { father: 11, active: 0 })
+	const result = await prefab(
+		{
+			[path]: yaml(root + named(parts, ["Body", "Hat"])),
+			"Assets/A/hat.anim": anim(
+				curve("m_IsActive", "Costume/Hat", 1, [[0, 1]]),
+				curve("m_Enabled", "Body", 137, [[0, 0]]),
+			),
+			"Assets/A/other.anim": anim(curve("m_IsActive", "Shoes", 1, [[0, 1]])),
+		},
+		path,
+	)
+	expect(result.shown).toEqual([true, false])
+	expect(result.clips).toEqual([{ path: "Assets/A/hat.anim", shown: [false, true], weights: [[], []] }])
+})
+
+it("シェイプキーの初期値と、アニメーションの値を反映する", async () => {
+	const path = "Assets/A/A.prefab"
+	const body = yaml(part(1000, "Body", { materials: [RED] })).replace("GameObject:", "GameObject:\n  m_Name: Body")
+	const result = await prefab(
+		{
+			[path]: body.replace("  m_Mesh:", "  m_BlendShapeWeights:\n  - 30\n  m_Mesh:"),
+			"Assets/A/smile.anim": anim(curve("blendShape.smile", "Body", 137, [[0, 100]])),
+		},
+		path,
+		figure(),
+	)
+	expect(result.weights).toEqual([[30]])
+	expect(result.clips.map(({ weights }) => weights)).toEqual([[[100]]])
+})
+
+it("細工された prefab とアニメーションでも、短時間で読み終える", () => {
+	const many = (text: string) => text.repeat(20_000)
+	const source = `  m_SourcePrefab: ${ref("1", MODEL)}\n`
+	const isModel = (guid: string) => guid === guidOf(MODEL)
+	const started = performance.now()
+	for (const body of [
+		many("    - target: {fileID: 1}\n      propertyPath: m_Name\n      value: a\n"),
+		many("{fileID: 1 "),
+		many("\n"),
+		many("  m_Materials:\n  - {"),
+	])
+		for (const type of [1001, 137])
+			readPrefab("root", () => `--- !u!${type} &5\nObject:\n${source}${body}`, isModel)
+	parseClip("a.anim", anim(`  - curve:\n${many("\n")}${curve("m_IsActive", "a", 1, [[0, 1]])}`))
+	parseMaterial("a", many("\n"))
+	expect(performance.now() - started).toBeLessThan(3000)
 })

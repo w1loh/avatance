@@ -53,9 +53,7 @@ const actions = computed(() => {
 				:key="need.name"
 				:text="`${need.name} ${need.range} が必要です。VCC・ALCOM で追加してください。`"
 				><p class="problem">
-					{{ need.label }} {{ need.range }} が必要（{{
-						need.version ? `導入済み ${need.version}` : "未導入"
-					}}）
+					{{ needText(need) }}
 				</p></UTooltip
 			>
 			<template v-if="item.duplicate">

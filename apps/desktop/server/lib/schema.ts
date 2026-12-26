@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto"
 import type { DatabaseSync } from "node:sqlite"
-import { AVATARS } from "@avatance/shared"
+import { AVATARS, avatarKey, findAvatar } from "@avatance/shared"
 import { type AvatarScope, DEFAULT_AVATAR_SCOPE, FAVORITES } from "../../shared/types"
 import { dropRevisionTriggers, syncRevisionTriggers } from "./revisions"
 
@@ -300,4 +300,27 @@ export function addHidden(db: DatabaseSync): void {
 	dropRevisionTriggers(db)
 	db.exec("ALTER TABLE products ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
 	syncRevisionTriggers(db)
+}
+
+const ADDED_AVATARS = new Set(["りとり", "コトカ", "連翹", "セレスト", "ネモフィラ", "Azure", "シュティーアー"])
+
+export function addAvatars(db: DatabaseSync): void {
+	const known = db
+		.prepare("SELECT id, name, aliases FROM avatars")
+		.all()
+		.map((a) => ({
+			id: a.id as string,
+			name: a.name as string,
+			aliases: JSON.parse(a.aliases as string) as string[],
+		}))
+	const keys = new Set(known.flatMap(({ name, aliases }) => [name, ...aliases].map(avatarKey)))
+	const insert = db.prepare("INSERT INTO avatars (id, name, aliases, position) VALUES (?, ?, ?, ?)")
+	const update = db.prepare("UPDATE avatars SET aliases = ? WHERE id = ?")
+	for (const [i, { name, aliases }] of AVATARS.entries()) {
+		if (!ADDED_AVATARS.has(name)) continue
+		const same = [name, ...aliases].map((text) => findAvatar(text, known)).find(Boolean)
+		const fresh = (same ? [name, ...aliases] : aliases).filter((text) => !keys.has(avatarKey(text)))
+		if (!same) insert.run(randomBytes(8).toString("hex"), name, JSON.stringify(fresh), i + 100)
+		else if (fresh.length) update.run(JSON.stringify([...same.aliases, ...fresh]), same.id)
+	}
 }

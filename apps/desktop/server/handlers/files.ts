@@ -3,7 +3,7 @@ import { rm, stat } from "node:fs/promises"
 import type { Readable } from "node:stream"
 import type { H3Event } from "h3"
 import { z } from "zod"
-import { OPENABLE } from "../../shared/types"
+import { extensionOf, IMAGE_TYPES, OPENABLE } from "../../shared/types"
 import { ZipReader } from "../lib/archive"
 import { UserError } from "../lib/errors"
 import { copyOut, decodeText, safeName } from "../lib/extract"
@@ -12,6 +12,7 @@ import {
 	lookTexture,
 	modelFile,
 	modelLook,
+	prefabLook,
 	packagedFile,
 	placeFile,
 	unityEntries,
@@ -44,7 +45,7 @@ export default (route: Route) => {
 			.object({ path: z.string().optional(), view: z.string().optional() })
 			.parse(getQuery(event))
 		const name = safeName(path || file.name)
-		const image = IMAGE_TYPES[name.slice(name.lastIndexOf(".") + 1).toLowerCase()]
+		const image = IMAGE_TYPES[extensionOf(name)]
 		if (view && !image) throw new UserError("表示に対応していない形式です。")
 		const reply = (size: number, stream: Readable) => {
 			if (view && size > MAX_VIEW) throw new UserError(TOO_LARGE)
@@ -80,13 +81,14 @@ export default (route: Route) => {
 		}
 	})
 	route("get", "/files/:hash/model/look", (event) => modelLook(...modelQuery(event)))
+	route("get", "/files/:hash/prefab", (event) => prefabLook(...modelQuery(event)))
 	route("get", "/model/looks/:look/:index", async (event) => {
 		const file = lookTexture(
 			z.uuid().parse(getRouterParam(event, "look")),
 			z.coerce.number().int().min(0).max(63).parse(getRouterParam(event, "index")),
 		)
 		const { size } = await stat(file)
-		return sendSized(event, createReadStream(file), size, IMAGE_TYPES[file.slice(file.lastIndexOf(".") + 1)])
+		return sendSized(event, createReadStream(file), size, IMAGE_TYPES[extensionOf(file)])
 	})
 	route("post", "/files/:hash/open", async (event) => {
 		const {

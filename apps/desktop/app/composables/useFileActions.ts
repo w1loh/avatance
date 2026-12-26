@@ -18,7 +18,7 @@ export function useFileActions(
 		const importable = !node.nested && IMPORTABLE.test(node.name)
 		const save = () => {
 			const link = document.createElement("a")
-			link.href = `/api/files/${node.file.hash}/raw?path=${encodeURIComponent(node.path)}`
+			link.href = rawUrl(node.file.hash, node.path)
 			link.download = ""
 			link.click()
 		}

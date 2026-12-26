@@ -5,6 +5,7 @@ export type View =
 	| "inbox"
 	| "check"
 	| "projects"
+	| "fitting"
 	| "set"
 	| "trash"
 	| "indexes"
@@ -50,4 +51,4 @@ export interface ReleaseRow {
 	entries: string[]
 }
 export type Outcome<T> = { ok: true; value: T } | { ok: false; value?: undefined }
-export type Tone = "ok" | "warn" | "muted"
+export type Tone = "ok" | "warn" | "info" | "muted"

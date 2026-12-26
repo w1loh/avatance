@@ -54,6 +54,9 @@ const links: { to: keyof typeof LINKS; name: string; label: string; icon: string
 					<p>
 						ライセンス:<UButton variant="link" class="px-1" @click="openLink('mit')">MIT License</UButton>
 					</p>
+					<p class="note">
+						モデルの動きに Quaternius の「Universal Animation Library」（CC0）を使用しています。
+					</p>
 					<div class="row">
 						<UButton v-for="l in sites" :key="l.to" :icon="l.icon" @click="openLink(l.to)">{{
 							l.label

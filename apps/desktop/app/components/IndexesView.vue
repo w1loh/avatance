@@ -87,11 +87,13 @@ async function choose(files: File[]) {
 							<ProductCell :product="product(index.productId)" :name="index.name" :note="index.packageId"
 								><button type="button" class="row-name">{{ index.name }}</button></ProductCell
 							>
-							<p v-if="index.error" class="problem">{{ index.error }}</p>
+							<p v-if="index.error" class="problem whitespace-normal">{{ index.error }}</p>
 						</td>
 						<td>
 							{{ index.releases.find((r) => !r.removed)?.version ?? "配布終了" }}
-							<p v-if="index.releases[0]?.blocked" class="problem">{{ index.releases[0].blocked }}</p>
+							<p v-if="index.releases[0]?.blocked" class="problem whitespace-normal">
+								{{ index.releases[0].blocked }}
+							</p>
 						</td>
 						<td>{{ host(index.url) }}</td>
 						<td class="date">{{ formatDate(index.fetchedAt) }}</td>

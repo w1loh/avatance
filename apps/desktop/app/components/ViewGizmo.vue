@@ -3,12 +3,7 @@ import { chain, turn } from "~/utils/matrix"
 import { RIGHT_ANGLE } from "~/utils/viewer"
 
 const emit = defineEmits<{ look: [yaw: number, pitch: number] }>()
-const angle = shallowRef({ yaw: 0, pitch: 0 })
-defineExpose({
-	orient(yaw: number, pitch: number) {
-		if (angle.value.yaw !== yaw || angle.value.pitch !== pitch) angle.value = { yaw, pitch }
-	},
-})
+const { angle } = defineProps<{ angle: { yaw: number; pitch: number } }>()
 const AXES = [
 	{ axis: 0, sign: 1, label: "X", name: "左側面", yaw: -RIGHT_ANGLE, pitch: 0 },
 	{ axis: 0, sign: -1, label: "", name: "右側面", yaw: RIGHT_ANGLE, pitch: 0 },
@@ -20,7 +15,7 @@ const AXES = [
 const RADIUS = 30
 
 const points = computed(() => {
-	const r = chain(turn(angle.value.pitch, 1, 2), turn(angle.value.yaw, 2, 0))
+	const r = chain(turn(angle.pitch, 1, 2), turn(angle.yaw, 2, 0))
 	return AXES.map((a) => ({
 		...a,
 		x: r[a.axis * 4]! * a.sign * RADIUS,

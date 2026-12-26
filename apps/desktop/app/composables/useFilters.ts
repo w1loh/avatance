@@ -71,6 +71,17 @@ const categories = computed(() => state.value?.categories ?? [])
 const avatars = computed(() => state.value?.avatars ?? [])
 const indexes = computed(() => state.value?.indexes ?? [])
 const categoryNames = computed(() => new Map(categories.value.map((c) => [c.id, c.name])))
+const ownAvatars = computed(() => {
+	const owned = new Map<string, string[]>()
+	for (const { name, productId } of avatars.value)
+		if (productId) owned.set(productId, [...(owned.get(productId) ?? []), name])
+	return owned
+})
+const wearing = (p: ProductSummary) => [...new Set([...(ownAvatars.value.get(p.id) ?? []), ...p.avatars])]
+const leads = computed(
+	() => new Set(avatars.value.filter((a) => filters.avatars.includes(a.name)).map((a) => a.productId)),
+)
+const isLead = (p: ProductSummary) => leads.value.has(p.id)
 const avatarAliases = computed(() => new Map(avatars.value.map((a) => [a.name, a.aliases])))
 
 const indexStates = computed(() => {
@@ -88,7 +99,7 @@ const texts = computed(
 				const fields = {
 					name: [p.name],
 					shop: [p.shop],
-					avatar: p.avatars.flatMap((a) => [a, ...(avatarAliases.value.get(a) ?? [])]),
+					avatar: wearing(p).flatMap((a) => [a, ...(avatarAliases.value.get(a) ?? [])]),
 					tag: [...p.tags, ...p.sourceTags, categoryNames.value.get(p.categoryId ?? "") ?? ""],
 					file: p.files,
 					note: [p.note],
@@ -102,7 +113,7 @@ const texts = computed(
 )
 
 function values(p: ProductSummary, facet: Facet): string[] {
-	if (facet === "avatars") return p.avatars
+	if (facet === "avatars") return wearing(p)
 	if (facet === "tags") return p.tags
 	if (facet === "shops") return p.shop ? [p.shop] : []
 	if (facet === "licenses") return p.licenses
@@ -180,6 +191,7 @@ export function useFilters() {
 		scope,
 		query,
 		values,
+		isLead,
 		matches,
 		needUsage,
 		indexStates,

@@ -105,6 +105,9 @@ describe("対応アバターの検出", () => {
 		["Hayakawa_Aoi", ["早川葵"]],
 		["マヌカ_U_v1", ["マヌカ"]],
 		["U用", ["U"]],
+		["rengyo(lilToon)_v1.9", ["連翹"]],
+		["Glint_Eye [Stier/シュティーア]", ["シュティーアー"]],
+		["セレスティア用", ["セレスティア"]],
 	])("%s", (text, names) => {
 		expect(detectAvatars([text])).toEqual(names)
 	})

@@ -1,5 +1,5 @@
 import { compareVersions, type Placement, satisfies } from "@avatance/shared"
-import { packageLabel, type ProjectItem, type Release } from "../../../shared/types"
+import { packageLabel, type PackageNeed, type ProjectItem, type Release } from "../../../shared/types"
 import type { Library } from "../library"
 import { AVAILABLE_INDEX, highest, latestRelease, releaseLabel } from "../library/rules"
 import type { Scan } from "./judge"
@@ -54,7 +54,7 @@ export class ItemBuilder {
 		return top ? { version: top.version, placement: top.placement, alcom: !!top.alcom } : null
 	}
 
-	private needs(packageId: string, releaseId: string | undefined, installed: Map<string, string>) {
+	needs(packageId: string, releaseId: string | undefined, installed: Map<string, string>): PackageNeed[] {
 		if (!releaseId) return []
 		const own = this.packageRow("p.id = ?", packageId)
 		const deps: Record<string, string> = own

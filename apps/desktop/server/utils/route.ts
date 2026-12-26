@@ -11,14 +11,6 @@ export type Route = (
 ) => void
 
 export const Name = z.string().trim().min(1, "名前を入力してください。").max(200)
-export const IMAGE_TYPES: Record<string, string> = {
-	png: "image/png",
-	jpg: "image/jpeg",
-	jpeg: "image/jpeg",
-	webp: "image/webp",
-	gif: "image/gif",
-	bmp: "image/bmp",
-}
 export const param = (event: H3Event, name = "id"): string =>
 	(name === "hash" ? Sha256 : name === "itemId" ? BoothId : Id).parse(getRouterParam(event, name))
 export const progressAfter = (event: H3Event): number =>

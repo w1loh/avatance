@@ -1,111 +1,168 @@
-const vertices = []
-const faces = []
+import { createHash } from "node:crypto"
+import { unityId } from "../../app/utils/prefab.ts"
+import { fbx, mesh } from "./fbx.mjs"
 
-function tube(a, b, ra, rb, segments = 16, rings = 6, caps = true) {
-	const axis = b.map((v, i) => v - a[i])
-	const length = Math.hypot(...axis)
-	const w = axis.map((v) => v / length)
-	const helper = Math.abs(w[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]
-	const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]]
-	const norm = (p) => p.map((v) => v / Math.hypot(...p))
-	const u = norm(cross(w, helper))
-	const v = cross(w, u)
-	const base = vertices.length / 3
-	for (let r = 0; r <= rings; r++) {
-		const t = r / rings
-		const radius = ra + (rb - ra) * t
-		for (let s = 0; s < segments; s++) {
-			const angle = (s / segments) * Math.PI * 2
-			const [c, n] = [Math.cos(angle) * radius, Math.sin(angle) * radius]
-			vertices.push(...a.map((p, i) => p + axis[i] * t + u[i] * c + v[i] * n))
-		}
-	}
-	for (let r = 0; r < rings; r++)
-		for (let s = 0; s < segments; s++) {
-			const i = base + r * segments
-			const next = (s + 1) % segments
-			faces.push([i + s, i + next, i + segments + next, i + segments + s])
-		}
-	if (caps) {
-		faces.push([...Array(segments).keys()].map((s) => base + s).reverse())
-		faces.push([...Array(segments).keys()].map((s) => base + rings * segments + s))
+export const guidOf = (text) => createHash("md5").update(text).digest("hex")
+
+const SIDES = [
+	["L", 1],
+	["R", -1],
+]
+const torso = (m, grow, hem, flare) => {
+	m.tube("Spine", [0, 92, 0], [0, 112, 0], 11.5 + grow, 12.5 + grow, { depth: 0.8 })
+	m.tube("Chest", [0, 111, 0], [0, 129, 0], 12.5 + grow, 14 + grow, { depth: 0.8 })
+	m.tube("Hips", [0, hem, 0], [0, 94, 0], flare, 11.5 + grow, { depth: 0.85, caps: false })
+}
+const sleeves = (m, grow, end) => {
+	for (const [side, x] of SIDES) {
+		m.ball(`Upper Arm.${side}`, [x * 17, 126, 0], 4.6 + grow)
+		m.tube(`Upper Arm.${side}`, [x * 17, 126, 0], [x * Math.min(end, 45), 126, 0], 4.2 + grow, 3.8 + grow)
+		if (end > 45) m.tube(`Lower Arm.${side}`, [x * 44, 126, 0], [x * end, 126, 0], 3.8 + grow, 3.4 + grow * 1.6)
 	}
 }
+const chain = (m, bone, points, radius) =>
+	points.slice(1).forEach((to, i) => m.tube(bone, points[i], to, radius, radius, { segments: 8, rings: 1 }))
+const arc = (count, from, to, at) => Array.from({ length: count + 1 }, (_, i) => at(from + ((to - from) * i) / count))
 
-function ball([x, y, z], radius, segments = 20, rings = 12) {
-	const base = vertices.length / 3
-	vertices.push(x, y + radius, z)
-	for (let r = 1; r < rings; r++) {
-		const phi = (r / rings) * Math.PI
-		for (let s = 0; s < segments; s++) {
-			const theta = (s / segments) * Math.PI * 2
-			vertices.push(
-				x + Math.sin(phi) * Math.cos(theta) * radius,
-				y + Math.cos(phi) * radius,
-				z + Math.sin(phi) * Math.sin(theta) * radius,
-			)
-		}
-	}
-	vertices.push(x, y - radius, z)
-	const bottom = base + 1 + (rings - 1) * segments
-	for (let s = 0; s < segments; s++) {
-		const next = (s + 1) % segments
-		faces.push([base, base + 1 + next, base + 1 + s])
-		faces.push([bottom, bottom - segments + s, bottom - segments + next])
-	}
-	for (let r = 0; r < rings - 2; r++)
-		for (let s = 0; s < segments; s++) {
-			const i = base + 1 + r * segments
-			const next = (s + 1) % segments
-			faces.push([i + s, i + next, i + segments + next, i + segments + s])
-		}
+const SKIN = [0.93, 0.8, 0.73]
+const body = {
+	Body: [
+		SKIN,
+		(m) => {
+			m.ball("Head", [0, 146, 0], 11)
+			m.tube("Neck", [0, 127, 0], [0, 137, 0], 4, 4)
+			m.tube("Spine", [0, 92, 0], [0, 112, 0], 11, 12, { depth: 0.8 })
+			m.tube("Chest", [0, 111, 0], [0, 128, 0], 12, 13.5, { depth: 0.8 })
+			m.ball("Hips", [0, 90, 0], 12, { depth: 0.85 })
+			for (const [side, x] of SIDES) {
+				m.ball(`Upper Arm.${side}`, [x * 17, 126, 0], 4.5)
+				m.tube(`Upper Arm.${side}`, [x * 17, 126, 0], [x * 44, 126, 0], 4, 3.4)
+				m.ball(`Lower Arm.${side}`, [x * 44, 126, 0], 3.4)
+				m.tube(`Lower Arm.${side}`, [x * 44, 126, 0], [x * 69, 126, 0], 3.4, 2.6)
+				m.ball(`Hand.${side}`, [x * 73, 126, 0], 3.8)
+				m.tube(`Upper Leg.${side}`, [x * 8, 88, 0], [x * 8, 48, 0], 6.4, 4.7)
+				m.ball(`Lower Leg.${side}`, [x * 8, 48, 0], 4.7)
+				m.tube(`Lower Leg.${side}`, [x * 8, 48, 0], [x * 8, 6, 0], 4.6, 3.4)
+				m.tube(`Foot.${side}`, [x * 8, 4, -3], [x * 8, 3, 11], 4, 3.2)
+			}
+		},
+	],
+	Wear: [[0.94, 0.94, 0.95], (m) => torso(m, 0.8, 76, 14)],
 }
+const hair = (m) => m.ball("Head", [0, 148.5, -2.2], 11.8)
 
-ball([0, 146, 0], 11)
-tube([0, 128, 0], [0, 134, 0], 4, 4, 12, 2)
-tube([0, 92, 0], [0, 128, 0], 12, 15, 20, 8)
-tube([0, 70, 0], [0, 94, 0], 26, 12, 24, 5, false)
-for (const side of [-1, 1]) {
-	ball([side * 17, 126, 0], 4.5, 12, 8)
-	tube([side * 18, 126, 0], [side * 46, 126, 0], 4, 3.4, 12, 6)
-	tube([side * 46, 126, 0], [side * 70, 126, 0], 3.4, 2.6, 12, 6)
-	ball([side * 74, 126, 0], 3.6, 12, 8)
-	tube([side * 8, 50, 0], [side * 8, 90, 0], 4.6, 6.4, 14, 6)
-	tube([side * 8, 6, 0], [side * 8, 50, 0], 3.4, 4.6, 14, 6)
-	tube([side * 8, 0, -2], [side * 8, 0, 12], 4, 3.4, 12, 3)
+const SHAPES = {
+	アバターA: () => body,
+	アバターB: () => body,
+	アバターC: () => body,
+	セーラー服セット: (main) => ({
+		Dress: [main, (m) => (torso(m, 2, 58, 26), sleeves(m, 1.2, 40))],
+		Collar: [
+			[0.95, 0.96, 0.98],
+			(m) => {
+				m.tube("Chest", [0, 122, 0], [0, 131, 0], 17, 7, { depth: 0.85, caps: false })
+				m.ball("Chest", [0, 119, 14], 2.6)
+			},
+		],
+	}),
+	ロングコート: (main) => ({ Coat: [main, (m) => (torso(m, 2.6, 34, 25), sleeves(m, 1.6, 68))] }),
+	夏祭りの浴衣: (main) => ({
+		Yukata: [main, (m) => (torso(m, 2, 9, 17), sleeves(m, 2.2, 66))],
+		Obi: [
+			[0.86, 0.66, 0.32],
+			(m) => m.tube("Spine", [0, 97, 0], [0, 111, 0], 15.4, 15.6, { depth: 0.82, caps: false }),
+		],
+	}),
+	ツインテール: (main) => ({
+		Hair: [
+			main,
+			(m) => {
+				hair(m)
+				for (const [, x] of SIDES) {
+					m.ball("Head", [x * 13, 152, -4], 3.6)
+					m.tube("Head", [x * 14, 152, -4], [x * 22, 132, -7], 3.4, 5)
+					m.tube("Head", [x * 22, 132, -7], [x * 24, 102, -9], 5, 1)
+				}
+			},
+		],
+	}),
+	ショートボブ: (main) => ({
+		Hair: [
+			main,
+			(m) => (hair(m), m.tube("Head", [0, 134, -4], [0, 149, -3], 11, 12, { depth: 0.85, caps: false })),
+		],
+	}),
+	編み上げブーツ: (main) => ({
+		Boots: [
+			main,
+			(m) => {
+				for (const [side, x] of SIDES) {
+					m.tube(`Lower Leg.${side}`, [x * 8, 5, 0], [x * 8, 34, 0], 4.8, 5.6)
+					m.tube(`Foot.${side}`, [x * 8, 4.4, -4], [x * 8, 3.6, 13], 5, 4.2)
+				}
+			},
+		],
+	}),
+	丸眼鏡: (main) => ({
+		Glasses: [
+			main,
+			(m) => {
+				for (const [, x] of SIDES)
+					chain(
+						m,
+						"Head",
+						arc(20, 0, Math.PI * 2, (t) => [x * 4.8 + Math.cos(t) * 3.7, 146 + Math.sin(t) * 3.7, 11.4]),
+						0.5,
+					)
+				chain(
+					m,
+					"Head",
+					[
+						[-1.1, 146.5, 11.4],
+						[1.1, 146.5, 11.4],
+					],
+					0.5,
+				)
+			},
+		],
+	}),
+	猫耳ヘッドホン: (main) => ({
+		Headphones: [
+			main,
+			(m) => {
+				chain(
+					m,
+					"Head",
+					arc(20, 0, Math.PI, (t) => [Math.cos(t) * 13, 147 + Math.sin(t) * 14, 0]),
+					1.1,
+				)
+				for (const [, x] of SIDES) {
+					m.ball("Head", [x * 12.4, 146, 0], 4.4)
+					m.tube("Head", [x * 7.5, 157, 0], [x * 9.5, 167, 0], 3.8, 0.3)
+				}
+			},
+		],
+	}),
+	革の肩掛け鞄: (main) => ({
+		Bag: [
+			main,
+			(m) => {
+				m.tube("Hips", [20, 76, 3], [20, 90, 3], 8, 7.4, { depth: 0.55 })
+				for (const z of [-13, 13]) m.tube("Chest", [-11, 129, z * 0.7], [18, 89, z], 0.9, 0.9)
+			},
+		],
+	}),
+	魔法の杖: (main) => ({
+		Wand: [
+			main,
+			(m) => (m.tube("Hand.R", [-73, 90, 0], [-73, 150, 0], 0.9, 0.9), m.ball("Hand.R", [-73, 154, 0], 5)),
+		],
+	}),
+	肌テクスチャ: () => null,
 }
+const plain = (main) => ({ Dress: [main, (m) => torso(m, 2, 58, 26)] })
 
-const indices = faces.flatMap((face) => face.map((v, i) => (i === face.length - 1 ? ~v : v)))
-const round = (v) => Math.round(v * 1000) / 1000
-
-export const figure = `; FBX 7.4.0 project file
-GlobalSettings:  {
-	Properties70:  {
-		P: "UpAxis", "int", "Integer", "",1
-	}
-}
-Objects:  {
-	Geometry: 10, "Geometry::Figure", "Mesh" {
-		Vertices: *${vertices.length} {
-			a: ${vertices.map(round).join(",")}
-		}
-		PolygonVertexIndex: *${indices.length} {
-			a: ${indices.join(",")}
-		}
-	}
-	Model: 20, "Model::Figure", "Mesh" {
-	}
-	Material: 30, "Material::Main", "" {
-	}
-}
-Connections:  {
-	C: "OO",10,20
-	C: "OO",20,0
-	C: "OO",30,20
-}
-`
-
-export const material = (r, g, b) => `%YAML 1.1
+const material = ([r, g, b], mark) => `%YAML 1.1
 --- !u!21 &2100000
 Material:
   m_Name: Main
@@ -114,4 +171,48 @@ Material:
     - _Cutoff: 0.5
     m_Colors:
     - _Color: {r: ${r}, g: ${g}, b: ${b}, a: 1}
+# ${mark}
 `
+const looks = (name, main) => Object.entries((SHAPES[name] ?? plain)(main) ?? {})
+const paintName = (i) => (i ? "Sub" : "Main")
+const paint = (name, i) => `Assets/${name}/Material/${paintName(i)}.mat`
+
+const prefab = (name, version) =>
+	`%YAML 1.1\n${looks(name)
+		.map(([part], i) => {
+			const id = (k) => 1000 * (i + 1) + k
+			const file = (fileId, path) => `{fileID: ${fileId}, guid: ${guidOf(path)}, type: 3}`
+			return `--- !u!1 &${id(0)}
+GameObject:
+  m_Name: ${part}
+  m_IsActive: 1
+--- !u!4 &${id(1)}
+Transform:
+  m_GameObject: {fileID: ${id(0)}}
+  m_Father: {fileID: 0}
+--- !u!137 &${id(2)}
+SkinnedMeshRenderer:
+  m_GameObject: {fileID: ${id(0)}}
+  m_Enabled: 1
+  m_Materials:
+  - ${file(2100000, paint(name, i))}
+  m_Mesh: ${file(unityId("Mesh", part), `Assets/${name}/Model.fbx`)}
+`
+		})
+		.join("")}# ${version}\n`
+
+export function assets(name, version, color = "#a8bddb") {
+	const main = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255)
+	const parts = looks(name, main)
+	if (!parts.length) return { [paint(name, 0)]: material(main, name + version) }
+	const shapes = parts.map(([part, [, draw]], i) => {
+		const m = mesh()
+		draw(m)
+		return { name: part, paint: paintName(i), ...m }
+	})
+	return {
+		[`Assets/${name}/Model.fbx`]: fbx(shapes) + `; ${name}${version}\n`,
+		[`Assets/${name}/Prefab/${name}.prefab`]: prefab(name, version),
+		...Object.fromEntries(parts.map(([, [color]], i) => [paint(name, i), material(color, name + version)])),
+	}
+}

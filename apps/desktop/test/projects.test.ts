@@ -21,8 +21,18 @@ const found = (name: string, body: string) => ({ guid: name, path: `X/${name}`, 
 
 it("内容の一致が最も多いバージョンを選ぶ", () => {
 	const candidates = [
-		{ releaseId: "r1", packageId: "p", assets: [asset("a.png", "1"), asset("b.fbx", "1"), asset("c.mat", "1")] },
-		{ releaseId: "r2", packageId: "p", assets: [asset("a.png", "2"), asset("b.fbx", "1"), asset("c.mat", "2")] },
+		{
+			releaseId: "r1",
+			packageId: "p",
+			productId: "p",
+			assets: [asset("a.png", "1"), asset("b.fbx", "1"), asset("c.mat", "1")],
+		},
+		{
+			releaseId: "r2",
+			packageId: "p",
+			productId: "p",
+			assets: [asset("a.png", "2"), asset("b.fbx", "1"), asset("c.mat", "2")],
+		},
 	]
 	expect(judge(candidates, [found("a.png", "1"), found("b.fbx", "1"), found("c.mat", "2")]).items).toMatchObject([
 		{
@@ -50,17 +60,64 @@ it("unitypackage ごとに導入の有無を判定する", () => {
 		asset(`${entry}2.png`, "1", entry),
 	])
 	const { items } = judge(
-		[{ releaseId: "r", packageId: "p", assets }],
+		[{ releaseId: "r", packageId: "p", productId: "p", assets }],
 		[found("乙1.png", "1"), found("乙2.png", "1")],
 	)
 	expect(items).toMatchObject([{ state: "installed", entries: ["乙"], present: 2, total: 2 }])
 })
 
+it("同じ商品のバリエーションは、固有の素材があるものだけを示す", () => {
+	const variant = (id: string, own: string[]) => ({
+		releaseId: id,
+		packageId: id,
+		productId: "d",
+		assets: ["a", "b", "c", ...own].map((name) => asset(name, "1")),
+	})
+	const candidates = [variant("甲", ["甲1"]), variant("乙", ["乙1"]), variant("丙", ["丙1"])]
+	const common = ["a", "b", "c"].map((name) => found(name, "1"))
+	const ids = (list: ReturnType<typeof judge>) => list.items.map((i) => i.packageId)
+
+	const one = judge(candidates, [...common, found("乙1", "edited")])
+	expect(ids(one)).toEqual(["乙"])
+	expect([...one.files.keys()]).toEqual(["乙"])
+	expect(one.shared).toBe(0)
+	expect(ids(judge(candidates, [...common, found("甲1", "1"), found("丙1", "1")]))).toEqual(["甲", "丙"])
+	expect(ids(judge(candidates, common))).toEqual(["甲", "乙", "丙"])
+	expect(
+		ids(
+			judge(
+				candidates.map((c) => ({ ...c, productId: c.packageId })),
+				[...common, found("乙1", "1")],
+			),
+		),
+	).toEqual(["甲", "乙", "丙"])
+})
+
+it("素材の識別番号が同じバリエーションは、内容の一致で区別する", () => {
+	const candidates = ["1", "2"].map((body) => ({
+		releaseId: body,
+		packageId: body,
+		productId: "d",
+		assets: [asset("a.png", "0"), asset("b.fbx", body)],
+	}))
+	expect(judge(candidates, [found("a.png", "0"), found("b.fbx", "2")]).items).toMatchObject([
+		{ packageId: "2", changed: 0 },
+	])
+})
+
+it("1つの商品にあるアバター別の unitypackage は、固有の素材があるものだけを示す", () => {
+	const assets = ["甲", "乙"].flatMap((entry) => ["a", "b", `${entry}1`].map((name) => asset(name, "1", entry)))
+	const candidates = [{ releaseId: "r", packageId: "p", productId: "p", assets }]
+	expect(judge(candidates, [found("a", "1"), found("b", "1"), found("乙1", "1")]).items).toMatchObject([
+		{ entries: ["乙"], present: 3, total: 3 },
+	])
+})
+
 it("少数の一致と共通の素材を区別する", () => {
 	const assets = ["a", "b", "c", "d", "e"].map((name) => asset(name, "1"))
 	const candidates = [
-		{ releaseId: "r", packageId: "p", assets },
-		{ releaseId: "s", packageId: "q", assets: [asset("a", "1")] },
+		{ releaseId: "r", packageId: "p", productId: "p", assets },
+		{ releaseId: "s", packageId: "q", productId: "q", assets: [asset("a", "1")] },
 	]
 	expect(judge(candidates, [found("a", "1")])).toMatchObject({
 		items: [{ packageId: "q", state: "installed" }],
@@ -668,6 +725,14 @@ it("フィンガープリントからは中身を持たない値を判定でき�
 	expect(misses.length).toBeLessThan(20)
 })
 
+it("フィンガープリントの形式は配布済みのものと同じ", () => {
+	const assets = [
+		{ guid: "a".repeat(32), sha256: sha256("1") },
+		{ guid: "b".repeat(32), sha256: sha256("2") },
+	]
+	expect(buildFingerprint("com.shop.outfit", assets)).toEqual({ count: 2, hashes: 8, data: "RikngpHg7lg=" })
+})
+
 it("Assets の商品に必要なパッケージの不足を示す", async () => {
 	const root = join(dir, "p")
 	settings([root])
@@ -693,6 +758,37 @@ it("Assets の商品に必要なパッケージの不足を示す", async () => 
 		{ name: "jp.example.shader", label: "jp.example.shader", range: ">=1.7.0", version: "1.6.0" },
 		{ name: "com.example.base", label: "com.example.base", range: "1.x", version: null },
 	])
+})
+
+it("導入前に、必要なパッケージの不足と導入済みのバリエーションを示す", async () => {
+	const root = join(dir, "p")
+	settings([root])
+	const deps = { "jp.example.shader": ">=1.7.0" }
+	const files = (own: string) => ({ "Assets/S/a.png": "1", "Assets/S/b.fbx": own, [`Assets/S/${own}.prefab`]: own })
+	const first = await register("衣装", "1.0.0", files("甲"), { product: { name: "衣装" }, packageName: "甲用", deps })
+	const variant = { productId: first.productId, packageName: "乙用", deps }
+	const second = await register("衣装", "1.0.0", files("乙"), variant)
+	const id = projectId(root)
+	const refs = [first, second].map((p) => ({ releaseId: p.releases[0]!.id }))
+	const needs = [{ name: "jp.example.shader", label: "jp.example.shader", range: ">=1.7.0", version: null }]
+	expect(await projects.check(id, refs)).toEqual({ needs, variants: [] })
+
+	for (const [path, body] of Object.entries(files("甲"))) write(`p/${path}`, body)
+	for (const path of Object.keys(files("甲")))
+		write(`p/${path}.meta`, `fileFormatVersion: 2\nguid: ${guidOf(path)}\n`)
+	write("p/Packages/vpm-manifest.json", JSON.stringify({ locked: { "jp.example.shader": { version: "1.7.0" } } }))
+	await projects.start(id)
+	expect(await projects.check(id, refs.slice(1))).toEqual({ needs: [], variants: ["甲用"] })
+	expect(await projects.check(id, refs.slice(0, 1))).toEqual({ needs: [], variants: [] })
+	expect(await projects.check(id, refs)).toEqual({ needs: [], variants: [] })
+
+	const [release] = second.releases
+	const input = { releaseId: release!.id, hash: release!.files[0]!.hash, entry: "衣装.unitypackage" }
+	const plan = await projects.installer.plan(id, [input])
+	expect(kinds(plan)).toEqual({ "Assets/S/a.png": "same", "Assets/S/b.fbx": "old", "Assets/S/乙.prefab": "add" })
+	expect(plan.leftover).toEqual([])
+	write("p/Assets/S/b.fbx", "edited")
+	expect(kinds(await projects.installer.plan(id, [input]))).toMatchObject({ "Assets/S/b.fbx": "edited" })
 })
 
 it("衝突、ALCOM の素材、重複した導入を検出する", async () => {

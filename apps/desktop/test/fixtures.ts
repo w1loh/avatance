@@ -127,3 +127,162 @@ export const vn3Pdf = (special = "なし") =>
 		{ text: "架空のショップ", colored: true },
 		{ text: "によって作成されました。" },
 	])
+
+const CUBE = [-1, -1, -1, 1, -1, -1, 1, 1, -1, -1, 1, -1, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1]
+const FACES = [0, 1, 2, -4, 4, 7, 6, -6, 0, 4, 5, -2, 1, 5, 6, -3, 2, 6, 7, -4, 3, 7, 4, -1]
+
+const UV = [0, 0, 1, 0, 1, 1, 0, 1]
+const UV_INDEX = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]
+
+const geometry = (id: number) => `	Geometry: ${id}, "Geometry::Mesh", "Mesh" {
+		Vertices: *${CUBE.length} {
+			a: ${CUBE.join(",")}
+		}
+		PolygonVertexIndex: *${FACES.length} {
+			a: ${FACES.join(",")}
+		}
+		LayerElementUV: 0 {
+			MappingInformationType: "ByPolygonVertex"
+			ReferenceInformationType: "IndexToDirect"
+			UV: *${UV.length} {
+				a: ${UV.join(",")}
+			}
+			UVIndex: *${UV_INDEX.length} {
+				a: ${UV_INDEX.join(",")}
+			}
+		}
+		LayerElementMaterial: 0 {
+			MappingInformationType: "ByPolygon"
+			Materials: *6 {
+				a: 0,0,0,0,1,1
+			}
+		}
+	}`
+
+export function fbx({ up = 1, move = [0, 0, 0], nodes = ["Cube"] } = {}) {
+	return Buffer.from(`; FBX 7.4.0 project file
+GlobalSettings:  {
+	Properties70:  {
+		P: "UpAxis", "int", "Integer", "",${up}
+	}
+}
+Objects:  {
+${nodes.map((_, i) => geometry(i ? 100 + i : 10)).join("\n")}
+	Material: 30, "Material::mt_body", "" {
+	}
+	Material: 31, "Material::髪.001", "" {
+	}
+${nodes
+	.map(
+		(name, i) => `	Model: ${20 + i}, "Model::${name}", "Mesh" {
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",${move[0]! + i * 3},${move[1]},${move[2]}
+		}
+	}`,
+	)
+	.join("\n")}
+}
+Connections:  {
+${nodes
+	.map(
+		(_, i) => `	C: "OO",${i ? 100 + i : 10},${20 + i}
+	C: "OO",${20 + i},0
+	C: "OO",30,${20 + i}
+	C: "OO",31,${20 + i}`,
+	)
+	.join("\n")}
+}
+`)
+}
+
+const FIGURE: [name: string, parent: number, at: number[], to: number[], thick: number][] = [
+	["Hips", -1, [0, 90, 0], [0, 100, 0], 12],
+	["Spine", 0, [0, 100, 0], [0, 115, 0], 10],
+	["Chest", 1, [0, 115, 0], [0, 134, 0], 13],
+	["Neck", 2, [0, 135, 0], [0, 142, 0], 4],
+	["Head", 3, [0, 142, 0], [0, 164, 0], 10],
+	...["L", "R"].flatMap((side, i): typeof FIGURE => {
+		const x = i ? -1 : 1
+		const first = 5 + i * 6
+		return [
+			[`Upper Arm.${side}`, 2, [15 * x, 131, 0], [39 * x, 131, 0], 4],
+			[`Lower Arm.${side}`, first, [40 * x, 131, 0], [61 * x, 131, 0], 3.5],
+			[`Hand.${side}`, first + 1, [62 * x, 131, 0], [75 * x, 131, 0], 3],
+			[`Upper Leg.${side}`, 0, [8 * x, 88, 0], [8 * x, 49, 0], 6],
+			[`Lower Leg.${side}`, first + 3, [8 * x, 48, 0], [8 * x, 9, 0], 5],
+			[`Foot.${side}`, first + 4, [8 * x, 7, 0], [8 * x, 3, 12], 3.5],
+		]
+	}),
+]
+
+export function figure({ parts = /./, grow = 0 } = {}): Buffer {
+	const array = (name: string, list: number[]) => `${name}: *${list.length} {\n a: ${list.join(",")}\n}`
+	const boxes = FIGURE.map(([, , at, to, base]) => [at, to, base + grow] as const).map(([at, to, thick]) =>
+		[0, 1, 2, 3, 4, 5, 6, 7].flatMap((corner) =>
+			[0, 1, 2].map((axis) => {
+				const high = CUBE[corner * 3 + axis]! > 0
+				const [low, top] = [Math.min(at[axis]!, to[axis]!), Math.max(at[axis]!, to[axis]!)]
+				return (
+					(high ? top : low) +
+					(top - low > thick ? 0 : high ? thick : -thick) * (axis === 1 && at[1]! < 8 ? 0.8 : 1)
+				)
+			}),
+		),
+	)
+	const faces = FIGURE.flatMap(([name], box) =>
+		(parts.test(name) ? FACES : []).map((f) => (f < 0 ? f - box * 8 : f + box * 8)),
+	)
+	const head = Array.from({ length: 8 }, (_, i) => 4 * 8 + i)
+	const bones = FIGURE.map(([name, parent, at], i) => {
+		const from = parent < 0 ? [0, 0, 0] : FIGURE[parent]![2]
+		const move = at.map((v, axis) => v - from[axis]!)
+		return `Model: ${200 + i}, "Model::${name}", "LimbNode" {\nProperties70: {\nP: "Lcl Translation", "Lcl Translation", "", "A",${move.join(",")}\n}\n}
+Deformer: ${300 + i}, "SubDeformer::", "Cluster" {\n${array(
+			"Indexes",
+			Array.from({ length: 8 }, (_, k) => i * 8 + k),
+		)}\n${array("Weights", Array(8).fill(1))}\n}`
+	})
+	return Buffer.from(`; FBX 7.4.0 project file
+Objects:  {
+Geometry: 10, "Geometry::Body", "Mesh" {
+${array("Vertices", boxes.flat())}
+${array("PolygonVertexIndex", faces)}
+}
+Geometry: 11, "Geometry::smile", "Shape" {
+${array("Indexes", head)}
+${array(
+	"Vertices",
+	head.flatMap(() => [0, 10, 0]),
+)}
+}
+Material: 30, "Material::mt_body", "" {
+}
+Model: 20, "Model::Body", "Mesh" {
+}
+Model: 100, "Model::Armature", "Null" {
+}
+Deformer: 40, "Deformer::", "Skin" {
+}
+Deformer: 41, "Deformer::", "BlendShape" {
+}
+Deformer: 42, "SubDeformer::smile", "BlendShapeChannel" {
+}
+${bones.join("\n")}
+}
+Connections:  {
+C: "OO",10,20
+C: "OO",20,0
+C: "OO",100,0
+C: "OO",30,20
+C: "OO",40,10
+C: "OO",41,10
+C: "OO",42,41
+C: "OO",11,42
+${FIGURE.map(
+	([, parent], i) => `C: "OO",${200 + i},${parent < 0 ? 100 : 200 + parent}
+C: "OO",${300 + i},40
+C: "OO",${200 + i},${300 + i}`,
+).join("\n")}
+}
+`)
+}

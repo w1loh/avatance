@@ -58,7 +58,17 @@ export interface ProjectItem {
 	migrated: boolean
 	unowned: boolean
 	placement: Placement | null
-	needs: { name: string; label: string; range: string; version: string | null }[]
+	needs: PackageNeed[]
+}
+export interface PackageNeed {
+	name: string
+	label: string
+	range: string
+	version: string | null
+}
+export interface InstallCheck {
+	needs: PackageNeed[]
+	variants: string[]
 }
 export const hasUpdate = (item: Pick<ProjectItem, "newer" | "place" | "duplicate">) =>
 	!!item.newer && !(item.place === "assets" && item.duplicate)
@@ -220,7 +230,32 @@ export interface Package {
 export const CHECK_LIMIT = 10
 export const OPENABLE =
 	/\.(txt|md|pdf|rtf|docx|xlsx|json|csv|png|jpe?g|webp|gif|bmp|tga|psd|clip|exr|hdr|tiff?|fbx|obj|blend|vrm|spp|mp4|mov|webm|mp3|wav|ogg|cs|shader|hlsl|cginc|zip)$/i
+export const IMAGE_TYPES: Record<string, string> = {
+	png: "image/png",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	webp: "image/webp",
+	gif: "image/gif",
+	bmp: "image/bmp",
+}
+export const extensionOf = (path: string) => /\.([^./\\]+)$/.exec(path)?.[1]!.toLowerCase() ?? ""
 export const MODEL = /\.fbx$/i
+export const PREFAB = /\.prefab$/i
+
+export interface FittingPrefab {
+	releaseId: string | null
+	hash: string
+	package: string
+	path: string
+}
+export interface FittingItem {
+	productId: string
+	prefabs: FittingPrefab[]
+}
+export interface Fitting {
+	avatar: FittingItem | null
+	items: FittingItem[]
+}
 
 export interface LookMaterial {
 	name: string
@@ -233,6 +268,44 @@ export interface LookMaterial {
 export interface ModelLook {
 	id: string | null
 	materials: LookMaterial[]
+}
+
+export interface PrefabUse {
+	mesh: string | null
+	path: string[]
+	off: number[]
+	enabled: boolean
+	hidden: string[]
+	materials: Record<string, (number | null)[]>
+	weights: Record<string, (number | null)[]>
+}
+
+export interface ClipCurve {
+	target: "object" | "renderer" | "shape"
+	path: string
+	name: string
+	keys: (number | null)[]
+}
+
+export interface ModelClip {
+	path: string
+	length: number
+	curves: ClipCurve[]
+}
+
+export interface PrefabModel {
+	path: string
+	scale: number
+	ids: Record<string, string>
+	remap: Record<string, number | null>
+	uses: PrefabUse[]
+}
+
+export interface PrefabLook {
+	id: string
+	materials: LookMaterial[]
+	models: PrefabModel[]
+	clips: ModelClip[]
 }
 
 export const IMPORTABLE =
@@ -614,6 +687,16 @@ export interface ExcludedItem {
 	shop: string
 }
 
+export type BackupKind = "daily" | "update" | "restore"
+export interface Backup {
+	name: string
+	kind: BackupKind
+	createdAt: string
+	products: number | null
+}
+export interface RestoreResult {
+	missing: number
+}
 export interface AppState {
 	revisions: Revisions
 	products: ProductSummary[]

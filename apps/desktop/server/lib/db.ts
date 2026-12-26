@@ -1,8 +1,10 @@
+import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { UserError } from "./errors"
 import { convertLegacy } from "./legacy"
 import { addRevisions } from "./revisions"
 import {
+	addAvatars,
 	addAvatarScope,
 	addBoothItems,
 	addFingerprint,
@@ -33,21 +35,28 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
 	addProjectMarks,
 	addSets,
 	addHidden,
+	addAvatars,
 ]
 const LATEST = BASE + MIGRATIONS.length
 
-export function openDatabase(path: string): DatabaseSync {
-	const db = new DatabaseSync(path)
+export const databaseFile = (dataDir: string) => join(dataDir, "library.sqlite")
+
+function update(db: DatabaseSync, beforeUpdate?: (db: DatabaseSync) => void): void {
 	db.exec(
 		"PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;",
 	)
 	let { user_version: current } = db.prepare("PRAGMA user_version").get() as { user_version: number }
-	if (current > LATEST) {
-		db.close()
+	if (current > LATEST)
 		throw new UserError(
 			"このデータは、より新しい Avatance で作成されています。最新のバージョンに更新してください。",
 			503,
 		)
+	if (current > 0 && current < LATEST && beforeUpdate) {
+		try {
+			beforeUpdate(db)
+		} catch {
+			throw new UserError("データの更新前の控えを保存できません。保存先の空き容量を確認してください。", 507)
+		}
 	}
 	if (current > 0 && current < BASE) {
 		const from = current
@@ -63,7 +72,17 @@ export function openDatabase(path: string): DatabaseSync {
 			db.exec(`PRAGMA user_version = ${BASE + i + 1}`)
 		})
 	}
-	return db
+}
+
+export function openDatabase(path: string, beforeUpdate?: (db: DatabaseSync) => void): DatabaseSync {
+	const db = new DatabaseSync(path)
+	try {
+		update(db, beforeUpdate)
+		return db
+	} catch (error) {
+		db.close()
+		throw error
+	}
 }
 
 type Hook = () => unknown

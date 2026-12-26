@@ -1,190 +1,148 @@
-import type { LookMaterial } from "~~/shared/types"
-import type { Model } from "./fbx"
-import { chain, depthOf, orthographic, perspective, translation, turn, type Vec } from "./matrix"
+import type { Frame } from "./clip"
+import { begin, drawSurfaces, drawWires, type DrawFrame, type Drawn } from "./drawing"
+import { boneTexture, morpher, upload } from "./gpu-model"
+import type { Look } from "./looks"
+import { chain, depthOf, orthographic, perspective, restPose, translation, turn, type Vec } from "./matrix"
+import type { Model } from "./mesh"
 import { programs, type Program } from "./shaders"
 
-export type Look = Omit<LookMaterial, "name">
 export type ViewMode = "color" | "wire"
 export type Projection = "iso" | "persp"
 
 const FOV = 0.7
+const REACH = 1.6
 export const RIGHT_ANGLE = Math.PI / 2
-const GRAY: Look = { color: [0.8, 0.8, 0.79, 1], alpha: false, cutoff: 0.5, texture: null }
 
-interface Surface {
-	name: string
-	vao: WebGLVertexArrayObject
-	count: number
-	center: Vec
-	look: Look | null
+interface Camera {
+	yaw: number
+	pitch: number
+	distance: number
+	target: Vec
 }
 
-interface Wire {
-	vao: WebGLVertexArrayObject
-	lines: WebGLBuffer
-	triangles: WebGLBuffer
+interface Extent {
+	center: Vec
+	radius: number
 	corners: Vec[]
 }
 
-interface Frame {
-	gl: WebGL2RenderingContext
-	view: Float32Array
-	projection: Float32Array
+const reachOf = (models: Model[]): Extent => {
+	const min = [0, 1, 2].map((axis) => Math.min(...models.map((m) => m.min[axis]!)))
+	const max = [0, 1, 2].map((axis) => Math.max(...models.map((m) => m.max[axis]!)))
+	return {
+		center: min.map((v, i) => (v + max[i]!) / 2) as Vec,
+		radius: Math.max(Math.hypot(...max.map((v, i) => v - min[i]!)) / 2, 1e-6),
+		corners: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [0, 1, 2].map((a) => ((i >> a) & 1 ? max : min)[a]!) as Vec),
+	}
 }
 
-function begin({ gl, view, projection }: Frame, { program, at }: Program) {
-	gl.useProgram(program)
-	gl.uniformMatrix4fv(at("view"), false, view)
-	gl.uniformMatrix4fv(at("projection"), false, projection)
+function framing(
+	{ yaw, pitch, distance, target }: Camera,
+	pivot: Vec,
+	extent: Extent,
+	projection: Projection,
+	aspect: number,
+) {
+	const center = pivot.map((v, i) => v + target[i]!) as Vec
+	const view = new Float32Array(
+		chain(translation([0, 0, -distance]), turn(pitch, 1, 2), turn(yaw, 2, 0), translation(center, -1)),
+	)
+	const depth = depthOf(view, extent.center)
+	const depths = extent.corners.map((corner) => depthOf(view, corner))
+	const [near, far] = [depth - extent.radius * REACH, depth + extent.radius * REACH]
+	return {
+		view,
+		depths: [Math.min(...depths), Math.max(...depths)] as [number, number],
+		projection:
+			projection === "iso"
+				? orthographic(distance * Math.tan(FOV / 2), aspect, near, far)
+				: perspective(FOV, aspect, Math.max(near, extent.radius * 0.01), far),
+	}
 }
 
-function drawSurfaces(frame: Frame, { at }: Program, surfaces: Surface[], textures: (WebGLTexture | null)[]) {
-	const { gl, view } = frame
-	gl.uniform1i(at("image"), 0)
-	gl.activeTexture(gl.TEXTURE0)
-	const draw = (surface: Surface) => {
-		const look = surface.look ?? GRAY
-		const texture = look.texture === null ? null : (textures[look.texture] ?? null)
-		gl.bindTexture(gl.TEXTURE_2D, texture)
-		gl.uniform1i(at("textured"), texture ? 1 : 0)
-		gl.uniform1i(at("known"), surface.look ? 1 : 0)
-		gl.uniform1i(at("alpha"), look.alpha ? 1 : 0)
-		gl.uniform1f(at("cutoff"), look.cutoff)
-		gl.uniform4fv(at("tint"), look.color)
-		gl.bindVertexArray(surface.vao)
-		gl.drawArrays(gl.TRIANGLES, 0, surface.count)
+function layerOf(gl: WebGL2RenderingContext, model: Model) {
+	const { wire, surfaces, buffers, vaos } = upload(gl, model)
+	const textures: (WebGLTexture | null)[] = []
+	const bones = boneTexture(gl, model.bones.length)
+	bones.set(restPose(model.bones.length))
+	const morph = morpher(gl, model, wire, surfaces)
+	let shown = model.meshes.map(() => true)
+	return {
+		model,
+		drawWires(frame: DrawFrame, line: Program, ink: Vec) {
+			bones.use()
+			drawWires(
+				frame,
+				line,
+				wire,
+				model.meshes.filter((_, i) => shown[i]),
+				ink,
+			)
+		},
+		visible: (): Drawn[] =>
+			surfaces.filter((s) => shown[s.mesh]).map((surface) => ({ surface, textures, bind: bones.use })),
+		setBones: bones.set,
+		setFrame(frame: Frame) {
+			shown = frame.shown
+			frame.weights.forEach((weights, i) => morph(i, weights))
+		},
+		setLooks(looks: Map<string, Look>) {
+			for (const s of surfaces) s.look = looks.get(s.name) ?? null
+		},
+		setTexture(index: number, image: ImageBitmap) {
+			const texture = gl.createTexture()
+			gl.activeTexture(gl.TEXTURE0)
+			gl.bindTexture(gl.TEXTURE_2D, texture)
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
+			gl.generateMipmap(gl.TEXTURE_2D)
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+			image.close()
+			textures[index] = texture
+		},
+		release() {
+			for (const b of buffers) gl.deleteBuffer(b)
+			for (const v of vaos) gl.deleteVertexArray(v)
+			for (const t of textures) if (t) gl.deleteTexture(t)
+			gl.deleteTexture(bones.texture)
+		},
 	}
-	const blended = surfaces.filter((s) => s.look?.alpha)
-	gl.uniform1f(at("phase"), 0)
-	for (const surface of surfaces) if (!surface.look?.alpha) draw(surface)
-	for (const surface of blended) draw(surface)
-
-	blended.sort((a, b) => depthOf(view, b.center) - depthOf(view, a.center))
-	gl.enable(gl.BLEND)
-	gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-	gl.depthMask(false)
-	gl.enable(gl.CULL_FACE)
-	gl.uniform1f(at("phase"), 1)
-	for (const surface of blended)
-		for (const face of [gl.FRONT, gl.BACK]) {
-			gl.cullFace(face)
-			draw(surface)
-		}
-	gl.depthMask(true)
-	gl.disable(gl.CULL_FACE)
-	gl.disable(gl.BLEND)
 }
 
-function drawWires(frame: Frame, { at }: Program, wire: Wire, model: Model, ink: Vec) {
-	const { gl, view } = frame
-	const depths = wire.corners.map((corner) => depthOf(view, corner))
-	gl.uniform2f(at("range"), Math.min(...depths), Math.max(...depths))
-	gl.uniform3fv(at("ink"), ink)
-	gl.bindVertexArray(wire.vao)
-	gl.colorMask(false, false, false, false)
-	gl.enable(gl.POLYGON_OFFSET_FILL)
-	gl.polygonOffset(1, 1)
-	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, wire.triangles)
-	gl.drawElements(gl.TRIANGLES, model.triangles.length, gl.UNSIGNED_INT, 0)
-	gl.disable(gl.POLYGON_OFFSET_FILL)
-	gl.colorMask(true, true, true, true)
-	gl.enable(gl.BLEND)
-	gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, wire.lines)
-	gl.drawElements(gl.LINES, model.lines.length, gl.UNSIGNED_INT, 0)
-	gl.disable(gl.BLEND)
-}
+export type Layer = ReturnType<typeof layerOf>
 
-function upload(gl: WebGL2RenderingContext, model: Model) {
-	const buffers: WebGLBuffer[] = []
-	const vaos: WebGLVertexArrayObject[] = []
-	const buffer = (target: number, data: ArrayBufferView) => {
-		const b = gl.createBuffer()
-		gl.bindBuffer(target, b)
-		gl.bufferData(target, data, gl.STATIC_DRAW)
-		buffers.push(b)
-		return b
-	}
-	const array = () => {
-		const vao = gl.createVertexArray()
-		vaos.push(vao)
-		gl.bindVertexArray(vao)
-		return vao
-	}
-	const attribute = (index: number, data: Float32Array, size: number) => {
-		buffer(gl.ARRAY_BUFFER, data)
-		gl.enableVertexAttribArray(index)
-		gl.vertexAttribPointer(index, size, gl.FLOAT, false, 0, 0)
-	}
-
-	const vao = array()
-	attribute(0, model.positions, 3)
-	const wire: Wire = {
-		vao,
-		lines: buffer(gl.ELEMENT_ARRAY_BUFFER, model.lines),
-		triangles: buffer(gl.ELEMENT_ARRAY_BUFFER, model.triangles),
-		corners: [0, 1, 2, 3, 4, 5, 6, 7].map(
-			(i) => [0, 1, 2].map((a) => ((i >> a) & 1 ? model.max : model.min)[a]!) as Vec,
-		),
-	}
-	const surfaces = model.parts.map((part): Surface => {
-		const vao = array()
-		attribute(0, part.positions, 3)
-		attribute(1, part.uvs, 2)
-		const count = part.positions.length / 3
-		const center: Vec = [0, 0, 0]
-		for (let i = 0; i < part.positions.length; i++) center[i % 3]! += part.positions[i]! / Math.max(count, 1)
-		return { name: part.name, vao, count, center, look: null }
-	})
-	gl.bindVertexArray(null)
-	return { wire, surfaces, buffers, vaos }
-}
-
-export function viewer(canvas: HTMLCanvasElement, model: Model) {
+export function viewer(canvas: HTMLCanvasElement) {
 	const gl = canvas.getContext("webgl2", { antialias: true })
 	if (!gl) throw new Error("WebGL2 を利用できません")
 	const { line, surface } = programs(gl)
-	const { wire, surfaces, buffers, vaos } = upload(gl, model)
-	const textures: (WebGLTexture | null)[] = []
-	const center = model.min.map((v, i) => (v + model.max[i]!) / 2) as Vec
-	const radius = Math.max(Math.hypot(...model.max.map((v, i) => v - model.min[i]!)) / 2, 1e-6)
-	const camera = { yaw: 0, pitch: 0.12, distance: radius / Math.sin(FOV / 2), target: [0, 0, 0] as Vec }
+	const layers: Layer[] = []
+	const camera: Camera = { yaw: 0, pitch: 0.12, distance: 1, target: [0, 0, 0] }
+	let pivot: Vec = [0, 0, 0]
+	let extent: Extent = { center: [0, 0, 0], radius: 1, corners: [[0, 0, 0]] }
 	let ink: Vec = [0, 0, 0]
 	let mode: ViewMode = "color"
 	let projection: Projection = "iso"
 
+	const measure = () => {
+		if (layers.length) extent = reachOf(layers.map(({ model }) => model))
+	}
 	const draw = () => {
 		const { width, height } = canvas
-		const { yaw, pitch, distance } = camera
 		gl.viewport(0, 0, width, height)
 		gl.clearColor(0, 0, 0, 0)
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 		gl.enable(gl.DEPTH_TEST)
 		gl.depthFunc(gl.LEQUAL)
-		const [x, y, z] = camera.target
-		const view = new Float32Array(
-			chain(
-				translation([0, 0, -distance]),
-				turn(pitch, 1, 2),
-				turn(yaw, 2, 0),
-				translation([center[0] + x, center[1] + y, center[2] + z], -1),
-			),
-		)
-		const depth = depthOf(view, center)
-		const frame: Frame = {
-			gl,
-			view,
-			projection:
-				projection === "iso"
-					? orthographic(distance * Math.tan(FOV / 2), width / height, depth - radius, depth + radius)
-					: perspective(FOV, width / height, Math.max(depth - radius, radius * 0.01), depth + radius),
-		}
+		const frame = { gl, ...framing(camera, pivot, extent, projection, width / height) }
 		if (mode === "wire") {
 			begin(frame, line)
-			drawWires(frame, line, wire, model, ink)
+			for (const layer of layers) layer.drawWires(frame, line, ink)
 		} else {
 			begin(frame, surface)
-			drawSurfaces(frame, surface, surfaces, textures)
+			drawSurfaces(
+				frame,
+				surface,
+				layers.flatMap((layer) => layer.visible()),
+			)
 		}
 		gl.bindVertexArray(null)
 	}
@@ -192,6 +150,24 @@ export function viewer(canvas: HTMLCanvasElement, model: Model) {
 	return {
 		camera,
 		draw,
+		add(model: Model): Layer {
+			const layer = layerOf(gl, model)
+			layers.push(layer)
+			measure()
+			return layer
+		},
+		remove(layer: Layer) {
+			const at = layers.indexOf(layer)
+			if (at < 0) return
+			layers.splice(at, 1)
+			layer.release()
+			measure()
+		},
+		focus({ model }: Layer) {
+			const { center, radius } = reachOf([model])
+			pivot = center
+			Object.assign(camera, { distance: radius / Math.sin(FOV / 2), target: [0, 0, 0] })
+		},
 		pan(dx: number, dy: number) {
 			const scale = (2 * camera.distance * Math.tan(FOV / 2)) / Math.max(canvas.clientHeight, 1)
 			const r = chain(turn(camera.pitch, 1, 2), turn(camera.yaw, 2, 0))
@@ -206,22 +182,8 @@ export function viewer(canvas: HTMLCanvasElement, model: Model) {
 		setProjection(next: Projection) {
 			projection = next
 		},
-		setLooks(looks: Map<string, Look>) {
-			for (const s of surfaces) s.look = looks.get(s.name) ?? null
-		},
-		setTexture(index: number, image: ImageBitmap) {
-			const texture = gl.createTexture()
-			gl.bindTexture(gl.TEXTURE_2D, texture)
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
-			gl.generateMipmap(gl.TEXTURE_2D)
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-			image.close()
-			textures[index] = texture
-		},
 		dispose() {
-			for (const b of buffers) gl.deleteBuffer(b)
-			for (const v of vaos) gl.deleteVertexArray(v)
-			for (const t of textures) if (t) gl.deleteTexture(t)
+			for (const layer of layers.splice(0)) layer.release()
 			gl.deleteProgram(line.program)
 			gl.deleteProgram(surface.program)
 			gl.getExtension("WEBGL_lose_context")?.loseContext()

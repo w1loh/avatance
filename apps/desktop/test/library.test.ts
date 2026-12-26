@@ -753,9 +753,9 @@ describe("整理", () => {
 			name: "衣装A",
 		})
 	})
-	it("バックアップを作る", async () => {
-		await lib.backup()
-		await lib.backup()
+	it("バックアップを作る", () => {
+		lib.backup()
+		lib.backup()
 		expect(readdirSync(join(lib.dataDir, "backups"))).toHaveLength(1)
 	})
 })

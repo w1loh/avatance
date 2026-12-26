@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MODEL } from "~~/shared/types"
+import { MODEL, PREFAB } from "~~/shared/types"
 import type { FileNode } from "~/composables/useFileTree"
 
 const props = defineProps<{ node: FileNode }>()
@@ -7,6 +7,8 @@ const wide = defineModel<boolean>("wide", { default: false })
 const { toast } = useNotice()
 const text = ref<string | null>(null)
 const broken = ref(false)
+const raw = ref(false)
+const markdown = computed(() => text.value !== null && looksMarkdown(props.node.name, text.value))
 
 const info = computed(() =>
 	props.node.source === undefined
@@ -28,11 +30,13 @@ const summary = computed(() =>
 )
 const image = computed(() => {
 	const { node } = props
-	return node.pack === null && !node.nested && /\.(png|jpe?g|webp|gif|bmp)$/i.test(node.name)
-		? `/api/files/${node.file.hash}/raw?view=1&path=${encodeURIComponent(node.path)}`
-		: ""
+	return node.pack === null && !node.nested && isViewable(node.name) ? viewUrl(node.file.hash, node.path) : ""
 })
-const model = computed(() => !props.node.nested && MODEL.test(props.node.name))
+const model = computed(
+	() =>
+		!props.node.nested &&
+		(MODEL.test(props.node.name) || (props.node.pack !== null && PREFAB.test(props.node.name))),
+)
 const previewable = computed(() => (!!image.value && !broken.value) || text.value !== null || model.value)
 const isDoc = computed(() => props.node.pack === null && props.node.file.inspection.docs.includes(props.node.path))
 
@@ -52,6 +56,15 @@ onMounted(async () => {
 		<div class="preview-head">
 			<strong class="file-name">{{ node.name }}</strong>
 			<UButton
+				v-if="markdown"
+				size="xs"
+				variant="ghost"
+				icon="i-lucide-code-xml"
+				:aria-pressed="raw"
+				@click="raw = !raw"
+				>{{ raw ? "整形して表示" : "原文を表示" }}</UButton
+			>
+			<UButton
 				v-if="previewable || wide"
 				size="xs"
 				variant="ghost"
@@ -68,6 +81,7 @@ onMounted(async () => {
 			{{ node.file.inspection.error }}
 		</p>
 		<img v-if="image && !broken" :src="image" :alt="node.name" @error="broken = true" />
+		<LazyMarkdownView v-else-if="markdown && !raw" :text="text!" :path="node.path" :hash="node.file.hash" />
 		<pre v-else-if="text !== null">{{ text }}</pre>
 		<ModelPreview v-else-if="model" :node="node" />
 		<div v-else class="blank">

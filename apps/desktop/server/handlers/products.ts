@@ -1,6 +1,6 @@
 import { createReadStream } from "node:fs"
 import { z } from "zod"
-import { CHECK_LIMIT } from "../../shared/types"
+import { CHECK_LIMIT, IMAGE_TYPES } from "../../shared/types"
 import { UserError } from "../lib/errors"
 import { Id } from "../lib/ids"
 import { AvatarName, ProductPatch, TagName } from "../lib/library/inputs"

@@ -1,20 +1,19 @@
-import { existsSync, mkdirSync } from "node:fs"
-import { readdir, rm } from "node:fs/promises"
-import { join } from "node:path"
+import { mkdirSync } from "node:fs"
 import type { DatabaseSync, SQLInputValue, StatementSync } from "node:sqlite"
-import type { Domain, Revisions } from "../../../shared/types"
+import type { BackupKind, Domain, Revisions } from "../../../shared/types"
 import { AssetIndex } from "../assets"
-import { openDatabase, type Row } from "../db"
+import { saveBackup } from "../backups"
+import { databaseFile, openDatabase, type Row } from "../db"
 import { isReserved } from "../inspect"
 import type { Holder } from "../repository-names"
 import { type Counter, readRevisions } from "../revisions"
 import { FileStore } from "../store"
-import { now } from "../time"
 import { Access } from "./access"
 import { Avatars } from "./avatars"
 import { Booth } from "./booth"
 import { ReleaseBuilder } from "./builder"
 import { Files } from "./files"
+import { Fittings } from "./fitting"
 import { Folders } from "./folders"
 import { Labels } from "./labels"
 import { Packages } from "./packages"
@@ -40,6 +39,7 @@ export class Library {
 	readonly packages = new Packages(this)
 	readonly releases = new Releases(this)
 	readonly builder = new ReleaseBuilder(this)
+	readonly fittings = new Fittings(this)
 	readonly sharing = new Sharing(this)
 	readonly booth = new Booth(this)
 	readonly assetIndex = new AssetIndex(this)
@@ -48,7 +48,7 @@ export class Library {
 	constructor(readonly dataDir: string) {
 		mkdirSync(dataDir, { recursive: true })
 		this.store = new FileStore(dataDir)
-		this.db = openDatabase(join(dataDir, "library.sqlite"))
+		this.db = openDatabase(databaseFile(dataDir), (db) => saveBackup(db, dataDir, "update"))
 	}
 
 	close(): void {
@@ -116,15 +116,7 @@ export class Library {
 		return owner ? `同名のパッケージ（${vpmName}）が VCC・ALCOM のリポジトリ「${owner}」に存在します。` : null
 	}
 
-	async backup(keep = 5): Promise<void> {
-		const dir = join(this.dataDir, "backups")
-		mkdirSync(dir, { recursive: true })
-		const target = join(dir, `library-${now().slice(0, 10)}.sqlite`)
-		if (!existsSync(target)) this.db.prepare("VACUUM INTO ?").run(target)
-		const old = (await readdir(dir))
-			.filter((name) => /^library-\d{4}-\d{2}-\d{2}\.sqlite$/.test(name))
-			.sort()
-			.slice(0, -keep)
-		for (const name of old) await rm(join(dir, name), { force: true })
+	backup(kind: BackupKind = "daily"): void {
+		saveBackup(this.db, this.dataDir, kind)
 	}
 }

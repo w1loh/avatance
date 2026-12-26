@@ -45,7 +45,7 @@ const explore = (title: string, files: ReleaseFile[]) => {
 	<section v-if="installed.length">
 		<FoldSection
 			:title="`導入先（${installed.length}）`"
-			tip="「プロジェクト」で照合済みのプロジェクトのうち、この商品を導入しているものです。内容は前回の照合時のものです。"
+			tip="「Unity プロジェクト」で照合済みのプロジェクトのうち、この商品を導入しているものです。内容は前回の照合時のものです。"
 		>
 			<ProjectUses :uses="installed" />
 		</FoldSection>

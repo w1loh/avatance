@@ -5,7 +5,7 @@ import type { InstallCounts, InstallKind } from "~/composables/useInstallPlan"
 const KINDS: Record<InstallKind, string> = {
 	add: "追加",
 	same: "導入済み",
-	old: "別のバージョンの内容",
+	old: "別のバージョンやバリエーションの内容",
 	edited: "内容が異なる",
 	managed: "Packages に導入済み",
 	conflict: "衝突",
@@ -35,7 +35,7 @@ const groups = computed(() => {
 const changes = computed(() => [
 	{ value: "none", label: "現在の内容を維持" },
 	...(props.counts.old && props.counts.edited
-		? [{ value: "old", label: `別のバージョンから変更のない${props.counts.old}件のみ上書き` }]
+		? [{ value: "old", label: `別のバージョンやバリエーションから変更のない${props.counts.old}件のみ上書き` }]
 		: []),
 	{ value: "all", label: `${differing.value}件すべてを上書き` },
 ])

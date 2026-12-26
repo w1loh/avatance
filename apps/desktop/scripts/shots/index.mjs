@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process"
-import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir, userInfo } from "node:os"
 import { join } from "node:path"
@@ -10,7 +9,7 @@ import { pack } from "tar-stream"
 import { ZipFile } from "yazl"
 import { browser, sleep } from "./browser.mjs"
 import { vn3Pdf } from "./license.mjs"
-import { figure, material } from "./model.mjs"
+import { assets, guidOf } from "./model.mjs"
 import { makeProjects } from "./projects.mjs"
 import seller from "./seller.mjs"
 
@@ -30,21 +29,27 @@ const root = mkdtempSync(join(tmpdir(), "avatance-shots-"))
 const dataDir = join(root, "data")
 const alcomDir = join(root, "alcom")
 for (const d of [dataDir, alcomDir, join(root, "downloads")]) mkdirSync(d, { recursive: true })
-const server = spawn(process.execPath, [".output/server/index.mjs"], {
-	cwd: app,
-	stdio: "ignore",
-	env: {
-		...process.env,
-		NITRO_PORT: String(PORT),
-		NITRO_HOST: "127.0.0.1",
-		AVATANCE_DATA_DIR: dataDir,
-		AVATANCE_ALCOM_DIR: alcomDir,
-		AVATANCE_DOWNLOADS_DIR: join(root, "downloads"),
-		AVATANCE_NO_OPEN: "1",
-		AVATANCE_UI_TOKEN: undefined,
-		AVATANCE_OPEN_UI: "1",
+const server = spawn(
+	process.execPath,
+	["--preload", join(app, "scripts/shots/hosting.mjs"), ".output/server/index.mjs"],
+	{
+		cwd: app,
+		stdio: "ignore",
+		env: {
+			...process.env,
+			NITRO_PORT: String(PORT),
+			NITRO_HOST: "127.0.0.1",
+			AVATANCE_DATA_DIR: dataDir,
+			AVATANCE_ALCOM_DIR: alcomDir,
+			AVATANCE_DOWNLOADS_DIR: join(root, "downloads"),
+			AVATANCE_EXTENSION_DIR: "C:\\Users\\user\\AppData\\Local\\Avatance\\extension",
+			AVATANCE_NO_OPEN: "1",
+			SHOTS_LIVE: join(root, "live"),
+			AVATANCE_UI_TOKEN: undefined,
+			AVATANCE_OPEN_UI: "1",
+		},
 	},
-})
+)
 for (let i = 0; i < 60; i++) {
 	await sleep(250)
 	if (
@@ -56,7 +61,6 @@ for (let i = 0; i < 60; i++) {
 		break
 }
 
-const guidOf = (text) => createHash("md5").update(text).digest("hex")
 async function unityPackage(files) {
 	const tar = pack()
 	for (const [path, body] of Object.entries(files)) {
@@ -94,9 +98,7 @@ const mk = async (n, v, script) => {
 	const terms = place && { [`${place === "zip" ? n : `Assets/${n}`}/利用規約.pdf`]: vn3Pdf(n, shop) }
 	return zip({
 		[`${n}/${n}.unitypackage`]: await unityPackage({
-			[`Assets/${n}/Model.fbx`]: figure + `; ${n}${v}\n`,
-			[`Assets/${n}/Prefab/${n}.prefab`]: v,
-			[`Assets/${n}/Material/Main.mat`]: material(0.66, 0.74, 0.86) + `# ${n}${v}\n`,
+			...assets(n, v, colors[n]),
 			...(script ? { "Assets/Tool/Editor/Setup.cs": "x" } : {}),
 			...(place === "package" ? terms : {}),
 		}),
@@ -127,17 +129,23 @@ const PRODUCTS = [
 	["革の肩掛け鞄", "ショップC", [A, B, C], ["1.4"], 3, "shopping-bag", "#d8c6ae", "#7a5527"],
 ]
 
-const privateTerms = [root, tmpdir(), homedir(), userInfo().username]
+const colors = Object.fromEntries(PRODUCTS.map((p) => [p[0], p.at(-1)]))
+
+const privateTerms = [root, tmpdir(), homedir(), join(app, "../.."), userInfo().username]
 	.filter((t) => t.length >= 3)
+	.map((t) => t.replace(/[\\/]+$/, ""))
 	.flatMap((t) => [t, t.replaceAll("\\", "/")])
 	.map((t) => t.toLowerCase())
 const skipped = []
 const sizes = {}
 const b = await browser()
 const theme = async (t) => {
+	await b.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: t }] })
 	await b.run(`document.documentElement.className = '${t}'`)
 	await b.sleep(250)
 }
+const size = (height) =>
+	b.send("Emulation.setDeviceMetricsOverride", { width: 1280, height, deviceScaleFactor: 2, mobile: false })
 const quiet = async () => {
 	for (let i = 0; i < 30 && (await b.run(`!!document.querySelector('[data-slot=viewport] li')`)); i++)
 		await b.sleep(200)
@@ -220,7 +228,7 @@ const crop = async (name, q, { pad = 0, py = 0, h, w, rings = [] } = {}) => {
 	await b.sleep(700)
 	await ring(...rings)
 	const r = await b.run(
-		`(() => { const r = ${FIND}(${JSON.stringify(q)}).getBoundingClientRect(); return [r.x, r.y, r.width, r.height] })()`,
+		`(() => { const r = ${FIND}(${JSON.stringify(q)}).getBoundingClientRect(); return [r.x, r.y, r.width, r.height, innerHeight] })()`,
 	)
 	const x = Math.max(0, r[0] - pad)
 	const y = Math.max(0, r[1] - py)
@@ -228,10 +236,14 @@ const crop = async (name, q, { pad = 0, py = 0, h, w, rings = [] } = {}) => {
 		x,
 		y,
 		width: Math.min(1280 - x, w ?? r[2] + pad * 2),
-		height: Math.min(800 - y, (h ?? r[3]) + py * 2),
+		height: Math.min(r[4] - y, (h ?? r[3]) + py * 2),
 	})
 	await ring()
 }
+const maskFolder = () =>
+	b.run(
+		`document.querySelectorAll('.pref .note').forEach(e => { if (/[A-Z]:/.test(e.textContent)) e.textContent = 'C:\\\\Users\\\\user\\\\AppData\\\\Local\\\\Avatance' })`,
+	)
 const esc = async () => {
 	for (const type of ["keyDown", "keyUp"])
 		await b.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
@@ -263,20 +275,15 @@ const wheel = async (q, deltaY, times) => {
 	}
 	await b.sleep(400)
 }
-const draw = (body, bg, fg) =>
+const draw = (icon, bg, fg, side = 480, type = "image/png") =>
 	b.run(`new Promise(done => {
 		const i = new Image()
-		i.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 480; c.getContext('2d').drawImage(i, 0, 0, 480, 480); done(c.toDataURL('image/png')) }
-		i.src = 'data:image/svg+xml,' + encodeURIComponent(${JSON.stringify(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 48 48"><rect width="48" height="48" fill="${bg}"/><circle cx="24" cy="24" r="17" fill="#fff" opacity=".38"/><g transform="translate(12.5 12.5) scale(.96)" color="${fg}" stroke-width="1.5">${body.replaceAll('stroke-width="2"', 'stroke-width="1.5"')}</g></svg>`)})
+		i.onload = () => { const c = document.createElement('canvas'); c.width = c.height = ${side}; c.getContext('2d').drawImage(i, 0, 0, ${side}, ${side}); done(c.toDataURL('${type}', .9)) }
+		i.src = 'data:image/svg+xml,' + encodeURIComponent(${JSON.stringify(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 48 48"><rect width="48" height="48" fill="${bg}"/><circle cx="24" cy="24" r="17" fill="#fff" opacity=".38"/><g transform="translate(12.5 12.5) scale(.96)" color="${fg}" stroke-width="1.5">${icons[icon].body.replaceAll('stroke-width="2"', 'stroke-width="1.5"')}</g></svg>`)})
 	})`)
 
 try {
-	await b.send("Emulation.setDeviceMetricsOverride", {
-		width: 1280,
-		height: 800,
-		deviceScaleFactor: 2,
-		mobile: false,
-	})
+	await size(800)
 	await call("/settings", { checkUpdates: false })
 	await b.goto(O + "/")
 	await shot("empty")
@@ -303,7 +310,7 @@ try {
 			productId ??= (await (await fetch(`${O}/api/releases/${id}`)).json()).product.id
 		}
 		ids[name] = productId
-		await call(`/products/${productId}/thumbnail`, { image: await draw(icons[icon].body, bg, fg) })
+		await call(`/products/${productId}/thumbnail`, { image: await draw(icon, bg, fg) })
 		await call("/products/bulk", {
 			ids: [productId],
 			categoryId: state.categories[cat].id,
@@ -551,7 +558,7 @@ try {
 	await crop("check-open", "main", { h: 420, rings: [".bulk button::商品ページを開く"] })
 
 	const coat = (await (await fetch(O + "/api/products/" + ids["ロングコート"])).json()).packages[0]
-	makeProjects(root, alcomDir, { [coat.vpmName]: ["ロングコート", "1.0.2"] })
+	makeProjects(root, alcomDir, colors, { [coat.vpmName]: ["ロングコート", "1.0.2"] })
 	const mask = () =>
 		b.run(
 			`document.querySelectorAll('.page .note:not(.meta), .page .meta > span:first-child').forEach(e => { if (/[A-Z]:/.test(e.textContent)) e.textContent = 'D:\\\\Unity\\\\' + e.textContent.split('\\\\').pop() })`,
@@ -567,7 +574,7 @@ try {
 	const project = (n) => "/projects/" + listed.find((p) => p.name === n).id
 	await call(project("アバターB 夏祭り"), { favorite: true, note: "夏のイベント用に改変しています。" }, "PATCH")
 	await call(project("アバターA 学生服"), { note: "撮影会の衣装を調整中" }, "PATCH")
-	await b.click("プロジェクト", "button.justify-between")
+	await b.click("Unity プロジェクト", "button.justify-between")
 	await b.sleep(3500)
 	await mask()
 	await shot("projects")
@@ -672,7 +679,16 @@ try {
 	await crop("filter-project", "main", { h: 620 })
 	await esc()
 
-	await seller({ b, O, root, dataDir, call, up, mk, shot, crop, draw, icons })
+	await b.click("試着室", "button.justify-between")
+	await b.sleep(1500)
+	await shot("fitting-avatars")
+	await press(".cards li button::アバターA")
+	await b.sleep(2500)
+	for (const n of ["セーラー服セット", "ツインテール", "編み上げブーツ", "丸眼鏡"]) {
+		await press(".rack li button::" + n)
+		await b.sleep(1200)
+	}
+	await shot("fitting")
 
 	await b.click("設定")
 	await b.tab("Packages 導入")
@@ -691,11 +707,11 @@ try {
 	await crop("pair-button", ".pref", { w: 780, pad: 16, rings: [".pref button::接続用のコードを表示"] })
 	await b.click("拡張の導入手順")
 	await b.sleep(500)
-	await crop("extension-steps", ".pref", { w: 840, pad: 16 })
+	await crop("extension-steps", ".pref", { pad: 16 })
 	await b.click("拡張の導入手順")
 	await b.click("接続用のコードを表示")
 	await b.sleep(500)
-	await crop("pair-code", ".pref", { w: 780, pad: 16 })
+	await crop("pair-code", ".pref", { w: 920, pad: 16 })
 	await fromExtension("夏服ワンピース_v1.0.zip", await mk("夏服ワンピース", "1.0"), {
 		itemId: "1234570",
 		name: "夏服ワンピース",
@@ -708,9 +724,7 @@ try {
 	await b.sleep(400)
 	await b.tab("一般")
 	await b.sleep(400)
-	await b.run(
-		`document.querySelectorAll('.pref .note').forEach(e => { if (/[A-Z]:/.test(e.textContent)) e.textContent = 'C:\\\\Users\\\\user\\\\AppData\\\\Local\\\\Avatance' })`,
-	)
+	await maskFolder()
 	await crop("general", ".prefs", { pad: 18, py: -5 })
 	await b.tab("種類とタグ")
 	await crop("labels", ".prefs", { pad: 18 })
@@ -721,6 +735,8 @@ try {
 	await b.click("About", "button.justify-between")
 	await b.sleep(2500)
 	await shot("about")
+
+	await seller({ b, O, root, dataDir, call, up, mk, shot, crop, save, draw, size, maskFolder })
 
 	if (!dry) {
 		const all = { ...JSON.parse(readFileSync(sizesFile, "utf8")), ...sizes }
