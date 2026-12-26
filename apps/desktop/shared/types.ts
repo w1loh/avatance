@@ -248,8 +248,25 @@ export interface ModelLook {
 
 export interface PrefabUse {
 	mesh: string | null
+	path: string[]
+	off: number[]
+	enabled: boolean
 	hidden: string[]
 	materials: Record<string, (number | null)[]>
+	weights: Record<string, (number | null)[]>
+}
+
+export interface ClipCurve {
+	target: "object" | "renderer" | "shape"
+	path: string
+	name: string
+	keys: (number | null)[]
+}
+
+export interface ModelClip {
+	path: string
+	length: number
+	curves: ClipCurve[]
 }
 
 export interface PrefabModel {
@@ -264,6 +281,7 @@ export interface PrefabLook {
 	id: string
 	materials: LookMaterial[]
 	models: PrefabModel[]
+	clips: ModelClip[]
 }
 
 export const IMPORTABLE =

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { PREFAB } from "~~/shared/types"
 import type { FileNode } from "~/composables/useFileTree"
-import type { Model } from "~/utils/fbx"
+import type { Actor, BoundClip } from "~/utils/clip"
+import type { Model } from "~/utils/mesh"
 import { viewer, type Projection, type Viewer, type ViewMode } from "~/utils/viewer"
 import type { ModelMessage, ModelRequest } from "~/workers/model"
 
@@ -21,6 +22,7 @@ const PROJECTIONS = [
 let view: Viewer | undefined
 let frame = 0
 const orbit = useOrbit(() => view, paint)
+const motion = useModelMotion(() => view, paint)
 
 const worker = new Worker(new URL("../workers/model.ts", import.meta.url), { type: "module" })
 
@@ -48,13 +50,14 @@ function ink() {
 	paint()
 }
 
-function show(model: Model) {
+function show(model: Model, actors: Actor[], clips: BoundClip[]) {
 	if (!model.lines.length) {
 		problem.value = "表示できる形状がありません"
 		return
 	}
 	try {
 		view = viewer(canvas.value!, model)
+		motion.load(model, actors, clips)
 		orbit.remember()
 		ready.value = true
 		ink()
@@ -77,7 +80,7 @@ worker.onmessage = ({ data }: MessageEvent<ModelMessage>) => {
 			progress.value = null
 			break
 		case "model":
-			show(data.model)
+			show(data.model, data.actors, data.clips)
 			coloring.value = "色を読み込んでいます"
 			break
 		case "looks":
@@ -171,7 +174,10 @@ onBeforeUnmount(() => {
 			>
 		</div>
 		<ViewGizmo v-if="ready" ref="gizmo" @look="orbit.look" />
-		<span v-if="ready && coloring" class="loading" role="status">{{ coloring }}</span>
+		<div v-if="ready" class="foot">
+			<span v-if="coloring" class="loading" role="status">{{ coloring }}</span>
+			<ModelMotion :motion="motion" />
+		</div>
 		<div v-if="!ready" class="state" :role="problem ? 'alert' : 'status'">
 			<UProgress v-if="!problem" :model-value="progress" size="xs" :aria-label="label" />
 			<span>{{ label }}</span>

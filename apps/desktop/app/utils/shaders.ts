@@ -1,10 +1,32 @@
+const POSE = `
+uniform highp sampler2D bones;
+in vec3 position;
+in uvec4 joints;
+in vec4 weights;
+mat4 bone(uint index) {
+	int y = int(index);
+	return mat4(
+		texelFetch(bones, ivec2(0, y), 0),
+		texelFetch(bones, ivec2(1, y), 0),
+		texelFetch(bones, ivec2(2, y), 0),
+		texelFetch(bones, ivec2(3, y), 0)
+	);
+}
+vec4 posed() {
+	mat4 m = weights.x * bone(joints.x);
+	if (weights.y > 0.0) m += weights.y * bone(joints.y);
+	if (weights.z > 0.0) m += weights.z * bone(joints.z);
+	if (weights.w > 0.0) m += weights.w * bone(joints.w);
+	return m * vec4(position, 1.0);
+}`
+
 const LINE_VERTEX = `#version 300 es
 uniform mat4 view;
 uniform mat4 projection;
-in vec3 position;
+${POSE}
 out float depth;
 void main() {
-	vec4 p = view * vec4(position, 1.0);
+	vec4 p = view * posed();
 	depth = -p.z;
 	gl_Position = projection * p;
 }`
@@ -23,12 +45,12 @@ void main() {
 const SURFACE_VERTEX = `#version 300 es
 uniform mat4 view;
 uniform mat4 projection;
-in vec3 position;
+${POSE}
 in vec2 uv;
 out vec3 place;
 out vec2 coord;
 void main() {
-	vec4 p = view * vec4(position, 1.0);
+	vec4 p = view * posed();
 	place = p.xyz;
 	coord = uv;
 	gl_Position = projection * p;
@@ -90,6 +112,6 @@ function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string, a
 export type Program = ReturnType<typeof compile>
 
 export const programs = (gl: WebGL2RenderingContext) => ({
-	line: compile(gl, LINE_VERTEX, LINE_FRAGMENT, ["position"]),
-	surface: compile(gl, SURFACE_VERTEX, SURFACE_FRAGMENT, ["position", "uv"]),
+	line: compile(gl, LINE_VERTEX, LINE_FRAGMENT, ["position", "joints", "weights"]),
+	surface: compile(gl, SURFACE_VERTEX, SURFACE_FRAGMENT, ["position", "joints", "weights", "uv"]),
 })

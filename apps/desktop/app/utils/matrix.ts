@@ -53,6 +53,20 @@ export function turn(radians: number, a: number, b: number): Mat {
 	return m
 }
 
+export function arc(from: Vec, to: Vec): Mat {
+	const unit = (v: Vec) => v.map((n) => n / (Math.hypot(...v) || 1)) as Vec
+	const [a, b] = [unit(from), unit(to)]
+	const [x, y, z] = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+	const cos = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+	if (cos < -0.9999) return Math.abs(a[1]) < 0.9 ? turn(Math.PI, 2, 0) : turn(Math.PI, 0, 1)
+	const k = 1 / (1 + cos)
+	const m = identity()
+	m.set([x * x * k + cos, x * y * k + z, x * z * k - y], 0)
+	m.set([x * y * k - z, y * y * k + cos, y * z * k + x], 4)
+	m.set([x * z * k + y, y * z * k - x, z * z * k + cos], 8)
+	return m
+}
+
 export function perspective(fov: number, aspect: number, near: number, far: number): Float32Array {
 	const f = 1 / Math.tan(fov / 2)
 	const m = new Float32Array(16)

@@ -1,8 +1,9 @@
 import { join } from "node:path"
 import type { Readable } from "node:stream"
-import { MODEL, PREFAB, type LookMaterial, type PrefabLook, type PrefabUse } from "../../shared/types"
+import { MODEL, PREFAB, type LookMaterial, type ModelClip, type PrefabLook, type PrefabUse } from "../../shared/types"
+import { parseClip } from "./clips"
 import { UserError } from "./errors"
-import { parseModelMeta, readPrefab, visibleUses, type ModelMeta, type ModelUse } from "./prefab"
+import { parseModelMeta, readPrefab, usesOf, type ModelMeta, type ModelUse } from "./prefab"
 import { eachPart, firstLine, readText, writeBody, type Part } from "./unitypackage"
 
 const MATERIAL_SIZE = 1024 * 1024
@@ -11,6 +12,9 @@ const MATERIAL = /\.mat$/i
 const PREFAB_SIZE = 64 * 1024 * 1024
 const NESTED_SIZE = 16 * 1024 * 1024
 const META_SIZE = 4 * 1024 * 1024
+const CLIP = /\.anim$/i
+const CLIP_SIZE = 4 * 1024 * 1024
+const MAX_CLIP_KEYS = 1_000_000
 const SOURCE_TOTAL = 128 * 1024 * 1024
 const TEXTURE = /\.(png|jpe?g)$/i
 const MAX_TEXTURES = 64
@@ -101,6 +105,8 @@ async function readSources(read: Read, pathnames: Map<string, string>, root: str
 	const prefabs = new Map<string, string>()
 	const materials = new Map<string, string>()
 	const metas = new Map<string, string>()
+	const clips: ModelClip[] = []
+	let keys = 0
 	let left = SOURCE_TOTAL
 	const target = (guid: string, part: Part): [Map<string, string>, number] | undefined => {
 		const path = pathnames.get(guid) ?? ""
@@ -110,6 +116,14 @@ async function readSources(read: Read, pathnames: Map<string, string>, root: str
 		return MATERIAL.test(path) ? [materials, MATERIAL_SIZE] : undefined
 	}
 	await eachPart(await read(), async (guid, part, body, size) => {
+		const path = pathnames.get(guid) ?? ""
+		if (part === "asset" && CLIP.test(path) && size <= CLIP_SIZE && keys < MAX_CLIP_KEYS) {
+			const clip = parseClip(path, await readText(body, CLIP_SIZE))
+			if (!clip) return
+			clips.push(clip)
+			for (const curve of clip.curves) keys += curve.keys.length
+			return
+		}
 		const [into, limit] = target(guid, part) ?? []
 		if (!into || !limit) return
 		if (guid === root) {
@@ -120,7 +134,7 @@ async function readSources(read: Read, pathnames: Map<string, string>, root: str
 		}
 		into.set(guid, await readText(body, limit))
 	})
-	return { prefabs, materials, metas }
+	return { prefabs, materials, metas, clips }
 }
 
 export async function readPrefabLook(
@@ -138,14 +152,14 @@ export async function readPrefabLook(
 		(guid) => MODEL.test(pathnames.get(guid) ?? ""),
 	)
 	if (!scene.pieces.length) throw new UserError("この prefab が使う FBX は unitypackage に入っていません。")
-	const uses = visibleUses(scene)
+	const uses = usesOf(scene)
 	const models = new Map<string, ModelMeta>()
 	for (const { model } of uses) models.set(model, parseModelMeta(sources.metas.get(model) ?? ""))
 	const used = new Set<string | undefined>([
 		...uses.flatMap((u) => Object.values(u.materials).flat()),
 		...[...models.values()].flatMap((m) => Object.values(m.remap)),
 	])
-	const guessing = uses.some((u) => u.mesh === undefined && !Object.keys(models.get(u.model)!.remap).length)
+	const guessing = uses.some((u) => u.mesh === null && !Object.keys(models.get(u.model)!.remap).length)
 	const rank = ([guid]: [string, string]) => (used.has(guid) ? 0 : 1)
 	const chosen = [...sources.materials]
 		.filter((material) => guessing || !rank(material))
@@ -153,16 +167,23 @@ export async function readPrefabLook(
 	const { materials, textures } = await withTextures(read, dir, pathnames, chosen)
 	const order = new Map(chosen.map(([guid], index) => [guid, index]))
 	const indexOf = (guid: string | undefined) => order.get(guid ?? "") ?? null
-	const toUse = ({ mesh, hidden, materials: slots }: ModelUse): PrefabUse => ({
-		mesh: mesh ?? null,
+	const toUse = ({ mesh, path, off, enabled, hidden, materials: slots, weights }: ModelUse): PrefabUse => ({
+		mesh,
+		path,
+		off,
+		enabled,
 		hidden,
 		materials: Object.fromEntries(
 			Object.entries(slots).map(([id, guids]) => [id, Array.from(guids, (guid) => indexOf(guid))]),
+		),
+		weights: Object.fromEntries(
+			Object.entries(weights).map(([id, values]) => [id, Array.from(values, (value) => value ?? null)]),
 		),
 	})
 	return {
 		look: {
 			materials,
+			clips: sources.clips.sort((a, b) => a.path.localeCompare(b.path, "ja")),
 			models: [...models].map(([guid, { scale, ids, remap }]) => ({
 				path: pathnames.get(guid)!,
 				scale,
