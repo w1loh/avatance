@@ -233,6 +233,20 @@ export const OPENABLE =
 export const MODEL = /\.fbx$/i
 export const PREFAB = /\.prefab$/i
 
+export interface FittingPrefab {
+	hash: string
+	package: string
+	path: string
+}
+export interface FittingItem {
+	productId: string
+	prefabs: FittingPrefab[]
+}
+export interface Fitting {
+	avatar: FittingItem | null
+	items: FittingItem[]
+}
+
 export interface LookMaterial {
 	name: string
 	color: [number, number, number, number]
