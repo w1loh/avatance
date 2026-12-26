@@ -18,7 +18,6 @@ export interface Wire {
 	points: WebGLBuffer
 	lines: WebGLBuffer
 	triangles: WebGLBuffer
-	corners: Vec[]
 }
 
 const gather = <T extends Float32Array | Uint16Array | Uint8Array>(from: T, points: Uint32Array, size: number) => {
@@ -68,9 +67,6 @@ export function upload(gl: WebGL2RenderingContext, model: Model) {
 		points,
 		lines: buffer(gl.ELEMENT_ARRAY_BUFFER, model.lines),
 		triangles: buffer(gl.ELEMENT_ARRAY_BUFFER, model.triangles),
-		corners: [0, 1, 2, 3, 4, 5, 6, 7].map(
-			(i) => [0, 1, 2].map((a) => ((i >> a) & 1 ? model.max : model.min)[a]!) as Vec,
-		),
 	}
 	const surfaces = model.parts.map((part): Surface => {
 		const { name, mesh, points, uvs } = part
@@ -95,8 +91,14 @@ export function boneTexture(gl: WebGL2RenderingContext, count: number) {
 	gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 4, count)
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+	const use = () => {
+		gl.activeTexture(gl.TEXTURE1)
+		gl.bindTexture(gl.TEXTURE_2D, texture)
+		gl.activeTexture(gl.TEXTURE0)
+	}
 	return {
 		texture,
+		use,
 		set(matrices: Float32Array) {
 			gl.activeTexture(gl.TEXTURE1)
 			gl.bindTexture(gl.TEXTURE_2D, texture)

@@ -10,6 +10,7 @@ export interface DrawFrame {
 	gl: WebGL2RenderingContext
 	view: Float32Array
 	projection: Float32Array
+	depths: [near: number, far: number]
 }
 
 export function begin({ gl, view, projection }: DrawFrame, { program, at }: Program) {
@@ -19,16 +20,20 @@ export function begin({ gl, view, projection }: DrawFrame, { program, at }: Prog
 	gl.uniform1i(at("bones"), 1)
 }
 
-export function drawSurfaces(
-	frame: DrawFrame,
-	{ at }: Program,
-	surfaces: Surface[],
-	textures: (WebGLTexture | null)[],
-) {
+export interface Drawn {
+	surface: Surface
+	textures: (WebGLTexture | null)[]
+	bind: () => void
+}
+
+export function drawSurfaces(frame: DrawFrame, { at }: Program, drawn: Drawn[]) {
 	const { gl, view } = frame
 	gl.uniform1i(at("image"), 0)
 	gl.activeTexture(gl.TEXTURE0)
-	const draw = (surface: Surface) => {
+	let bound: Drawn["bind"] | undefined
+	const draw = ({ surface, textures, bind }: Drawn) => {
+		if (bound !== bind) bind()
+		bound = bind
 		const look = surface.look ?? GRAY
 		const texture = look.texture === null ? null : (textures[look.texture] ?? null)
 		gl.bindTexture(gl.TEXTURE_2D, texture)
@@ -40,21 +45,21 @@ export function drawSurfaces(
 		gl.bindVertexArray(surface.vao)
 		gl.drawArrays(gl.TRIANGLES, 0, surface.count)
 	}
-	const blended = surfaces.filter((s) => s.look?.alpha)
+	const blended = drawn.filter(({ surface }) => surface.look?.alpha)
 	gl.uniform1f(at("phase"), 0)
-	for (const surface of surfaces) if (!surface.look?.alpha) draw(surface)
-	for (const surface of blended) draw(surface)
+	for (const one of drawn) if (!one.surface.look?.alpha) draw(one)
+	for (const one of blended) draw(one)
 
-	blended.sort((a, b) => depthOf(view, b.center) - depthOf(view, a.center))
+	blended.sort((a, b) => depthOf(view, b.surface.center) - depthOf(view, a.surface.center))
 	gl.enable(gl.BLEND)
 	gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 	gl.depthMask(false)
 	gl.enable(gl.CULL_FACE)
 	gl.uniform1f(at("phase"), 1)
-	for (const surface of blended)
+	for (const one of blended)
 		for (const face of [gl.FRONT, gl.BACK]) {
 			gl.cullFace(face)
-			draw(surface)
+			draw(one)
 		}
 	gl.depthMask(true)
 	gl.disable(gl.CULL_FACE)
@@ -62,9 +67,8 @@ export function drawSurfaces(
 }
 
 export function drawWires(frame: DrawFrame, { at }: Program, wire: Wire, meshes: MeshSpan[], ink: Vec) {
-	const { gl, view } = frame
-	const depths = wire.corners.map((corner) => depthOf(view, corner))
-	gl.uniform2f(at("range"), Math.min(...depths), Math.max(...depths))
+	const { gl, depths } = frame
+	gl.uniform2f(at("range"), ...depths)
 	gl.uniform3fv(at("ink"), ink)
 	gl.bindVertexArray(wire.vao)
 	gl.colorMask(false, false, false, false)

@@ -59,9 +59,15 @@ export interface Rig {
 	left: Vec
 }
 
-export function rigOf(bones: FbxBone[]): Rig | null {
+function rolesOf(bones: FbxBone[]) {
 	const upLeg = bones.some(({ name }) => /up_?leg/i.test(name))
-	const roles = bones.map(({ name }) => roleOf(name, upLeg))
+	return bones.map(({ name }) => roleOf(name, upLeg))
+}
+
+export const follow = ({ joints, left }: Rig, bones: FbxBone[]): Rig => ({ bones, roles: rolesOf(bones), joints, left })
+
+export function rigOf(bones: FbxBone[]): Rig | null {
+	const roles = rolesOf(bones)
 	const groups = new Map<number, Map<Role, Vec>>()
 	const groupOf: number[] = []
 	bones.forEach(({ parent, position }, i) => {

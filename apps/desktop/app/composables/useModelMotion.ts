@@ -1,13 +1,21 @@
-import { frameOf, type Actor, type BoundClip } from "~/utils/clip"
-import { rigOf, type Rig } from "~/utils/humanoid"
+import { adjust, frameOf, type Actor, type BoundClip, type Edits } from "~/utils/clip"
+import { follow, rigOf, type Rig } from "~/utils/humanoid"
 import { restPose } from "~/utils/matrix"
 import type { Model } from "~/utils/mesh"
 import { MOTIONS, poseOf } from "~/utils/motions"
-import type { Viewer } from "~/utils/viewer"
+import type { Layer } from "~/utils/viewer"
 
 const STILL = 0.1
 
-export function useModelMotion(viewer: () => Viewer | undefined, paint: () => void) {
+export interface Figure {
+	layer: Layer
+	model: Model
+	actors: Actor[]
+	clips: BoundClip[]
+	edits?: Edits
+}
+
+export function useModelMotion(paint: () => void) {
 	const clips = shallowRef<BoundClip[]>([])
 	const posable = ref(false)
 	const motion = ref<string | null>(null)
@@ -19,24 +27,32 @@ export function useModelMotion(viewer: () => Viewer | undefined, paint: () => vo
 	const movingClip = computed(() => (chosenClip.value?.length ?? 0) > STILL)
 	const moving = computed(() => movingMotion.value || movingClip.value)
 	const calm = matchMedia("(prefers-reduced-motion: reduce)")
-	let rig: Rig | null = null
-	let actors: Actor[] = []
-	let bones = 0
+	const rigs = new Map<Figure, Rig | null>()
+	let lead: Figure | null = null
 	let time = 0
 	let last = 0
 	let frame = 0
 
-	function applyMotion() {
+	function pose(figure: Figure) {
+		const { layer, model } = figure
 		const chosen = chosenMotion.value
-		viewer()?.setBones(
-			rig && chosen ? poseOf(rig, chosen, chosen.period ? time % chosen.period : 0) : restPose(bones),
+		const rig = rigs.get(figure)
+		layer.setBones(
+			rig && chosen
+				? poseOf(rig, chosen, chosen.period ? time % chosen.period : 0)
+				: restPose(model.bones.length),
 		)
 	}
-	function applyClip() {
-		const length = chosenClip.value?.length ?? 0
-		if (actors.length)
-			viewer()?.setFrame(frameOf(actors, chosenClip.value, movingClip.value ? time % length : length))
+	function dress(figure: Figure) {
+		const { layer, actors, edits } = figure
+		if (!actors.length) return
+		const own = figure === lead ? chosenClip.value : undefined
+		const length = own?.length ?? 0
+		const now = frameOf(actors, own, movingClip.value ? time % length : length)
+		layer.setFrame(edits ? adjust(now, actors, edits) : now)
 	}
+	const applyMotion = () => rigs.forEach((_, figure) => pose(figure))
+	const applyClip = () => lead && dress(lead)
 	function tick(now: number) {
 		time += Math.min((now - last) / 1000, 0.1)
 		last = now
@@ -45,13 +61,25 @@ export function useModelMotion(viewer: () => Viewer | undefined, paint: () => vo
 		paint()
 		frame = requestAnimationFrame(tick)
 	}
-	function load(model: Model, cast: Actor[], found: BoundClip[]) {
-		rig = rigOf(model.bones)
-		posable.value = rig !== null
-		bones = model.bones.length
-		actors = cast
-		clips.value = found
-		applyClip()
+	function follows(figure: Figure | null) {
+		lead = figure
+		const rig = figure && rigOf(figure.model.bones)
+		for (const one of rigs.keys()) rigs.set(one, rig && (one === lead ? rig : follow(rig, one.model.bones)))
+		posable.value = !!rig
+		clips.value = figure?.clips ?? []
+		clip.value = null
+		applyMotion()
+	}
+	function add(figure: Figure, leads: boolean) {
+		const rig = lead && rigs.get(lead)
+		rigs.set(figure, rig ? follow(rig, figure.model.bones) : null)
+		if (leads) follows(figure)
+		else pose(figure)
+		dress(figure)
+	}
+	function remove(figure: Figure) {
+		rigs.delete(figure)
+		if (figure === lead) follows(null)
 	}
 
 	watch([motion, clip], () => {
@@ -69,5 +97,5 @@ export function useModelMotion(viewer: () => Viewer | undefined, paint: () => vo
 	})
 	onBeforeUnmount(() => cancelAnimationFrame(frame))
 
-	return { load, clips, posable, motion, clip, playing, moving }
+	return { add, remove, dress, clips, posable, motion, clip, playing, moving }
 }
