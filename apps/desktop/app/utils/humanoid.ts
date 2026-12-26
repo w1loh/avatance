@@ -4,7 +4,7 @@ import type { Vec } from "./matrix"
 export const SIDES = ["L", "R"] as const
 export type Side = (typeof SIDES)[number]
 export type Trunk = "hips" | "spine" | "chest" | "neck" | "head"
-export type Limb = "upperArm" | "lowerArm" | "hand" | "upperLeg" | "lowerLeg" | "foot"
+export type Limb = "shoulder" | "upperArm" | "lowerArm" | "hand" | "upperLeg" | "lowerLeg" | "foot"
 export type Role = Trunk | `${Limb}${Side}`
 
 const TRUNK: Record<string, Trunk> = {
@@ -17,6 +17,9 @@ const TRUNK: Record<string, Trunk> = {
 	head: "head",
 }
 const LIMBS: Record<string, Limb> = {
+	shoulder: "shoulder",
+	clavicle: "shoulder",
+	collarbone: "shoulder",
 	upperarm: "upperArm",
 	arm: "upperArm",
 	lowerarm: "lowerArm",

@@ -5,8 +5,10 @@ import type { FbxBone } from "../app/utils/fbx"
 import { follow, rigOf } from "../app/utils/humanoid"
 import { matchLooks } from "../app/utils/looks"
 import { readModel } from "../app/utils/mesh"
-import { MOTIONS, poseOf } from "../app/utils/motions"
+import { MOTIONS } from "../app/utils/motions"
+import { poseAt, spread } from "../app/utils/pose"
 import { readPrefabScene, unityId } from "../app/utils/prefab"
+import { loadRecording } from "../app/utils/recording"
 import { parseClip } from "../server/lib/clips"
 import { Library } from "../server/lib/library"
 import { parseMaterial } from "../server/lib/looks"
@@ -301,14 +303,13 @@ it("FBX の設定から番号の表、割り当て、倍率を読む", () => {
 	})
 })
 
+const recording = await loadRecording()
+const motionOf = (id: string) => MOTIONS.find((m) => m.id === id)!
+
 function posed(id: string, time = 0) {
 	const model = readModel(figure())
 	const rig = rigOf(model.bones)!
-	const bones = poseOf(
-		rig,
-		MOTIONS.find((m) => m.id === id)!,
-		time,
-	)
+	const bones = spread(rig, poseAt(rig, motionOf(id), recording, time)!)
 	const place = (point: number) => {
 		const m = bones.subarray(model.joints[point * 4]! * 16)
 		const [x, y, z] = model.positions.subarray(point * 3, point * 3 + 3)
@@ -328,8 +329,8 @@ function posed(id: string, time = 0) {
 it("衣装の骨をアバターの姿勢に合わせる", () => {
 	const { bones } = readModel(figure())
 	const rig = rigOf(bones)!
-	const walk = MOTIONS.find((m) => m.id === "walk")!
-	const body = poseOf(rig, walk, 0.3)
+	const pose = poseAt(rig, motionOf("walk"), recording, 0.3)!
+	const body = spread(rig, pose)
 	const at = (list: FbxBone[], values: Float32Array, name: string) => {
 		const i = list.findIndex((b) => b.name === name)
 		return [...values.subarray(i * 16, i * 16 + 16)]
@@ -340,11 +341,11 @@ it("衣装の骨をアバターの姿勢に合わせる", () => {
 		{ name: "Head", parent: 0, position: [0, 140, 0] },
 		{ name: "Ribbon", parent: 1, position: [0, 150, 0] },
 	]
-	const worn = poseOf(follow(rig, hat), walk, 0.3)
+	const worn = spread(follow(rig, hat), pose)
 	expect(at(hat, worn, "Head")).toEqual(at(bones, body, "Head"))
 	expect(at(hat, worn, "Ribbon")).toEqual(at(bones, body, "Head"))
 	const coat = bones.map((bone) => ({ ...bone, position: bone.position.map((v) => v + 1) as FbxBone["position"] }))
-	expect(poseOf(follow(rig, coat), walk, 0.3)).toEqual(body)
+	expect(spread(follow(rig, coat), pose)).toEqual(body)
 })
 
 it("手動の調整をアニメーションより優先する", () => {
@@ -408,17 +409,26 @@ it("姿勢と動きを人型に反映し、足を床にそろえる", () => {
 	expect(stand.middle("Hand.L")[0]).toBeCloseTo(-stand.middle("Hand.R")[0]!, 3)
 	expect(posed("cheer").middle("Hand.R")[1]).toBeGreaterThan(160)
 	const sit = posed("sit")
-	expect(sit.middle("Hips")[1]).toBeLessThan(65)
-	expect(sit.middle("Foot.L")[2]).toBeGreaterThan(25)
-	const step = posed("walk", 1.1 / 4)
-	expect(step.middle("Foot.L")[2]).toBeGreaterThan(step.middle("Foot.R")[2]! + 30)
-	expect(step.middle("Hand.L")[2]).toBeLessThan(step.middle("Hand.R")[2]!)
-	for (const { id, period } of MOTIONS)
-		for (let i = 0; i < 12; i++) {
-			const { floor, values } = posed(id, (period * i) / 12)
-			expect(values.every(Number.isFinite)).toBe(true)
-			expect(Math.abs(floor), `${id} ${i}`).toBeLessThan(4)
-		}
+	expect(sit.middle("Hips")[1]).toBeLessThan(75)
+	expect(sit.middle("Foot.L")[2]).toBeGreaterThan(15)
+	const { length } = recording.takes.get("walk")!
+	const stride = (time: number) => {
+		const { middle } = posed("walk", time)
+		return ["Foot", "Hand"].map((name) => middle(`${name}.L`)[2]! - middle(`${name}.R`)[2]!)
+	}
+	const steps = Array.from({ length: 12 }, (_, i) => stride((length * i) / 12)).sort((p, q) => p[0]! - q[0]!)
+	expect(steps[0]![0]).toBeLessThan(-30)
+	expect(steps[11]![0]).toBeGreaterThan(30)
+	expect(steps[0]![1]).toBeGreaterThan(0)
+	expect(steps[11]![1]).toBeLessThan(0)
+	expect([...recording.takes.keys()].sort()).toEqual(MOTIONS.flatMap(({ id, arm }) => (arm ? [] : [id])).sort())
+	for (const [id, take] of recording.takes) {
+		const samples = Array.from({ length: 24 }, (_, i) => posed(id, (take.length * i) / 24))
+		expect(samples.every(({ values }) => values.every(Number.isFinite))).toBe(true)
+		expect(Math.abs(Math.min(...samples.map(({ floor }) => floor))), id).toBeLessThan(4)
+		const [end, start] = [posed(id, take.length - 1e-6).values, posed(id).values]
+		expect(Math.max(...end.map((v, i) => Math.abs(v - start[i]!))), id).toBeLessThan(3)
+	}
 })
 
 const curve = (attribute: string, path: string, type: number, keys: [number, number][]) => `  - serializedVersion: 2

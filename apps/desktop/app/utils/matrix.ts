@@ -59,6 +59,14 @@ export function turn(radians: number, a: number, b: number): Mat {
 	return m
 }
 
+export function fromQuaternion([x, y, z, w]: [number, number, number, number]): Mat {
+	const m = identity()
+	m.set([1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)], 0)
+	m.set([2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)], 4)
+	m.set([2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)], 8)
+	return m
+}
+
 function halfTurn(axis: Vec): Mat {
 	const m = identity()
 	for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) m[c * 4 + r] = 2 * axis[r]! * axis[c]! - (r === c ? 1 : 0)
