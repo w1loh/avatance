@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { UserError } from "./errors"
 import { convertLegacy } from "./legacy"
@@ -35,6 +36,8 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
 	addHidden,
 ]
 const LATEST = BASE + MIGRATIONS.length
+
+export const databaseFile = (dataDir: string) => join(dataDir, "library.sqlite")
 
 function update(db: DatabaseSync, beforeUpdate?: (db: DatabaseSync) => void): void {
 	db.exec(

@@ -10,7 +10,7 @@ const busy = ref("")
 
 async function load() {
 	const found = await tryRead(() => api<Backup[]>("GET", "/backups"))
-	backups.value = found.value ?? []
+	if (found.ok) backups.value = found.value
 }
 onMounted(load)
 
@@ -41,7 +41,7 @@ async function restore(backup: Backup) {
 			/>
 		</h3>
 		<div>
-			<ul v-if="backups?.length" class="hidden-items">
+			<ul v-if="backups?.length" class="pref-items">
 				<li v-for="b in backups" :key="b.name">
 					<span
 						>{{ formatDateTime(b.createdAt)

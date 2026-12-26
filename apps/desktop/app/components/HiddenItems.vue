@@ -8,7 +8,7 @@ const hidden = computed(() => products.value.filter((p) => p.hidden && !p.delete
 	<div class="pref">
 		<h3>非表示の商品<HelpTip :text="HIDE_TIP" /></h3>
 		<div>
-			<ul v-if="hidden.length" class="hidden-items">
+			<ul v-if="hidden.length" class="pref-items">
 				<li v-for="p in hidden" :key="p.id">
 					<span>{{ p.name }}<small>{{ p.shop }}</small></span>
 					<UButton icon="i-lucide-eye" :aria-label="`「${p.name}」を再表示`" @click="show([p.id])"
@@ -26,7 +26,7 @@ const hidden = computed(() => products.value.filter((p) => p.hidden && !p.delete
 			/>
 		</h3>
 		<div>
-			<ul v-if="state!.excluded.length" class="hidden-items">
+			<ul v-if="state!.excluded.length" class="pref-items">
 				<li v-for="item in state!.excluded" :key="item.itemId">
 					<span>{{ item.name || `商品番号 ${item.itemId}` }}<small>{{ item.shop }}</small></span>
 					<UButton

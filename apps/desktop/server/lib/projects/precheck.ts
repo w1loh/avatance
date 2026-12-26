@@ -11,22 +11,25 @@ interface Context {
 	installed: Map<string, string>
 }
 
+function resolve(lib: Library, ref: ReleaseRef) {
+	if (!("releaseId" in ref)) return { packageId: ref.packageId, release: ref.version, productId: null }
+	const { id, productId } = lib.packages.get(lib.releases.get(ref.releaseId).packageId)
+	return { packageId: id, release: ref.releaseId, productId }
+}
+
 export function precheck({ lib, builder, items, installed }: Context, refs: ReleaseRef[]): InstallCheck {
 	const needs = new Map<string, PackageNeed>()
-	const picked = new Map<string, string>()
-	for (const ref of refs) {
-		const own = "releaseId" in ref ? lib.packages.get(lib.releases.get(ref.releaseId).packageId) : null
-		if (own) picked.set(own.id, own.productId)
-		const [packageId, release] = "releaseId" in ref ? [own!.id, ref.releaseId] : [ref.packageId, ref.version]
+	const picked = refs.map((ref) => resolve(lib, ref))
+	for (const { packageId, release } of picked)
 		for (const need of builder.needs(packageId, release, installed)) needs.set(`${need.name} ${need.range}`, need)
-	}
 	const placed = items.filter((i) => i.place === "assets" && !i.migrated)
 	const present = new Set(placed.map((i) => i.packageId))
-	const switched = new Set([...picked].filter(([id]) => !present.has(id)).map(([, productId]) => productId))
+	const chosen = new Set(picked.map((p) => p.packageId))
+	const switched = new Set(picked.filter((p) => !present.has(p.packageId)).map((p) => p.productId))
 	return {
 		needs: [...needs.values()],
 		variants: placed
-			.filter((i) => switched.has(i.productId) && !picked.has(i.packageId))
+			.filter((i) => switched.has(i.productId) && !chosen.has(i.packageId))
 			.map((i) => i.packageName || i.name),
 	}
 }

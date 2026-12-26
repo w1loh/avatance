@@ -2,8 +2,9 @@ import { existsSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { afterEach, beforeEach, expect, it } from "vitest"
-import { applyRestore, listBackups, prepareRestore } from "../server/lib/backups"
+import { listBackups } from "../server/lib/backups"
 import { Library } from "../server/lib/library"
+import { applyRestore, prepareRestore } from "../server/lib/library-restore"
 import { stream, tempDir, unityPackage, zip } from "./fixtures"
 
 let dir: string
@@ -100,6 +101,47 @@ it("内容の変わったパッケージの生成物だけを消す", async () =
 	expect(restore().stale).toEqual([coat.id])
 	expect(existsSync(lib.store.builtPath(coat.id))).toBe(false)
 	expect(existsSync(lib.store.builtPath(boots.id))).toBe(true)
+})
+
+it("配布の停止と取得の順番は、今の内容を保つ", () => {
+	const product = lib.products.create({ name: "衣装", kind: "indexed" })
+	const other = lib.products.create({ name: "帽子", kind: "indexed" })
+	const index = (id: string, productId: string, sequence: number) =>
+		lib.run(
+			"INSERT INTO indexes (package_id, product_id, url, public_key, name, author, sequence) VALUES (?, ?, ?, 'key', '衣装', '', ?)",
+			id,
+			productId,
+			`https://shop.example/${id}`,
+			sequence,
+		)
+	const version = (id: string, name: string, blocked: string | null) =>
+		lib.run(
+			"INSERT INTO index_releases (package_id, version, manifest, files, blocked) VALUES (?, ?, '{}', '[]', ?)",
+			id,
+			name,
+			blocked,
+		)
+	index("a", product, 1)
+	version("a", "1.0.0", null)
+	index("b", other, 1)
+	version("b", "1.0.0", null)
+	lib.backup()
+	lib.run("UPDATE indexes SET sequence = 2 WHERE package_id = 'a'")
+	lib.run("UPDATE index_releases SET blocked = '停止' WHERE package_id = 'a'")
+	version("a", "1.1.0", null)
+	lib.run("DELETE FROM indexes WHERE package_id = 'b'")
+	index("c", lib.products.create({ name: "靴", kind: "indexed" }), 5)
+	version("c", "1.0.0", null)
+	restore()
+	expect(lib.all("SELECT package_id id, sequence FROM indexes ORDER BY id")).toEqual([
+		{ id: "a", sequence: 2 },
+		{ id: "b", sequence: 1 },
+	])
+	expect(lib.all("SELECT package_id id, version, blocked FROM index_releases ORDER BY id, version")).toEqual([
+		{ id: "a", version: "1.0.0", blocked: "停止" },
+		{ id: "a", version: "1.1.0", blocked: null },
+		{ id: "b", version: "1.0.0", blocked: null },
+	])
 })
 
 it("壊れた控えと一覧にない名前を拒否し、今の状態を保つ", async () => {

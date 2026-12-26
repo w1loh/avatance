@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { rmSync } from "node:fs"
 import type { IndexPayload } from "@avatance/shared"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ZipReader } from "../server/lib/archive"
 import { assemblePackage } from "../server/lib/build"
 import { Delivery } from "../server/lib/delivery"
@@ -253,11 +253,9 @@ describe("ALCOM への受け渡し", () => {
 	it("足りないファイルを1件ずつ開き、後のファイルを優先して組み立てる", async () => {
 		const request = delivery.request(NAME, "1.0.0")
 		expect(delivery.request(NAME, "1.0.0")).toBe(request)
-		await tick()
-		expect(opened).toEqual(["https://booth.pm/downloadables/1"])
+		await vi.waitFor(() => expect(opened).toEqual(["https://booth.pm/downloadables/1"]))
 		await receive(main, "main.zip")
-		await tick()
-		expect(opened).toHaveLength(2)
+		await vi.waitFor(() => expect(opened).toHaveLength(2))
 		await receive(materials, "m.zip")
 		await ZipReader.use(await request, async (reader) => {
 			expect(reader.entries.map((e) => e.path).sort()).toEqual([

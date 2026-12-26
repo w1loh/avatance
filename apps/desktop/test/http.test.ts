@@ -414,6 +414,7 @@ describe.skipIf(!existsSync(join(ROOT, ".output/server/index.mjs")))("サーバ�
 	})
 	it("保存先を移しても内容が残る", async () => {
 		const before = await api("GET", "/state")
+		const backups = await api("GET", "/backups")
 		expect(
 			(await call("POST", "/api/data-dir", { body: { path: join(dir, "data", "inner") }, headers: cookie }))
 				.status,
@@ -421,6 +422,7 @@ describe.skipIf(!existsSync(join(ROOT, ".output/server/index.mjs")))("サーバ�
 		await api("POST", "/data-dir", { path: join(dir, "moved") })
 		expect((await api("GET", "/data-dir")).path).toBe(join(dir, "moved"))
 		expect((await api("GET", "/state")).products.length).toBe(before.products.length)
+		expect(await api("GET", "/backups")).toEqual(backups)
 	})
 	it("鍵の発行から書き出しと .avatance の受信まで通る", async () => {
 		const output = join(dir, "shop")

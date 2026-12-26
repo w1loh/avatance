@@ -1,10 +1,9 @@
 import { mkdirSync } from "node:fs"
-import { join } from "node:path"
 import type { DatabaseSync, SQLInputValue, StatementSync } from "node:sqlite"
 import type { BackupKind, Domain, Revisions } from "../../../shared/types"
 import { AssetIndex } from "../assets"
 import { saveBackup } from "../backups"
-import { openDatabase, type Row } from "../db"
+import { databaseFile, openDatabase, type Row } from "../db"
 import { isReserved } from "../inspect"
 import type { Holder } from "../repository-names"
 import { type Counter, readRevisions } from "../revisions"
@@ -47,7 +46,7 @@ export class Library {
 	constructor(readonly dataDir: string) {
 		mkdirSync(dataDir, { recursive: true })
 		this.store = new FileStore(dataDir)
-		this.db = openDatabase(join(dataDir, "library.sqlite"), (db) => saveBackup(db, dataDir, "update"))
+		this.db = openDatabase(databaseFile(dataDir), (db) => saveBackup(db, dataDir, "update"))
 	}
 
 	close(): void {
