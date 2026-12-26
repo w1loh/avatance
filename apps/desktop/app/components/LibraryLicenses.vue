@@ -20,8 +20,8 @@ onMounted(() =>
 <template>
 	<div class="pref">
 		<h3>
-			使用ライブラリ<HelpTip
-				text="Avatance に含まれるソフトウェアと、そのライセンスです。クリックすると全文を表示します。"
+			使用ライブラリと素材<HelpTip
+				text="Avatance に含まれるソフトウェアと素材、そのライセンスです。クリックすると全文を表示します。"
 			/>
 		</h3>
 		<div class="definitions">
@@ -31,7 +31,7 @@ onMounted(() =>
 					type="search"
 					icon="i-lucide-search"
 					placeholder="名前またはライセンスで検索"
-					aria-label="使用ライブラリを検索"
+					aria-label="使用ライブラリと素材を検索"
 				/><small class="flex-none">{{ found.length }}件</small>
 			</div>
 			<ul v-if="found.length">
@@ -43,7 +43,7 @@ onMounted(() =>
 				</li>
 			</ul>
 			<p v-else-if="loaded !== null" class="note">
-				{{ text ? "一致するライブラリがありません。" : "一覧を読み込めません。" }}
+				{{ text ? "一致する項目がありません。" : "一覧を読み込めません。" }}
 			</p>
 		</div>
 	</div>
