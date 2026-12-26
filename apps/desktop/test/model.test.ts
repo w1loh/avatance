@@ -1,8 +1,8 @@
 import { readFileSync, rmSync } from "node:fs"
 import { afterEach, beforeEach, expect, it } from "vitest"
-import { frameOf, valueAt } from "../app/utils/clip"
+import { adjust, frameOf, valueAt, type Actor } from "../app/utils/clip"
 import type { FbxBone } from "../app/utils/fbx"
-import { rigOf } from "../app/utils/humanoid"
+import { follow, rigOf } from "../app/utils/humanoid"
 import { matchLooks } from "../app/utils/looks"
 import { readModel } from "../app/utils/mesh"
 import { MOTIONS, poseOf } from "../app/utils/motions"
@@ -324,6 +324,54 @@ function posed(id: string, time = 0) {
 	const heights = Array.from({ length: model.positions.length / 3 }, (_, i) => place(i)[1]!)
 	return { middle, floor: Math.min(...heights), values: [...bones] }
 }
+
+it("衣装の骨をアバターの姿勢に合わせる", () => {
+	const { bones } = readModel(figure())
+	const rig = rigOf(bones)!
+	const walk = MOTIONS.find((m) => m.id === "walk")!
+	const body = poseOf(rig, walk, 0.3)
+	const at = (list: FbxBone[], values: Float32Array, name: string) => {
+		const i = list.findIndex((b) => b.name === name)
+		return [...values.subarray(i * 16, i * 16 + 16)]
+	}
+	const root: FbxBone = { name: "", parent: -1, position: [0, 0, 0] }
+	const hat: FbxBone[] = [
+		root,
+		{ name: "Head", parent: 0, position: [0, 140, 0] },
+		{ name: "Ribbon", parent: 1, position: [0, 150, 0] },
+	]
+	const worn = poseOf(follow(rig, hat), walk, 0.3)
+	expect(at(hat, worn, "Head")).toEqual(at(bones, body, "Head"))
+	expect(at(hat, worn, "Ribbon")).toEqual(at(bones, body, "Head"))
+	const coat = bones.map((bone) => ({ ...bone, position: bone.position.map((v) => v + 1) as FbxBone["position"] }))
+	expect(poseOf(follow(rig, coat), walk, 0.3)).toEqual(body)
+})
+
+it("手動の調整をアニメーションより優先する", () => {
+	const actor = (name: string): Actor => ({
+		path: ["", name],
+		off: [],
+		enabled: true,
+		weights: [10, 20],
+		shapes: ["a", "b"],
+	})
+	const actors = [actor("Body"), actor("Hat")]
+	const frame = {
+		shown: [true, false],
+		weights: [
+			[100, 20],
+			[0, 0],
+		],
+	}
+	expect(adjust(frame, actors, { shown: {}, weights: {} })).toEqual(frame)
+	expect(adjust(frame, actors, { shown: { "/Hat": true, "/Body": false }, weights: { "/Body": { a: 0 } } })).toEqual({
+		shown: [false, true],
+		weights: [
+			[0, 20],
+			[0, 0],
+		],
+	})
+})
 
 it("骨の名前から人型を判別する", () => {
 	const names = (list: string[]) =>

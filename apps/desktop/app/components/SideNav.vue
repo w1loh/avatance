@@ -93,6 +93,7 @@ function showTrash() {
 				:active="view === 'projects'"
 				@click="go('projects')"
 			/>
+			<NavButton icon="i-lucide-shirt" label="試着室" :active="view === 'fitting'" @click="go('fitting')" />
 
 			<div class="side-head">
 				<span

@@ -5,6 +5,7 @@ export type View =
 	| "inbox"
 	| "check"
 	| "projects"
+	| "fitting"
 	| "set"
 	| "trash"
 	| "indexes"

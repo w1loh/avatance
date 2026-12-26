@@ -215,9 +215,9 @@ const FIGURE: [name: string, parent: number, at: number[], to: number[], thick: 
 	}),
 ]
 
-export function figure(): Buffer {
+export function figure({ parts = /./, grow = 0 } = {}): Buffer {
 	const array = (name: string, list: number[]) => `${name}: *${list.length} {\n a: ${list.join(",")}\n}`
-	const boxes = FIGURE.map(([, , at, to, thick]) =>
+	const boxes = FIGURE.map(([, , at, to, base]) => [at, to, base + grow] as const).map(([at, to, thick]) =>
 		[0, 1, 2, 3, 4, 5, 6, 7].flatMap((corner) =>
 			[0, 1, 2].map((axis) => {
 				const high = CUBE[corner * 3 + axis]! > 0
@@ -229,7 +229,9 @@ export function figure(): Buffer {
 			}),
 		),
 	)
-	const faces = FIGURE.flatMap((_, box) => FACES.map((f) => (f < 0 ? f - box * 8 : f + box * 8)))
+	const faces = FIGURE.flatMap(([name], box) =>
+		(parts.test(name) ? FACES : []).map((f) => (f < 0 ? f - box * 8 : f + box * 8)),
+	)
 	const head = Array.from({ length: 8 }, (_, i) => 4 * 8 + i)
 	const bones = FIGURE.map(([name, parent, at], i) => {
 		const from = parent < 0 ? [0, 0, 0] : FIGURE[parent]![2]
