@@ -1,22 +1,19 @@
 <script setup lang="ts">
 const { go } = useNav()
-const stage = useModelStage()
-const fitting = useFitting(stage)
-const { avatars, room, leadId, loadings } = fitting
-const lead = computed(() => loadings.get(leadId.value ?? ""))
-const problem = computed(
-	() =>
-		fitting.problem.value ||
-		(room.value && !room.value.avatar
-			? "このアバターの商品に prefab と FBX を含む unitypackage がありません。"
-			: lead.value?.problem.value),
-)
+const { avatars, avatarId, choose } = useFittingAvatar()
 const LIMITS =
 	"衣装は FBX の位置と大きさのまま重ねます。prefab での移動や拡大縮小、Modular Avatar の設定、揺れもの、シェーダーの効果は反映しません。体型を変更したアバターとは合わない場合があります。"
+watch(
+	avatars,
+	(list) => {
+		if (avatarId.value && !list.some(({ id }) => id === avatarId.value)) choose("")
+	},
+	{ immediate: true },
+)
 </script>
 
 <template>
-	<section class="page fitting">
+	<section class="page" :class="{ fitting: avatarId }">
 		<PageBar>
 			<header class="page-head">
 				<h2>試着室</h2>
@@ -27,16 +24,7 @@ const LIMITS =
 			<p>試着に使用するアバターの商品がありません。アバターの商品の詳細で「アバター名」を設定してください。</p>
 			<UButton icon="i-lucide-boxes" class="mt-3" @click="go('all')">商品の一覧を開く</UButton>
 		</div>
-		<div v-else class="room">
-			<FittingRack :fitting="fitting" />
-			<ModelStage
-				:stage="stage"
-				name="試着"
-				:label="lead?.label.value ?? '読み込んでいます'"
-				:problem="problem"
-				:progress="lead?.progress.value"
-			/>
-			<FittingLayers :fitting="fitting" />
-		</div>
+		<FittingAvatars v-else-if="!avatarId" />
+		<FittingRoom v-else />
 	</section>
 </template>

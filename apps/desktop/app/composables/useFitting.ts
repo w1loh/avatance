@@ -8,8 +8,6 @@ export interface Garment extends FittingItem {
 }
 
 const MAX_WORN = 8
-const avatarId = ref("")
-const garments = ref<Garment[]>([])
 
 const samePrefab = (a: FittingPrefab, b: FittingPrefab) =>
 	a.hash === b.hash && a.package === b.package && a.path === b.path
@@ -21,19 +19,13 @@ function renew(garment: Garment | undefined, item: FittingItem): Garment {
 }
 
 export function useFitting(stage: ModelStage) {
-	const { state, product } = useSync()
+	const { avatars, avatarId, garments, choose: enter } = useFittingAvatar()
 	const { toast } = useNotice()
 	const models = useWornModels(stage)
 	const room = shallowRef<Fitting | null>(null)
 	const problem = ref("")
 	let left = false
 
-	const avatars = computed(() =>
-		state.value!.avatars.filter(({ productId }) => {
-			const own = product(productId)
-			return own && !own.deletedAt && !own.hidden
-		}),
-	)
 	const leadId = computed(() => room.value?.avatar?.productId)
 	const worn = computed(() => new Set(garments.value.map((g) => g.productId)))
 
@@ -94,18 +86,10 @@ export function useFitting(stage: ModelStage) {
 	}
 	function choose(id: string) {
 		for (const { productId } of garments.value) models.remove(productId)
-		garments.value = []
 		room.value = null
-		avatarId.value = id
+		enter(id)
 	}
 
-	watch(
-		avatars,
-		(list) => {
-			if (!list.some((a) => a.id === avatarId.value)) choose(list[0]?.id ?? "")
-		},
-		{ immediate: true },
-	)
 	watch([avatarId, revisionOf(["library", "indexes"])], refresh, { immediate: true })
 	onBeforeUnmount(() => {
 		left = true
