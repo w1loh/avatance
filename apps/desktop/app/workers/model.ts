@@ -1,9 +1,8 @@
 import type { ModelLook, PrefabLook } from "../../shared/types"
 import type { Actor, BoundClip } from "../utils/clip"
-import { matchLooks } from "../utils/looks"
+import { matchLooks, type Look } from "../utils/looks"
 import { buffersOf, readModel, type Model } from "../utils/mesh"
 import { readPrefabScene } from "../utils/prefab"
-import type { Look } from "../utils/viewer"
 
 export interface ModelRequest {
 	base: string

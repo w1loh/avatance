@@ -1,5 +1,5 @@
 import type { ClipCurve, ModelClip } from "../../shared/types"
-import { scalar } from "./yaml"
+import { scalar } from "./unity-yaml"
 
 const MAX_KEYS = 2000
 const SHAPE = "blendShape."
@@ -13,7 +13,7 @@ const slope = (text: string | undefined) => {
 function keysOf(curve: string): (number | null)[] {
 	const keys: (number | null)[] = []
 	for (const [, time, value, before, after] of curve.matchAll(
-		/^\s+time: (\S+)\r?\n\s+value: (\S+)\r?\n\s+inSlope: (\S+)\r?\n\s+outSlope: (\S+)/gm,
+		/^ +time: (\S+)\r?\n +value: (\S+)\r?\n +inSlope: (\S+)\r?\n +outSlope: (\S+)/gm,
 	)) {
 		if (keys.length >= MAX_KEYS * 4) break
 		keys.push(Number(time) || 0, Number(value) || 0, slope(before), slope(after))

@@ -1,5 +1,16 @@
 import { SIDES, type Rig, type Role, type Side, type Trunk } from "./humanoid"
-import { arc, chain, identity, multiply, rotation, transform, translation, type Mat, type Vec } from "./matrix"
+import {
+	arc,
+	chain,
+	identity,
+	multiply,
+	restPose,
+	rotation,
+	transform,
+	translation,
+	type Mat,
+	type Vec,
+} from "./matrix"
 
 interface Bend {
 	upper: Vec
@@ -172,12 +183,6 @@ function place({ joints, left }: Rig, turned: Map<Role, Mat>): Map<Role, Mat> {
 		for (const [role, matrix] of placed) placed.set(role, multiply(ground, matrix))
 	}
 	return placed
-}
-
-export const restPose = (count: number) => {
-	const out = new Float32Array(count * 16)
-	for (let i = 0; i < count; i++) out.set(identity(), i * 16)
-	return out
 }
 
 export function poseOf(rig: Rig, motion: Motion, time: number): Float32Array {

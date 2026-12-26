@@ -1,7 +1,8 @@
 import { frameOf, type Actor, type BoundClip } from "~/utils/clip"
 import { rigOf, type Rig } from "~/utils/humanoid"
+import { restPose } from "~/utils/matrix"
 import type { Model } from "~/utils/mesh"
-import { MOTIONS, poseOf, restPose } from "~/utils/motions"
+import { MOTIONS, poseOf } from "~/utils/motions"
 import type { Viewer } from "~/utils/viewer"
 
 const STILL = 0.1

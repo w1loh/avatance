@@ -1,9 +1,8 @@
-import type { LookMaterial, PrefabLook, PrefabModel, PrefabUse } from "../../shared/types"
+import type { PrefabLook, PrefabModel, PrefabUse } from "../../shared/types"
 import { bindClips, frameOf, type Actor, type BoundClip } from "./clip"
 import { openFbx, type Fbx, type FbxMesh } from "./fbx"
-import { matchLooks } from "./looks"
+import { matchLooks, type Look } from "./looks"
 import { addBones, addMesh, finish, newBuilder, type Model } from "./mesh"
-import type { Look } from "./viewer"
 import { xxhash64 } from "./xxhash"
 
 const ROOT = "//RootNode"
@@ -38,27 +37,25 @@ function identify({ path }: FbxMesh, collapsed: boolean, ids: Record<string, str
 	}
 }
 
-interface Role {
+interface Casting {
 	mesh: FbxMesh
 	slots: (number | null)[]
 	actor: Actor
 }
 
-function roleOf(mesh: FbxMesh, use: PrefabUse, identity: Identity): Role | null {
+function castOf(mesh: FbxMesh, use: PrefabUse, identity: Identity): Casting | null {
 	const shapes = mesh.shapes.map((shape) => shape.name)
 	const { below, objects, renderers } = identity
 	const id = use.mesh ?? renderers.find((r) => use.materials[r] ?? use.weights[r]) ?? ""
 	if (use.mesh !== null && use.mesh !== identity.mesh) return null
-	const inner = use.mesh === null ? below : []
 	const root = use.path.length ? use.path : [""]
-	const hidden =
-		inner.length || use.mesh === null ? objects.flatMap((o, i) => (use.hidden.includes(o) ? [i] : [])) : []
+	const hidden = objects.flatMap((o, depth) => (use.hidden.includes(o) ? [root.length - 1 + depth] : []))
 	return {
 		mesh,
 		slots: use.materials[id] ?? [],
 		actor: {
-			path: [...root, ...inner],
-			off: [...use.off, ...hidden.map((depth) => root.length - 1 + depth)],
+			path: use.mesh === null ? [...root, ...below] : root,
+			off: [...use.off, ...hidden],
 			enabled: use.enabled && !renderers.some((r) => use.hidden.includes(r)),
 			weights: shapes.map((_, i) => use.weights[id]?.[i] ?? 0),
 			shapes,
@@ -66,7 +63,7 @@ function roleOf(mesh: FbxMesh, use: PrefabUse, identity: Identity): Role | null 
 	}
 }
 
-const plain = (mesh: FbxMesh): Role => ({
+const plain = (mesh: FbxMesh): Casting => ({
 	mesh,
 	slots: [],
 	actor: {
@@ -78,14 +75,14 @@ const plain = (mesh: FbxMesh): Role => ({
 	},
 })
 
-function rolesIn({ meshes, collapsed }: Fbx, { ids, uses }: PrefabModel): Role[] {
+function castIn({ meshes, collapsed }: Fbx, { ids, uses }: PrefabModel): Casting[] {
 	const identities = meshes.map((mesh) => identify(mesh, collapsed, ids))
 	const known = new Set(identities.map((i) => i.mesh))
 	if (uses.every((use) => use.mesh !== null && !known.has(use.mesh))) return meshes.map(plain)
 	return meshes.flatMap((mesh, i) => {
-		const roles = uses.flatMap((use) => roleOf(mesh, use, identities[i]!) ?? [])
-		const seen = roles.find(({ actor }) => actor.enabled && !actor.off.length)
-		return seen ?? roles[0] ?? []
+		const casts = uses.flatMap((use) => castOf(mesh, use, identities[i]!) ?? [])
+		const seen = casts.find(({ actor }) => actor.enabled && !actor.off.length)
+		return seen ?? casts[0] ?? []
 	})
 }
 
@@ -101,20 +98,21 @@ export function readPrefabScene(look: PrefabLook, files: Uint8Array[]): PrefabSc
 	const out = newBuilder()
 	const looks = new Map<string, Look>()
 	const actors: Actor[] = []
-	const guessed = new Map<string, LookMaterial | undefined>()
+	const guessed = new Map<string, number>()
 	const guess = (name: string) => {
-		if (!guessed.has(name)) guessed.set(name, matchLooks([name], materials).get(name) as LookMaterial | undefined)
-		return guessed.get(name)
+		const index = guessed.get(name) ?? materials.findIndex((m) => m === matchLooks([name], materials).get(name))
+		guessed.set(name, index)
+		return index
 	}
 	models.forEach((model, i) => {
 		const fbx = openFbx(files[i]!)
 		const size = fbx.unit * model.scale
 		const bones = addBones(out, fbx.bones, size)
-		for (const { mesh, slots, actor } of rolesIn(fbx, model)) {
+		for (const { mesh, slots, actor } of castIn(fbx, model)) {
 			const names = mesh.materials.map((name, at) => {
-				const index = slots[mesh.order.indexOf(at)] ?? model.remap[name] ?? null
-				const found = index === null ? guess(name) : materials[index]
-				const part = found ? `look:${materials.indexOf(found)}` : `name:${name}`
+				const index = slots[mesh.order.indexOf(at)] ?? model.remap[name] ?? guess(name)
+				const found = materials[index]
+				const part = found ? `look:${index}` : `name:${name}`
 				if (found) looks.set(part, found)
 				return part
 			})

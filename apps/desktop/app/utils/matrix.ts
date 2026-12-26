@@ -3,6 +3,12 @@ export type Vec = [number, number, number]
 
 export const identity = (): Mat => new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 
+export const restPose = (count: number) => {
+	const out = new Float32Array(count * 16)
+	for (let i = 0; i < count; i++) out.set(identity(), i * 16)
+	return out
+}
+
 export function multiply(a: Mat, b: Mat): Mat {
 	const out = new Float64Array(16)
 	for (let c = 0; c < 4; c++)
@@ -53,12 +59,18 @@ export function turn(radians: number, a: number, b: number): Mat {
 	return m
 }
 
+function halfTurn(axis: Vec): Mat {
+	const m = identity()
+	for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) m[c * 4 + r] = 2 * axis[r]! * axis[c]! - (r === c ? 1 : 0)
+	return m
+}
+
 export function arc(from: Vec, to: Vec): Mat {
 	const unit = (v: Vec) => v.map((n) => n / (Math.hypot(...v) || 1)) as Vec
 	const [a, b] = [unit(from), unit(to)]
 	const [x, y, z] = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 	const cos = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-	if (cos < -0.9999) return Math.abs(a[1]) < 0.9 ? turn(Math.PI, 2, 0) : turn(Math.PI, 0, 1)
+	if (cos < -0.9999) return halfTurn(unit(Math.abs(a[1]) < 0.9 ? [-a[2], 0, a[0]] : [0, -a[2], a[1]]))
 	const k = 1 / (1 + cos)
 	const m = identity()
 	m.set([x * x * k + cos, x * y * k + z, x * z * k - y], 0)

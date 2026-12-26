@@ -10,7 +10,8 @@ import { readPrefabScene, unityId } from "../app/utils/prefab"
 import { parseClip } from "../server/lib/clips"
 import { Library } from "../server/lib/library"
 import { parseMaterial } from "../server/lib/looks"
-import { parseModelMeta } from "../server/lib/prefab"
+import { parseModelMeta } from "../server/lib/model-meta"
+import { readPrefab } from "../server/lib/prefab"
 import { lookTexture, modelFile, modelLook, prefabLook } from "../server/lib/unity-assets"
 import { fbx, figure, guidOf, stream, tempDir, unityPackage, zip } from "./fixtures"
 
@@ -466,4 +467,22 @@ it("シェイプキーの初期値と、アニメーションの値を反映す�
 	)
 	expect(result.weights).toEqual([[30]])
 	expect(result.clips.map(({ weights }) => weights)).toEqual([[[100]]])
+})
+
+it("細工された prefab とアニメーションでも、短時間で読み終える", () => {
+	const many = (text: string) => text.repeat(20_000)
+	const source = `  m_SourcePrefab: ${ref("1", MODEL)}\n`
+	const isModel = (guid: string) => guid === guidOf(MODEL)
+	const started = performance.now()
+	for (const body of [
+		many("    - target: {fileID: 1}\n      propertyPath: m_Name\n      value: a\n"),
+		many("{fileID: 1 "),
+		many("\n"),
+		many("  m_Materials:\n  - {"),
+	])
+		for (const type of [1001, 137])
+			readPrefab("root", () => `--- !u!${type} &5\nObject:\n${source}${body}`, isModel)
+	parseClip("a.anim", anim(`  - curve:\n${many("\n")}${curve("m_IsActive", "a", 1, [[0, 1]])}`))
+	parseMaterial("a", many("\n"))
+	expect(performance.now() - started).toBeLessThan(3000)
 })

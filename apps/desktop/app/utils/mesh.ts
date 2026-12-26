@@ -11,6 +11,8 @@ export interface Part {
 	uvs: Float32Array
 }
 
+const MAX_BONES = 8192
+
 type Range = [start: number, count: number]
 
 export interface MeshSpan {
@@ -58,7 +60,7 @@ export const newBuilder = (): Builder => ({
 export function addBones(out: Builder, bones: FbxBone[], size = 1): number {
 	if (!out.bones.length) out.bones.push({ name: "", parent: -1, position: [0, 0, 0] })
 	const base = out.bones.length
-	for (const { name, parent, position } of bones)
+	for (const { name, parent, position } of bones.slice(0, MAX_BONES - base))
 		out.bones.push({
 			name,
 			parent: parent < 0 ? 0 : base + parent,
@@ -88,15 +90,16 @@ function materialReader(geometry: FBXNode, names: string[]) {
 function addPoints(out: Builder, { geometry, matrix, node, skin }: FbxMesh, bones: number, size: number): number {
 	const vertices = values(child(geometry, "Vertices"))
 	const count = Math.floor(vertices.length / 3)
-	const own: [number, number][] = [[node < 0 ? 0 : node + bones, 1]]
+	const seat = (joint: number) => (joint >= 0 && joint + bones < out.bones.length ? joint + bones : 0)
+	const own: [number, number][] = [[node, 1]]
 	for (let i = 0; i < count; i++) {
 		const place = transform(matrix, vertices[i * 3]!, vertices[i * 3 + 1]!, vertices[i * 3 + 2]!)
 		out.positions.push(place[0] * size, place[1] * size, place[2] * size)
 		const joints = skin?.joints[i]
-		const held = joints ? strongest(joints, skin!.weights[i]!).map(([j, w]) => [j + bones, w] as const) : own
+		const held = joints ? strongest(joints, skin!.weights[i]!) : own
 		const amounts = [0, 1, 2, 3].map((k) => Math.round((held[k]?.[1] ?? 0) * 255))
 		amounts[0]! += 255 - amounts.reduce((sum, amount) => sum + amount, 0)
-		for (let k = 0; k < 4; k++) out.joints.push(held[k]?.[0] ?? 0)
+		for (let k = 0; k < 4; k++) out.joints.push(seat(held[k]?.[0] ?? -1))
 		out.weights.push(...amounts)
 	}
 	return count

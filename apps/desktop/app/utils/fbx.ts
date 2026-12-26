@@ -3,8 +3,6 @@ import { readShapes, readSkin, type Shape, type Skin } from "./deform"
 import { child, key, nameOf, values } from "./fbx-node"
 import { chain, identity, multiply, rotation, scaling, transform, translation, type Mat, type Vec } from "./matrix"
 
-const MAX_BONES = 4096
-
 export interface FbxMesh {
 	geometry: FBXNode
 	matrix: Mat
@@ -79,12 +77,37 @@ function seatBones(ids: string[], parentOf: (id: string) => string | undefined) 
 		if (seats.has(id) || depth > 256) return
 		const parent = parentOf(id)
 		if (parent !== undefined) seat(parent, depth + 1)
-		if (seats.has(id) || order.length >= MAX_BONES) return
+		if (seats.has(id)) return
 		seats.set(id, order.length)
 		order.push(id)
 	}
 	for (const id of ids) seat(id)
 	return { order, seats }
+}
+
+function links(
+	connections: FBXNode[],
+	objects: Map<string, FBXNode>,
+	models: Map<string, FBXNode>,
+	materials: Map<string, string>,
+) {
+	const parents = new Map<string, string>()
+	const attached = new Map<string, FBXNode[]>()
+	const slots = new Map<string, string[]>()
+	const push = <T>(into: Map<string, T[]>, to: string, item: T) => {
+		const held = into.get(to)
+		if (held) held.push(item)
+		else into.set(to, [item])
+	}
+	for (const { props } of connections) {
+		if (props[0] !== "OO") continue
+		const [from, to] = [key(props[1]), key(props[2])]
+		const [node, material] = [objects.get(from), materials.get(from)]
+		if (material !== undefined) push(slots, to, material)
+		else if (models.has(to)) parents.set(from, to)
+		else if (node) push(attached, to, node)
+	}
+	return { parentOf: (id: string) => parents.get(id), linked: (id: string) => attached.get(id) ?? [], slots }
 }
 
 export function openFbx(data: Uint8Array): Fbx {
@@ -93,27 +116,14 @@ export function openFbx(data: Uint8Array): Fbx {
 	const geometries = new Map<string, FBXNode>()
 	const models = new Map<string, FBXNode>()
 	const materials = new Map<string, string>()
+	const objects = new Map<string, FBXNode>()
 	for (const node of top("Objects")?.nodes ?? []) {
+		objects.set(key(node.props[0]), node)
 		if (node.name === "Material") materials.set(key(node.props[0]), nameOf(node, "Material"))
 		if (node.name === "Geometry" && node.props[2] === "Mesh") geometries.set(key(node.props[0]), node)
 		if (node.name === "Model") models.set(key(node.props[0]), node)
 	}
-	const parents = new Map<string, string>()
-	const deformers = new Map<string, FBXNode[]>()
-	const objects = new Map((top("Objects")?.nodes ?? []).map((node) => [key(node.props[0]), node]))
-	const slots = new Map<string, string[]>()
-	for (const c of top("Connections")?.nodes ?? []) {
-		if (c.props[0] !== "OO") continue
-		const [from, to] = [key(c.props[1]), key(c.props[2])]
-		if (models.has(to)) parents.set(from, to)
-		else if (objects.has(from)) {
-			const held = deformers.get(to) ?? []
-			held.push(objects.get(from)!)
-			deformers.set(to, held)
-		}
-		const material = materials.get(from)
-		if (material !== undefined) slots.set(to, [...(slots.get(to) ?? []), material])
-	}
+	const { parentOf, linked, slots } = links(top("Connections")?.nodes ?? [], objects, models, materials)
 	const settings = properties(top("GlobalSettings") ?? { name: "", props: [], nodes: [] })
 	const [upAxis] = settings("UpAxis", [1, 0, 0])
 	const [upSign] = settings("UpAxisSign", [1, 0, 0])
@@ -125,14 +135,10 @@ export function openFbx(data: Uint8Array): Fbx {
 		if (cached) return cached
 		const node = models.get(id)
 		if (!node || depth > 256) return up
-		const parent = parents.get(id)
-		const m = multiply(parent && models.has(parent) ? world(parent, depth + 1) : up, local(node))
+		const parent = parentOf(id)
+		const m = multiply(parent === undefined ? up : world(parent, depth + 1), local(node))
 		globals.set(id, m)
 		return m
-	}
-	const parentOf = (id: string) => {
-		const parent = parents.get(id)
-		return parent !== undefined && models.has(parent) ? parent : undefined
 	}
 	const pathOf = (id: string | undefined) => {
 		const path: string[] = []
@@ -141,7 +147,6 @@ export function openFbx(data: Uint8Array): Fbx {
 		return path
 	}
 	const { order, seats } = seatBones([...models.keys()], parentOf)
-	const linked = (id: string) => deformers.get(id) ?? []
 	const [unit] = settings("UnitScaleFactor", [1, 0, 0])
 	return {
 		meshes: [...geometries].map(([id, geometry]) => {

@@ -1,22 +1,14 @@
-import { scalar } from "./yaml"
+import { blocks, list, mixIds, off, reference, REFERENCE, scalar, toId, type Block, type Reference } from "./unity-yaml"
 
-const MASK = (1n << 63n) - 1n
 const MAX_DEPTH = 8
-const MAX_PIECES = 4096
+const MAX_PIECES = 1024
+const MAX_ENTRIES = 200_000
+const MAX_PARENTS = 256
 const OBJECT = "1"
 const TRANSFORMS = new Set(["4", "224"])
 const FILTER = "33"
 const RENDERERS = new Set(["23", "137"])
 const INSTANCE = "1001"
-const REFERENCE = String.raw`\{fileID: (-?\d+)(?:,\s+guid: ([0-9a-f]{32}))?[^}]*\}`
-
-const toId = (value: string) => BigInt(value) & MASK
-
-interface Reference {
-	id: bigint
-	guid?: string
-}
-
 export interface Piece {
 	model: string
 	key: bigint
@@ -33,12 +25,6 @@ export interface PrefabScene {
 	pieces: Piece[]
 }
 
-interface Block {
-	type: string
-	id: bigint
-	body: string
-}
-
 interface Placed {
 	object: bigint
 	father: bigint
@@ -52,39 +38,24 @@ const emptyScene = (): PrefabScene => ({
 	pieces: [],
 })
 
-function* blocks(text: string): Generator<Block> {
-	const heads = [...text.matchAll(/^--- !u!(\d+) &(-?\d+)( stripped)?/gm)]
-	for (const [i, head] of heads.entries())
-		if (!head[3]) yield { type: head[1]!, id: toId(head[2]!), body: text.slice(head.index, heads[i + 1]?.index) }
-}
-
-const references = (text: string): Reference[] =>
-	[...text.matchAll(new RegExp(REFERENCE, "g"))].map(([, id, guid]) => ({ id: toId(id!), guid }))
-
-const reference = (body: string, key: string): Reference | undefined =>
-	references(body.match(new RegExp(`^\\s*${key}: ${REFERENCE}`, "m"))?.[0] ?? "")[0]
-
-const list = (body: string, key: string): Reference[] =>
-	references(body.match(new RegExp(`^\\s*${key}:\\r?\\n((?:\\s*- \\{[^}]*\\}\\r?\\n?)*)`, "m"))?.[1] ?? "")
-
-const off = (body: string, key: string) => new RegExp(`^\\s*${key}: 0\\s*$`, "m").test(body)
-
 function put<T>(into: Map<bigint, (T | undefined)[]>, id: bigint, slot: string, value: T | undefined) {
 	const slots = [...(into.get(id) ?? [])]
 	slots[Number(slot)] = value
 	into.set(id, slots)
 }
 
+const CHANGE = new RegExp(
+	String.raw`^ *${REFERENCE}\s+propertyPath: '?(m_IsActive|m_Enabled|m_Name|(m_Materials|m_BlendShapeWeights)\.Array\.data\[(\d{1,4})\])'?\r?\n +value: ?([\s\S]*?)\r?\n +objectReference: ${REFERENCE}`,
+)
+
 function modify(scene: PrefabScene, body: string) {
-	const pattern = new RegExp(
-		String.raw`- target: ${REFERENCE}\s+propertyPath: '?(m_IsActive|m_Enabled|m_Name|(m_Materials|m_BlendShapeWeights)\.Array\.data\[(\d{1,4})\])'?\r?\n\s+value: ?([\s\S]*?)\r?\n\s+objectReference: ${REFERENCE}`,
-		"g",
-	)
-	for (const [, target, , property, list, slot, value, , material] of body.matchAll(pattern)) {
-		const id = toId(target!)
+	for (const change of body.split("- target:").slice(1)) {
+		const [, target, , property, slots, slot, value, , material] = change.match(CHANGE) ?? []
+		if (!target) continue
+		const id = toId(target)
 		if (property === "m_Name") scene.names.set(id, scalar(value!))
-		else if (!list) scene.shown.set(id, value!.trim() !== "0")
-		else if (list === "m_Materials") put(scene.materials, id, slot!, material)
+		else if (!slots) scene.shown.set(id, value!.trim() !== "0")
+		else if (slots === "m_Materials") put(scene.materials, id, slot!, material)
 		else put(scene.weights, id, slot!, Number(value) || 0)
 	}
 	for (const key of ["m_RemovedComponents", "m_RemovedGameObjects"])
@@ -100,7 +71,7 @@ const copy = (scene: PrefabScene): PrefabScene => ({
 })
 
 function lift(scene: PrefabScene, instance: bigint, parents: bigint[]): PrefabScene {
-	const up = (id: bigint) => (id ^ instance) & MASK
+	const up = (id: bigint) => mixIds(id, instance)
 	const rekey = <T>(map: Map<bigint, T>) => new Map([...map].map(([id, value]) => [up(id), value]))
 	return {
 		shown: rekey(scene.shown),
@@ -135,15 +106,26 @@ function hierarchy(found: Block[]) {
 	}
 	const above = (transform: bigint) => {
 		const objects = new Set<bigint>()
-		for (let at = transforms.get(transform); at && !objects.has(at.object); at = transforms.get(at.father))
+		for (
+			let at = transforms.get(transform);
+			at && !objects.has(at.object) && objects.size < MAX_PARENTS;
+			at = transforms.get(at.father)
+		)
 			objects.add(at.object)
 		return [...objects]
 	}
 	return { above, around: (object: bigint) => [...new Set([object, ...above(byObject.get(object) ?? 0n)])] }
 }
 
-function addRenderers(scene: PrefabScene, found: Block[], isModel: (guid: string) => boolean) {
-	const { around } = hierarchy(found)
+const entries = ({ shown, materials, names, weights }: PrefabScene) =>
+	shown.size + materials.size + names.size + weights.size
+
+function addRenderers(
+	scene: PrefabScene,
+	found: Block[],
+	around: (object: bigint) => bigint[],
+	isModel: (guid: string) => boolean,
+) {
 	const filters = new Map<bigint, Reference | undefined>()
 	for (const { type, body } of found)
 		if (type === FILTER) filters.set(reference(body, "m_GameObject")?.id ?? 0n, reference(body, "m_Mesh"))
@@ -184,11 +166,12 @@ export function readPrefab(
 		if (cached) return cached
 		const found = [...blocks(text)]
 		const scene = emptyScene()
-		addRenderers(scene, found, isModel)
-		const { above } = hierarchy(found)
+		const { above, around } = hierarchy(found)
+		addRenderers(scene, found, around, isModel)
 		for (const { type, id, body } of found) {
 			const source = type === INSTANCE ? reference(body, "m_SourcePrefab")?.guid : undefined
 			if (!source) continue
+			if (scene.pieces.length >= MAX_PIECES || entries(scene) >= MAX_ENTRIES) break
 			const base = load(source, [...trail, guid])
 			if (!base.pieces.length) continue
 			const own = copy(base)
@@ -218,8 +201,11 @@ export function usesOf({ shown, materials, names, weights, pieces }: PrefabScene
 	const visible = (id: bigint) => shown.get(id) !== false
 	const own = new Set(pieces.flatMap((p) => [p.renderer, ...p.parents]))
 	const inherited = <T>(map: Map<bigint, T>) => [...map].filter(([id]) => !own.has(id))
-	const hidden = inherited(shown).flatMap(([id, on]) => (on ? [] : [id]))
-	const changed = { materials: inherited(materials), weights: inherited(weights) }
+	const share = Math.floor(MAX_ENTRIES / Math.max(pieces.filter((p) => p.mesh === undefined).length, 1))
+	const hidden = inherited(shown)
+		.flatMap(([id, on]) => (on ? [] : [id]))
+		.slice(0, share)
+	const changed = { materials: inherited(materials).slice(0, share), weights: inherited(weights).slice(0, share) }
 	return pieces.map(({ model, key, parents, renderer, mesh }) => {
 		const above = parents.toReversed()
 		const place = {
@@ -238,7 +224,7 @@ export function usesOf({ shown, materials, names, weights, pieces }: PrefabScene
 				weights: { [id]: weights.get(renderer) ?? [] },
 			}
 		}
-		const inner = (id: bigint) => String((id ^ key) & MASK)
+		const inner = (id: bigint) => String(mixIds(id, key))
 		const within = <T>(entries: [bigint, T][]) =>
 			Object.fromEntries(entries.map(([id, value]) => [inner(id), value]))
 		return {
@@ -249,35 +235,4 @@ export function usesOf({ shown, materials, names, weights, pieces }: PrefabScene
 			weights: within(changed.weights),
 		}
 	})
-}
-
-const NAMED = new Set(["1", "23", "43", "137"])
-
-export interface ModelMeta {
-	scale: number
-	ids: Record<string, string>
-	remap: Record<string, string>
-}
-
-export function parseModelMeta(meta: string): ModelMeta {
-	const ids = new Map<string, string>()
-	const name = (type: string, id: string, text: string) => {
-		const key = `${type}:${scalar(text)}`
-		if (NAMED.has(type) && !ids.has(key)) ids.set(key, String(toId(id)))
-	}
-	for (const [, type, id, text] of meta.matchAll(/- first:\s+(\d+): (-?\d+)\r?\n\s+second: (.*)/g))
-		name(type!, id!, text!)
-	const old = meta.match(/^ {2}fileIDToRecycleName:\r?\n((?: {4}.*\r?\n)*)/m)?.[1] ?? ""
-	for (const [, id, text] of old.matchAll(/^ {4}(\d{6,8}): (.*)$/gm)) name(id!.slice(0, -5), id!, text!)
-	const remap = [
-		...meta.matchAll(
-			/type: UnityEngine:Material\s+assembly: .*\r?\n\s+name: (.*)\r?\n\s+second: \{[^}]*guid: ([0-9a-f]{32})/g,
-		),
-	].map(([, text, guid]) => [scalar(text!), guid!])
-	const scale = Number(meta.match(/^\s+globalScale: ([\d.e-]+)/m)?.[1] ?? 1)
-	return {
-		scale: Number.isFinite(scale) && scale > 0 ? scale : 1,
-		ids: Object.fromEntries(ids),
-		remap: Object.fromEntries(remap),
-	}
 }
