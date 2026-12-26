@@ -65,6 +65,11 @@ function show(model: Model) {
 	}
 }
 
+function finish() {
+	coloring.value = null
+	worker.terminate()
+}
+
 worker.onmessage = ({ data }: MessageEvent<ModelMessage>) => {
 	switch (data.type) {
 		case "progress":
@@ -90,10 +95,10 @@ worker.onmessage = ({ data }: MessageEvent<ModelMessage>) => {
 			break
 		case "error":
 			problem.value = data.message
-		// falls through
+			finish()
+			break
 		case "end":
-			coloring.value = null
-			worker.terminate()
+			finish()
 	}
 }
 const request: ModelRequest = { model: `${base}?${query}`, look: `${base}/look?${query}` }
