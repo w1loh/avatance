@@ -4,6 +4,7 @@ import { UserError } from "./errors"
 import { convertLegacy } from "./legacy"
 import { addRevisions } from "./revisions"
 import {
+	addAvatars,
 	addAvatarScope,
 	addBoothItems,
 	addFingerprint,
@@ -34,6 +35,7 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
 	addProjectMarks,
 	addSets,
 	addHidden,
+	addAvatars,
 ]
 const LATEST = BASE + MIGRATIONS.length
 

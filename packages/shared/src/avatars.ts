@@ -130,6 +130,13 @@ export const AVATARS: AvatarEntry[] = (
 		["リセ", "lise"],
 		["ルキフェル", "lucifer"],
 		["TubeRose"],
+		["りとり", "ritori"],
+		["コトカ", "kotoka"],
+		["連翹", "rengyo"],
+		["セレスト"],
+		["ネモフィラ", "nemophila"],
+		["Azure"],
+		["シュティーアー", "シュティーア", "stier"],
 	] as [string, ...string[]][]
 ).map(([name, ...aliases]) => ({ name, aliases }))
 
