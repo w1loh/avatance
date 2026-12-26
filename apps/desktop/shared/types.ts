@@ -234,6 +234,7 @@ export const MODEL = /\.fbx$/i
 export const PREFAB = /\.prefab$/i
 
 export interface FittingPrefab {
+	releaseId: string | null
 	hash: string
 	package: string
 	path: string

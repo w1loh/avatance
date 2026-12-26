@@ -28,7 +28,7 @@ async function sell(name: string, avatars: string[], data?: Buffer) {
 	const release = draft(hash, name, avatars)
 	await lib.releases.finalize(release)
 	const { packageId } = lib.releases.get(release)
-	return { packageId, productId: lib.packages.get(packageId).productId, hash }
+	return { releaseId: release, packageId, productId: lib.packages.get(packageId).productId, hash }
 }
 const avatarId = (name: string) => lib.avatars.list().find((a) => a.name === name)!.id
 const room = (name = "モデルA") => lib.fittings.get(avatarId(name))
@@ -50,14 +50,14 @@ it("アバターと、そのアバターに対応する衣装を返す", async (
 	expect(await room()).toEqual({
 		avatar: {
 			productId: body.productId,
-			prefabs: [{ hash: body.hash, package: "", path: "Assets/Body/Body.prefab" }],
+			prefabs: [{ releaseId: body.releaseId, hash: body.hash, package: "", path: "Assets/Body/Body.prefab" }],
 		},
 		items: [
 			{
 				productId: coat.productId,
 				prefabs: [
-					{ hash: coat.hash, package: "", path: "Assets/Coat/Red.prefab" },
-					{ hash: coat.hash, package: "", path: "Assets/Coat/Coat.prefab" },
+					{ releaseId: coat.releaseId, hash: coat.hash, package: "", path: "Assets/Coat/Red.prefab" },
+					{ releaseId: coat.releaseId, hash: coat.hash, package: "", path: "Assets/Coat/Coat.prefab" },
 				],
 			},
 		],
@@ -81,7 +81,7 @@ it("最新のリリースのみを対象とし、zip の中の unitypackage も�
 	const { avatar, items } = await room()
 	expect(avatar).toBeNull()
 	expect(items.map((item) => item.prefabs)).toEqual([
-		[{ hash, package: "in/new.unitypackage", path: "Assets/New/New.prefab" }],
+		[{ releaseId: release, hash, package: "in/new.unitypackage", path: "Assets/New/New.prefab" }],
 	])
 })
 
@@ -96,10 +96,10 @@ it("配布インデックスに移行した商品は、配布インデックス�
 	)
 	lib.run("UPDATE packages SET migrated_to = ? WHERE product_id = ?", id, old.productId)
 	lib.avatars.link("モデルA", old.productId)
-	expect((await room()).avatar).toMatchObject({ productId: id, prefabs: [{ hash: old.hash }] })
+	expect((await room()).avatar).toMatchObject({ productId: id, prefabs: [{ releaseId: null, hash: old.hash }] })
 	lib.run(
 		"INSERT INTO index_releases (package_id, version, manifest, files) VALUES ('com.shop.a', '2.0.0', '{}', ?)",
 		JSON.stringify([{ sha256: next.hash }]),
 	)
-	expect((await room()).avatar).toMatchObject({ productId: id, prefabs: [{ hash: next.hash }] })
+	expect((await room()).avatar).toMatchObject({ productId: id, prefabs: [{ releaseId: "2.0.0", hash: next.hash }] })
 })

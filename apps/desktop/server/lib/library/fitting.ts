@@ -8,17 +8,18 @@ import { AVAILABLE_INDEX, highest, LISTED, LIVE_RELEASE } from "./rules"
 interface Source {
 	productId: string
 	packageId: string
+	releaseId: string | null
 	version: string
 	hash: string
 	entries: string[] | null
 }
 
-const MANUAL = `SELECT d.id product_id, p.id package_id, r.version, f.hash, f.entries
+const MANUAL = `SELECT d.id product_id, p.id package_id, IIF(p.migrated_to IS NULL, r.id, NULL) release_id, r.version, f.hash, f.entries
   FROM packages p JOIN products d ON d.id = COALESCE(p.migrated_to, p.product_id)
   JOIN releases r ON r.package_id = p.id JOIN release_files f ON f.release_id = r.id
   WHERE ${LISTED} AND ${LIVE_RELEASE} AND f.kind = 'unity'`
 
-const INDEXED = `SELECT d.id product_id, r.package_id, r.version, j.value->>'sha256' hash, NULL entries
+const INDEXED = `SELECT d.id product_id, r.package_id, r.version release_id, r.version, j.value->>'sha256' hash, NULL entries
   FROM indexes i JOIN products d ON d.id = i.product_id
   JOIN index_releases r USING (package_id), json_each(r.files) j
   WHERE ${LISTED} AND ${AVAILABLE_INDEX}`
@@ -30,6 +31,7 @@ const PREFABS = `SELECT entry, path FROM asset_index a WHERE hash = ? AND path L
 const toSource = (row: Row): Source => ({
 	productId: row.product_id,
 	packageId: row.package_id,
+	releaseId: row.release_id,
 	version: row.version,
 	hash: row.hash,
 	entries: row.entries ? JSON.parse(row.entries) : null,
@@ -43,11 +45,11 @@ export class Fittings {
 			const { version } = highest(files)!
 			return files
 				.filter((file) => file.version === version)
-				.flatMap(({ hash, entries }) =>
+				.flatMap(({ releaseId, hash, entries }) =>
 					this.lib
 						.all(PREFABS, hash)
 						.filter(({ entry }) => !entries || entries.includes(entry))
-						.map(({ entry, path }) => ({ hash, package: entry, path })),
+						.map(({ entry, path }) => ({ releaseId, hash, package: entry, path })),
 				)
 		})
 	}

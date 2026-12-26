@@ -26,6 +26,8 @@ watch(
 				/>
 				<h2>試着室</h2>
 				<HelpTip :text="LIMITS" />
+				<span class="spacer" />
+				<FittingSave v-if="avatarId" />
 			</header>
 		</PageBar>
 		<div v-if="!avatars.length" class="empty">
