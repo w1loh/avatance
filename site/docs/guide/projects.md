@@ -244,6 +244,8 @@ flowchart LR
 
 「Unity に導入」は `Assets/Avatance/Credits/プロジェクト名` にボードの一式を追加します。`CreditBoard` のプレハブをシーンに置いてください。幅は約2メートルです。作り直すと同じファイルを上書きします。
 
+<AppShot name="credit-board" alt="Unity のシーンに置いたクレジットボード。左に見出しと件数、右にスクロールできる使用アセットの一覧" />
+
 - 文字は TextMesh Pro で表示しています。使用する文字のフォントも一緒に追加します
 - TextMesh Pro の必須リソース（TMP Essential Resources）がプロジェクトにない場合は、Unity に付属のものを一緒に追加します
 - ワールド用の VRChat SDK があるプロジェクトでは、VRChat の中で一覧をスクロールできます。SDK がない場合は表示のみです
