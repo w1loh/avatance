@@ -94,7 +94,7 @@ export interface RemoveResult {
 export interface ProjectDetail {
 	project: ProjectSummary
 	items: ProjectItem[]
-	packages: { name: string; displayName: string; version: string; author?: string }[]
+	packages: { name: string; displayName: string; version: string; author?: string; url?: string }[]
 	unknown: { name: string; files: number }[]
 	placed: { folder: string; files: number }[]
 	shared: number
@@ -115,6 +115,7 @@ export interface CreditPackage {
 	displayName: string
 	version: string
 	author: string
+	url: string
 }
 export interface Credits {
 	project: string

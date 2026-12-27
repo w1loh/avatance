@@ -69,7 +69,7 @@ in vec3 place;
 in vec2 coord;
 out vec4 result;
 void main() {
-	vec4 p = textured ? texture(image, coord) : vec4(1.0);
+	vec4 p = textured ? texture(image, coord, -0.6) : vec4(1.0);
 	vec4 c = vec4(p.rgb / max(p.a, 1e-4), p.a) * tint;
 	if (alpha) {
 		if (c.a <= max(cutoff, 0.004) || (phase < 0.5) != (c.a >= 0.98)) discard;

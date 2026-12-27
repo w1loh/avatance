@@ -32,11 +32,12 @@ export function credits(lib: Library, detail: ProjectDetail, used: ProjectItem[]
 	return {
 		project: detail.project.name,
 		products,
-		packages: detail.packages.map(({ name, displayName, version, author }) => ({
+		packages: detail.packages.map(({ name, displayName, version, author, url }) => ({
 			name,
 			displayName,
 			version,
 			author: author ?? "",
+			url: url ?? "",
 		})),
 	}
 }

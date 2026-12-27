@@ -31,12 +31,12 @@ export function useModelStage() {
 		view.setInk([r! / 255, g! / 255, b! / 255])
 		paint()
 	}
-	function add(figure: Omit<Figure, "layer">, leads: boolean): Figure {
+	function add(figure: Omit<Figure, "layer">, leads: boolean, closeness?: number): Figure {
 		view ??= viewer(canvas!)
 		const added: Figure = { ...figure, layer: view.add(figure.model) }
 		motion.add(added, leads)
 		if (!count.value++) {
-			view.focus(added.layer)
+			view.focus(added.layer, closeness)
 			orbit.remember()
 		}
 		ink()
