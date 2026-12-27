@@ -51,6 +51,14 @@ const authorOf = (value: unknown): { author?: string } => {
 	return typeof name === "string" && name.trim() ? { author: name.trim().slice(0, 200) } : {}
 }
 
+const urlOf = (info: Record<string, any> | null): { url?: string } => {
+	const url = [info?.homepage, info?.documentationUrl, info?.repository?.url ?? info?.repository, info?.author?.url]
+		.filter((value) => typeof value === "string")
+		.map((value: string) => value.replace(/^git\+/, "").replace(/\.git$/, ""))
+		.find((value) => value.length <= 300 && /^https?:\/\/\S+$/.test(value))
+	return url ? { url } : {}
+}
+
 export async function readPackages(root: string): Promise<Scan["packages"]> {
 	const locked = (await readObject(join(root, "Packages", "vpm-manifest.json")))?.locked
 	if (!locked || typeof locked !== "object") return []
@@ -62,6 +70,7 @@ export async function readPackages(root: string): Promise<Scan["packages"]> {
 				displayName: String(info?.displayName ?? name),
 				version: String(value?.version ?? info?.version ?? ""),
 				...authorOf(info?.author),
+				...urlOf(info),
 			}
 		}),
 	)

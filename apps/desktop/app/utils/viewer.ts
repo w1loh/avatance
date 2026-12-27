@@ -97,6 +97,7 @@ function layerOf(gl: WebGL2RenderingContext, model: Model) {
 			gl.generateMipmap(gl.TEXTURE_2D)
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
 			image.close()
+			if (textures[index]) gl.deleteTexture(textures[index])
 			textures[index] = texture
 		},
 		release() {
@@ -163,10 +164,10 @@ export function viewer(canvas: HTMLCanvasElement) {
 			layer.release()
 			measure()
 		},
-		focus({ model }: Layer) {
+		focus({ model }: Layer, closeness = 1) {
 			const { center, radius } = reachOf([model])
 			pivot = center
-			Object.assign(camera, { distance: radius / Math.sin(FOV / 2), target: [0, 0, 0] })
+			Object.assign(camera, { distance: radius / Math.sin(FOV / 2) / closeness, target: [0, 0, 0] })
 		},
 		pan(dx: number, dy: number) {
 			const scale = (2 * camera.distance * Math.tan(FOV / 2)) / Math.max(canvas.clientHeight, 1)

@@ -36,12 +36,14 @@ const sections = computed(() => creditSections(props.rows))
 <style scoped>
 .credit-list {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 12px;
 	h3 {
 		margin-bottom: 4px;
 	}
 	ul {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 2px;
 	}
 	li {

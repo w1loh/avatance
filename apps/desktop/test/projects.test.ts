@@ -208,7 +208,10 @@ it("照合の結果からクレジットを作る", async () => {
 			locked: { "com.example.tool": { version: "1.2.3" }, "com.vrchat.base": { version: "3.7.0" } },
 		}),
 	)
-	write("p/Packages/com.example.tool/package.json", '{"displayName":"道具","author":{"name":"架空の作者"}}')
+	write(
+		"p/Packages/com.example.tool/package.json",
+		'{"displayName":"道具","author":{"name":"架空の作者"},"repository":{"url":"git+https://example.com/tool.git"}}',
+	)
 	write("p/Packages/com.vrchat.base/package.json", '{"displayName":"VRChat SDK - Base","author":"VRChat"}')
 	const id = projectId(root)
 	await projects.start(id)
@@ -236,8 +239,14 @@ it("照合の結果からクレジットを作る", async () => {
 			},
 		],
 		packages: [
-			{ name: "com.vrchat.base", displayName: "VRChat SDK - Base", version: "3.7.0", author: "VRChat" },
-			{ name: "com.example.tool", displayName: "道具", version: "1.2.3", author: "架空の作者" },
+			{ name: "com.vrchat.base", displayName: "VRChat SDK - Base", version: "3.7.0", author: "VRChat", url: "" },
+			{
+				name: "com.example.tool",
+				displayName: "道具",
+				version: "1.2.3",
+				author: "架空の作者",
+				url: "https://example.com/tool",
+			},
 		],
 	})
 })

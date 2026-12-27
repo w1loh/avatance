@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Credits } from "~~/shared/types"
+import type { Board, Credits } from "~~/shared/types"
 
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -11,7 +11,7 @@ const rows = computed(() => (credits.value ? creditRows(credits.value) : []))
 const { marked, markedIds, allMarked, mark, toggleAll } = useMarked(() => rows.value.map((r) => r.key))
 const chosen = computed(() => rows.value.filter((r) => markedIds.value.has(r.key)))
 const dropped = computed(() => rows.value.filter((r) => r.credit === "required" && !markedIds.value.has(r.key)))
-const board = useTemplateRef<{ png: () => string }>("board")
+const board = useTemplateRef<{ build: () => Promise<Board> }>("board")
 const sending = ref(false)
 const subtitle = ref("")
 
@@ -29,13 +29,14 @@ async function copyMarkdown() {
 const saveMarkdown = () => saveFile(`${credits.value!.project} クレジット.md`, creditMarkdown(chosen.value))
 async function send() {
 	sending.value = true
-	await sendCredits(props.projectId, board.value!.png())
+	const built = await tryRead(() => board.value!.build())
+	if (built.ok) await sendCredits(props.projectId, built.value)
 	sending.value = false
 }
 </script>
 
 <template>
-	<BaseModal title="クレジットを作成" width="max-w-240" @close="emit('close')">
+	<BaseModal title="クレジットを作成" width="max-w-280" @close="emit('close')">
 		<p v-if="!credits" class="empty">読み込んでいます。</p>
 		<p v-else-if="!rows.length" class="empty">照合で見つかった商品やパッケージはありません。</p>
 		<div v-else class="credits">
@@ -50,8 +51,9 @@ async function send() {
 					><UInput v-model="subtitle" maxlength="100" placeholder="空欄で非表示"
 				/></FieldRow>
 				<p class="note">
-					「Unity に導入」は、この画像を貼った板を Assets/Avatance/Credits
-					に追加します。シーンに置いて使用してください。
+					「Unity に導入」は、スクロールできるボードの prefab を Assets/Avatance/Credits
+					に追加します。シーンに置いて使用してください。フォントにない文字は Unity では □ で表示し、VRChat
+					では補って表示します。
 				</p>
 			</div>
 		</div>
@@ -73,7 +75,7 @@ async function send() {
 <style scoped>
 .credits {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 	gap: 16px;
 }
 .pick {

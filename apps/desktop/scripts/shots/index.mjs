@@ -8,6 +8,7 @@ import { gzipSync } from "node:zlib"
 import { pack } from "tar-stream"
 import { ZipFile } from "yazl"
 import { browser, sleep } from "./browser.mjs"
+import { showCredits, worldCredits } from "./credits.mjs"
 import { vn3Pdf } from "./license.mjs"
 import { assets, guidOf } from "./model.mjs"
 import { makeProjects } from "./projects.mjs"
@@ -299,7 +300,13 @@ try {
 			const { id } = await call("/releases", {
 				...(productId
 					? { productId }
-					: { product: { name, shop, url: "https://example.com/" + encodeURIComponent(name) } }),
+					: {
+							product: {
+								name,
+								shop,
+								url: `https://example.com/items/${1001 + PRODUCTS.findIndex((p) => p[0] === name)}`,
+							},
+						}),
 				label: v,
 				version,
 				avatars,
@@ -595,6 +602,7 @@ try {
 	await press('.project-head [aria-label="そのほかの操作"]')
 	await b.sleep(500)
 	await shot("project-more")
+	await showCredits(b, worldCredits)
 	await press("[role=menuitem]::クレジットを作成")
 	await b.sleep(2500)
 	await crop("project-credits", "[role=dialog]")

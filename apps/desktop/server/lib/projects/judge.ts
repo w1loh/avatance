@@ -52,7 +52,7 @@ export interface Judged {
 export interface Scan {
 	items: Judged[]
 	shared: number
-	packages: { name: string; displayName: string; version: string; author?: string }[]
+	packages: { name: string; displayName: string; version: string; author?: string; url?: string }[]
 	unknown: { name: string; files: number }[]
 	placed: { folder: string; files: number }[]
 }

@@ -1,7 +1,7 @@
 import { PackageId, Sha256 } from "@avatance/shared"
 import { z } from "zod"
 import { Id } from "../lib/ids"
-import { MAX_BOARD_BYTES, packBoard } from "../lib/projects/board"
+import { BoardSchema, MAX_BOARD_BODY, packBoard } from "../lib/projects/board"
 import { credits } from "../lib/projects/credits"
 import type { Route } from "../utils/route"
 
@@ -69,10 +69,8 @@ export default (route: Route) => {
 	route("post", "/projects/:id/credits/unity", async (event) => {
 		const { lib, projects } = useApp()
 		const project = await projects.find(param(event))
-		const { png } = z
-			.object({ png: z.base64().max(Math.ceil(MAX_BOARD_BYTES / 3) * 4) })
-			.parse(await readJson(event))
-		openExternal(await packBoard(lib, project, Buffer.from(png, "base64")))
+		const board = BoardSchema.parse(await readJson(event, MAX_BOARD_BODY))
+		openExternal(await packBoard(lib, project, board))
 	})
 	route("post", "/projects/:id/watch", (event) => useApp().projects.watch(param(event)))
 	route("post", "/projects/:id/unity", (event) => useApp().projects.openUnity(param(event)))

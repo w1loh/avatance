@@ -1,4 +1,4 @@
-import type { UnityProject } from "~~/shared/types"
+import type { Board, UnityProject } from "~~/shared/types"
 
 const { attempt, toast } = useNotice()
 
@@ -42,8 +42,8 @@ const installUnity = (hash: string, path: string, source?: string) =>
 const sendBundle = (items: { hash: string; path: string }[], name: string) =>
 	send(() => api("POST", "/unity/bundle", { items, name }))
 
-const sendCredits = (projectId: string, png: string) =>
-	send(() => api("POST", `/projects/${projectId}/credits/unity`, { png }))
+const sendCredits = (projectId: string, board: Board) =>
+	send(() => api("POST", `/projects/${projectId}/credits/unity`, board))
 
 const placeUnity = (hash: string, path: string, folder: string) =>
 	attempt(async () => {
