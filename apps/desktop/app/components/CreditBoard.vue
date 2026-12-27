@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BoardLayout } from "~~/shared/types"
+import type { BoardLayout } from "~~/shared/board"
 import type { Figure } from "~/composables/useModelMotion"
 
 const CLOSENESS = 1.5
@@ -11,29 +11,36 @@ const layout = shallowRef<BoardLayout | null>(null)
 const scroll = ref(0)
 const problem = ref("")
 let figure: Figure | null = null
-let logo: HTMLImageElement
+let logo: Promise<HTMLImageElement> | undefined
 let paint: ReturnType<typeof newPainter>
 let turn = 0
 let frame = 0
 
-const arrange = () => layoutBoard(props.title, props.rows, colors.value, measure)
-
+async function arrange() {
+	const { title, rows } = props
+	const chosen = colors.value
+	logo ??= loadMark().catch((error) => {
+		logo = undefined
+		throw error
+	})
+	const [mark] = await Promise.all([logo, loadGlyphs(boardText(title, rows))])
+	return { mark, layout: layoutBoard(title, rows, chosen, measure) }
+}
 async function refresh() {
 	const mine = ++turn
 	try {
-		logo ??= await loadMark()
-		await loadGlyphs(boardText(props.title, props.rows))
+		const { mark, layout: next } = await arrange()
 		if (mine !== turn) return
-		const next = arrange()
 		if (!figure) {
-			paint = newPainter(next, measure, logo)
+			paint = newPainter(next, measure, mark)
 			figure = stage.add({ model: boardModel(next), actors: [], clips: [] }, false, CLOSENESS)
 		}
 		figure.layer.setLooks(boardLooks(next))
 		layout.value = next
+		problem.value = ""
 		draw()
 	} catch (error) {
-		problem.value = (error as Error).message
+		if (mine === turn) problem.value = (error as Error).message
 	}
 }
 function draw() {
@@ -57,8 +64,8 @@ onBeforeUnmount(() => {
 
 defineExpose({
 	build: async () => {
-		await refresh()
-		return buildBoard(arrange(), logo)
+		const { mark, layout } = await arrange()
+		return buildBoard(layout, mark)
 	},
 })
 </script>

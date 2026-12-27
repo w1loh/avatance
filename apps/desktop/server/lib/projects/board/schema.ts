@@ -1,5 +1,5 @@
 import { z } from "zod"
-import type { Board } from "../../../../shared/types"
+import type { Board } from "../../../../shared/board"
 import { MAX_BOARD_IMAGE } from "./texture"
 
 export const MAX_BOARD_BODY = 32 * 1024 * 1024

@@ -1,4 +1,5 @@
-import type { Board, UnityProject } from "~~/shared/types"
+import type { Board } from "~~/shared/board"
+import type { UnityProject } from "~~/shared/types"
 
 const { attempt, toast } = useNotice()
 

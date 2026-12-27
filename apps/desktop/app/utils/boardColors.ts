@@ -1,3 +1,5 @@
+import { channels } from "../../shared/board"
+
 export interface BoardColors {
 	back: string
 	text: string
@@ -21,21 +23,18 @@ export const isBoardColors = (value: unknown): value is BoardColors =>
 	HEX.test((value as BoardColors).text)
 
 export function mixColor(from: string, to: string, amount: number): string {
-	const channel = (hex: string, index: number) => Number.parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16)
-	return `#${[0, 1, 2]
-		.map((i) =>
-			Math.round(channel(from, i) + (channel(to, i) - channel(from, i)) * amount)
+	const end = channels(to)
+	return `#${channels(from)
+		.map((v, i) =>
+			Math.round(v + (end[i]! - v) * amount)
 				.toString(16)
 				.padStart(2, "0"),
 		)
 		.join("")}`
 }
 
-const isDark = (hex: string) =>
-	[0.299, 0.587, 0.114].reduce(
-		(sum, rate, i) => sum + rate * Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16),
-		0,
-	) < 128
+const LUMA = [0.299, 0.587, 0.114]
+const isDark = (hex: string) => channels(hex).reduce((sum, v, i) => sum + v * LUMA[i]!, 0) < 128
 
 export function boardPalette({ back, text }: BoardColors) {
 	const shade = isDark(back) ? 0.24 : 0.05

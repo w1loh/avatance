@@ -1,7 +1,13 @@
-import type { Board, BoardFont, BoardFontName, BoardGlyph, BoardLayout } from "../../shared/types"
-import { ROUND } from "../../shared/types"
+import {
+	type Board,
+	type BoardFont,
+	type BoardFontName,
+	type BoardGlyph,
+	type BoardLayout,
+	ROUND,
+} from "../../shared/board"
 import { boardContext, fontOf, newCoverage } from "./boardGlyphs"
-import { tintMark } from "./boardModel"
+import { tintMark } from "./boardMark"
 import { signedDistance } from "./sdf"
 
 const PLANS = [
@@ -33,12 +39,12 @@ function charsOf(layout: BoardLayout, font: BoardFontName): string[] {
 }
 
 function newChecker(font: BoardFontName) {
-	const side = 192
+	const side = 64
 	const context = boardContext(side, side, true)
 	const raster = (char: string, fallback: string) => {
 		context.clearRect(0, 0, side, side)
-		context.font = fontOf(font, 64, fallback)
-		context.fillText(char, 48, 128)
+		context.font = fontOf(font, 36, fallback)
+		context.fillText(char, 12, 44)
 		return new Uint32Array(context.getImageData(0, 0, side, side).data.buffer)
 	}
 	const covers = newCoverage()
@@ -127,22 +133,29 @@ function drawField(
 	return image
 }
 
-const rest = () => new Promise((resolve) => setTimeout(resolve))
+async function eachPaced<T>(items: Iterable<T>, run: (item: T) => void) {
+	let last = performance.now()
+	for (const item of items) {
+		run(item)
+		if (performance.now() - last < SLICE) continue
+		await new Promise((resolve) => setTimeout(resolve))
+		last = performance.now()
+	}
+}
 
 const pngOf = async (canvas: OffscreenCanvas) =>
 	new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer()).toBase64()
 
 async function buildFont(layout: BoardLayout, font: BoardFontName): Promise<BoardFont> {
-	const { side, size, padding, glyphs, cells, spots } = plan(charsOf(layout, font).filter(newChecker(font)), font)
+	const known = newChecker(font)
+	const chars: string[] = []
+	await eachPaced(charsOf(layout, font), (char) => known(char) && chars.push(char))
+	const { side, size, padding, glyphs, cells, spots } = plan(chars, font)
 	const context = boardContext(side, side)
-	let last = performance.now()
-	for (const [i, glyph] of glyphs.entries()) {
-		if (!glyph.width || !glyph.height) continue
+	await eachPaced(glyphs.entries(), ([i, glyph]) => {
+		if (!glyph.width || !glyph.height) return
 		context.putImageData(drawField(cells[i]!, glyph, font, size, padding), ...spots[i]!)
-		if (performance.now() - last < SLICE) continue
-		await rest()
-		last = performance.now()
-	}
+	})
 	return {
 		png: await pngOf(context.canvas),
 		size,

@@ -1,4 +1,4 @@
-import type { BoardFontName } from "../../shared/types"
+import type { BoardFontName } from "../../shared/board"
 
 const FAMILIES = ["Poppins", "M PLUS 2 Variable"]
 const FAMILY = FAMILIES.map((name) => `"${name}"`).join(", ")

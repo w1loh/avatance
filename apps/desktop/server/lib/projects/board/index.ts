@@ -1,15 +1,7 @@
 import { createHash } from "node:crypto"
 import { createReadStream } from "node:fs"
 import { join } from "node:path"
-import { roundedSlab } from "../../../../shared/slab"
-import {
-	type Board,
-	BOARD_BODY,
-	BOARD_WIDTH,
-	type BoardFontName,
-	type BoardLayout,
-	ROUND,
-} from "../../../../shared/types"
+import { type Board, type BoardFontName, bodySlab, ROUND } from "../../../../shared/board"
 import { UserError } from "../../errors"
 import { safeName } from "../../extract"
 import type { Library } from "../../library"
@@ -21,7 +13,7 @@ import { MESH_ID, meshAsset } from "./mesh"
 import { OFL } from "./ofl"
 import { boardPrefab } from "./prefab"
 import { pngSize, textureMeta } from "./texture"
-import { assetMeta, bodyMaterial } from "./yaml"
+import { assetMeta, bodyMaterial, MATERIAL_ID } from "./yaml"
 
 export { BoardSchema, MAX_BOARD_BODY } from "./schema"
 
@@ -31,19 +23,12 @@ const FONT_NAMES: Record<BoardFontName, string> = { regular: "Regular", bold: "S
 const guidOf = (projectId: string, file: string) =>
 	createHash("md5").update(`avatance-credits/${projectId}/${file}`).digest("hex")
 
-function bodyMesh({ width, height, radius }: BoardLayout) {
-	const { bezel, depth, gap } = BOARD_BODY
-	const unit = BOARD_WIDTH / width
-	const size = [width, height].map((v) => v * unit + bezel * 2) as [number, number]
-	return meshAsset("Board", roundedSlab(...size, radius * unit + bezel, gap, gap + depth))
-}
-
 export function boardEntries(projectId: string, folder: string, board: Board, shape: boolean): PackEntry[] {
 	const entry = (file: string, source: string | Buffer, meta?: (guid: string) => string): PackEntry => {
 		const guid = guidOf(projectId, file)
 		return { guid, pathname: `${folder}/${file}`, meta: meta?.(guid) ?? null, source: Buffer.from(source) }
 	}
-	const fontEntries = (["regular", "bold"] as const).flatMap((key) => {
+	const fontEntries = (key: BoardFontName) => {
 		const name = FONT_NAMES[key]
 		const png = Buffer.from(board.fonts[key].png, "base64")
 		const { width, height } = pngSize(png)
@@ -54,8 +39,10 @@ export function boardEntries(projectId: string, folder: string, board: Board, sh
 		const font = entry(`Fonts/${name}.asset`, fontAsset(name, board.fonts[key], atlas.guid, width), (guid) =>
 			assetMeta(guid, FONT_ID),
 		)
-		return [atlas, font]
-	})
+		return { atlas, font }
+	}
+	const regular = fontEntries("regular")
+	const bold = fontEntries("bold")
 	const [mark, round] = [
 		{ file: "Mark.png", data: board.mark, border: 0 },
 		{ file: "Round.png", data: board.round, border: ROUND.radius },
@@ -64,17 +51,28 @@ export function boardEntries(projectId: string, folder: string, board: Board, sh
 		pngSize(png)
 		return entry(file, png, (guid) => textureMeta(guid, { type: "sprite", mipmaps: true, border }))
 	}) as [PackEntry, PackEntry]
-	const mesh = entry("Board.asset", bodyMesh(board.layout), (guid) => assetMeta(guid, MESH_ID))
-	const body = entry("Board.mat", bodyMaterial(board.layout), (guid) => assetMeta(guid, 2100000))
+	const mesh = entry("Board.asset", meshAsset("Board", bodySlab(board.layout, 1)), (guid) => assetMeta(guid, MESH_ID))
+	const body = entry("Board.mat", bodyMaterial(board.layout), (guid) => assetMeta(guid, MATERIAL_ID))
 	const prefab = boardPrefab(board.layout, {
-		fonts: { regular: fontEntries[1]!.guid, bold: fontEntries[3]!.guid },
+		fonts: { regular: regular.font.guid, bold: bold.font.guid },
 		mark: mark.guid,
 		round: round.guid,
 		mesh: mesh.guid,
 		body: body.guid,
 		shape,
 	})
-	return [...fontEntries, entry("Fonts/OFL.txt", OFL), mark, round, mesh, body, entry("CreditBoard.prefab", prefab)]
+	return [
+		regular.atlas,
+		regular.font,
+		bold.atlas,
+		bold.font,
+		entry("Fonts/OFL.txt", OFL),
+		mark,
+		round,
+		mesh,
+		body,
+		entry("CreditBoard.prefab", prefab),
+	]
 }
 
 export async function packBoard(

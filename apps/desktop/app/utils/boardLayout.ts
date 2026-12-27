@@ -1,5 +1,4 @@
-import type { BoardFontName, BoardLayer, BoardLayout, BoardText } from "../../shared/types"
-import { ASCENT, LINE } from "../../shared/types"
+import { ASCENT, type BoardFontName, type BoardLayer, type BoardLayout, type BoardText, LINE } from "../../shared/board"
 import { type BoardColors, boardPalette } from "./boardColors"
 import { type CreditRow, creditSections } from "./credits"
 
@@ -7,8 +6,9 @@ export type Measure = (char: string, font: BoardFontName) => number
 
 const SIZE = { width: 1600, height: 1000, radius: 20 }
 const RAIL = { width: 460, pad: 56, mark: 52 }
-const LIST = { x: 516, y: 40, width: 1000, row: 24 }
+const LIST = { x: 516, y: 40, width: 1000, row: 24, version: 220 }
 const BAR = { x: 1552, width: 8 }
+const SIGN = ["Credit list created by", "Avatance"] as const
 
 export const cleanText = (text: string) =>
 	text
@@ -18,7 +18,7 @@ export const cleanText = (text: string) =>
 		.trim()
 
 export const boardText = (title: string, rows: CreditRow[]) =>
-	["Credit list created by Avatance…", title, ...creditSections(rows).map((s) => s.title)]
+	[...SIGN, "…", title, ...creditSections(rows).map((s) => s.title)]
 		.concat(rows.flatMap((row) => [row.name, row.by, row.version, row.url]))
 		.map(cleanText)
 		.join("")
@@ -43,77 +43,84 @@ export function wrapText(text: string, limit: number, lines: number, width: (cha
 	return out
 }
 
-export function layoutBoard(title: string, rows: CreditRow[], colors: BoardColors, measure: Measure): BoardLayout {
-	const { width, height, radius } = SIZE
-	const palette = boardPalette(colors)
-	const sections = creditSections(rows)
-	const fixed: BoardLayer = { boxes: [], texts: [] }
-	const list: BoardLayer = { boxes: [], texts: [] }
+type Palette = ReturnType<typeof boardPalette>
+type Sections = ReturnType<typeof creditSections>
+type Style = Pick<BoardText, "font" | "size" | "color" | "x" | "y" | "width"> & Partial<Pick<BoardText, "align">>
 
-	function write(
-		layer: BoardLayer,
-		text: string,
-		style: Pick<BoardText, "font" | "size" | "color" | "x" | "y" | "width"> & Partial<Pick<BoardText, "align">>,
-		lines = 1,
-	): number {
+function newLayer(measure: Measure) {
+	const layer: BoardLayer = { boxes: [], texts: [] }
+	const write = (text: string, style: Style, lines = 1): number => {
 		const wrapped = wrapText(cleanText(text), style.width / style.size, lines, (char) => measure(char, style.font))
 		if (!wrapped.length) return 0
-		const tall = wrapped.length * style.size * LINE
-		layer.texts.push({ align: "left", ...style, text: wrapped.join("\n"), height: tall })
-		return tall
+		const height = wrapped.length * style.size * LINE
+		layer.texts.push({ align: "left", ...style, text: wrapped.join("\n"), height })
+		return height
 	}
+	return { layer, write }
+}
 
+function layoutRail(title: string, sections: Sections, palette: Palette, measure: Measure) {
+	const { layer, write } = newLayer(measure)
+	const { height, radius } = SIZE
 	const { pad } = RAIL
 	const rail = { x: pad, width: RAIL.width - pad * 2 }
-	fixed.boxes.push(
+	layer.boxes.push(
 		{ x: 0, y: 0, width: RAIL.width + radius, height, radius, color: palette.rail },
 		{ x: RAIL.width, y: 0, width: radius, height, color: palette.back },
 		{ x: RAIL.width - 2, y: 0, width: 2, height, color: palette.line },
 	)
-	let top = 56
-	top += write(fixed, "Credits", { ...rail, font: "bold", size: 76, color: palette.text, y: top })
-	top += write(fixed, title, { ...rail, font: "regular", size: 28, color: palette.sub, y: top }, 4) + 36
+	let y = 56
+	y += write("Credits", { ...rail, font: "bold", size: 76, color: palette.text, y })
+	y += write(title, { ...rail, font: "regular", size: 28, color: palette.sub, y }, 4) + 36
 	for (const section of sections) {
-		fixed.boxes.push({ ...rail, y: top, height: 2, color: palette.line })
-		const row = { ...rail, font: "regular", size: 26, y: top + 14 } as const
-		write(fixed, `${section.rows.length}`, { ...row, color: palette.sub, align: "right" })
-		top += write(fixed, section.title, { ...row, color: palette.text }) + 28
+		layer.boxes.push({ ...rail, y, height: 2, color: palette.line })
+		const row = { ...rail, font: "regular", size: 26, y: y + 14 } as const
+		write(`${section.rows.length}`, { ...row, color: palette.sub, align: "right" })
+		y += write(section.title, { ...row, color: palette.text }) + 28
 	}
 	const mark = { x: pad, y: height - pad - RAIL.mark, size: RAIL.mark, color: palette.text }
 	const sign = { x: pad + RAIL.mark + 16, width: rail.width - RAIL.mark - 16 }
-	write(fixed, "Credit list created by", { ...sign, font: "regular", size: 17, color: palette.sub, y: mark.y - 1 })
-	write(fixed, "Avatance", { ...sign, font: "bold", size: 25, color: palette.text, y: mark.y + 20 })
+	write(SIGN[0], { ...sign, font: "regular", size: 17, color: palette.sub, y: mark.y - 1 })
+	write(SIGN[1], { ...sign, font: "bold", size: 25, color: palette.text, y: mark.y + 20 })
+	return { fixed: layer, mark }
+}
 
-	const view = { x: LIST.x, y: LIST.y, width: LIST.width, height: height - LIST.y * 2 }
-	const side = 220
+function layoutList(sections: Sections, palette: Palette, measure: Measure) {
+	const { layer, write } = newLayer(measure)
+	const { width } = LIST
+	const small = { x: 0, width, font: "regular", size: 24, color: palette.sub } as const
+	const name = { x: 0, width: width - LIST.version, font: "bold", size: 34, color: palette.text } as const
 	let y = 16
 	for (const section of sections) {
-		y += write(list, section.title, { x: 0, y, width: view.width, font: "bold", size: 26, color: palette.sub }) + 14
-		list.boxes.push({ x: 0, y, width: view.width, height: 2, color: palette.edge })
+		y += write(section.title, { x: 0, y, width, font: "bold", size: 26, color: palette.sub }) + 14
+		layer.boxes.push({ x: 0, y, width, height: 2, color: palette.edge })
 		for (const row of section.rows) {
 			y += LIST.row
-			const name = { x: 0, y, width: view.width - side, font: "bold", size: 34, color: palette.text } as const
-			const small = { x: 0, width: view.width, font: "regular", size: 24, color: palette.sub } as const
-			write(list, row.version, { ...small, x: name.width, y: y + 9, width: side, align: "right" })
-			y += write(list, row.name, name, 2)
-			y += write(list, row.by, { ...small, y })
-			y += write(list, row.url, { ...small, y, color: palette.link })
+			write(row.version, { ...small, x: name.width, y: y + 9, width: LIST.version, align: "right" })
+			y += write(row.name, { ...name, y }, 2)
+			y += write(row.by, { ...small, y })
+			y += write(row.url, { ...small, y, color: palette.link })
 			y += LIST.row - 4
-			list.boxes.push({ x: 0, y, width: view.width, height: 2, color: palette.line })
+			layer.boxes.push({ x: 0, y, width, height: 2, color: palette.line })
 		}
 		y += 52
 	}
+	return { list: layer, length: y - 36 }
+}
+
+export function layoutBoard(title: string, rows: CreditRow[], colors: BoardColors, measure: Measure): BoardLayout {
+	const palette = boardPalette(colors)
+	const sections = creditSections(rows)
+	const { list, length } = layoutList(sections, palette, measure)
+	const view = { x: LIST.x, y: LIST.y, width: LIST.width, height: SIZE.height - LIST.y * 2 }
 	return {
-		width,
-		height,
-		radius,
+		...SIZE,
+		...layoutRail(title, sections, palette, measure),
 		back: palette.back,
 		body: palette.body,
-		mark,
-		fixed,
 		list,
 		view,
-		length: Math.max(y - 36, view.height),
+		length: Math.max(length, view.height),
 		bar: {
 			...BAR,
 			y: view.y,

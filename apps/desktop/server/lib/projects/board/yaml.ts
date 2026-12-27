@@ -1,4 +1,4 @@
-import type { BoardLayout } from "../../../../shared/types"
+import { type BoardLayout, channels } from "../../../../shared/board"
 
 export const HEADER = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n"
 export const NONE = "{fileID: 0}"
@@ -19,20 +19,20 @@ export const quote = (text: string) =>
 			: `\\u${code.toString(16).toUpperCase().padStart(4, "0")}`
 	})
 
-const channels = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
-
 export function color(hex: string, alpha = 1): string {
 	const [r, g, b] = channels(hex).map((v) => Math.round((v / 255) * 1e6) / 1e6)
 	return `{r: ${r}, g: ${g}, b: ${b}, a: ${alpha}}`
 }
 
 export function color32(hex: string): number {
-	const [r, g, b] = channels(hex) as [number, number, number]
+	const [r, g, b] = channels(hex)
 	return 0xff000000 + b * 0x10000 + g * 0x100 + r
 }
 
+export const MATERIAL_ID = 2100000
+
 export const material = ({
-	id = 2100000,
+	id = MATERIAL_ID,
 	name,
 	shader,
 	texture,

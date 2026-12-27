@@ -1,3 +1,4 @@
+import { boundsOf } from "../../../../shared/board"
 import type { Slab } from "../../../../shared/slab"
 import { HEADER, OWNER } from "./yaml"
 
@@ -15,14 +16,11 @@ export function meshAsset(name: string, { positions, normals, triangles }: Slab)
 	}
 	const indices = Buffer.alloc(triangles.length * 2)
 	triangles.forEach((index, i) => indices.writeUInt16LE(index, i * 2))
-	const reach = [0, 1, 2].map((axis) => {
-		const values = positions.filter((_, i) => i % 3 === axis)
-		return [Math.min(...values), Math.max(...values)] as const
-	})
+	const { min, max } = boundsOf(positions)
 	const vector = (values: number[]) => `{x: ${values[0]}, y: ${values[1]}, z: ${values[2]}}`
 	const bounds = (indent: string) =>
-		`${indent}m_Center: ${vector(reach.map(([min, max]) => (min + max) / 2))}
-${indent}m_Extent: ${vector(reach.map(([min, max]) => (max - min) / 2))}`
+		`${indent}m_Center: ${vector(min.map((v, i) => (v + max[i]!) / 2))}
+${indent}m_Extent: ${vector(min.map((v, i) => (max[i]! - v) / 2))}`
 	const channels = Array.from({ length: CHANNELS }, (_, i) => {
 		const [offset, size] = i === 0 ? [0, 3] : i === 1 ? [12, 3] : [0, 0]
 		return `

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { Board, Credits } from "~~/shared/types"
+import type { Board } from "~~/shared/board"
+import type { Credits } from "~~/shared/types"
 
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ close: [] }>()

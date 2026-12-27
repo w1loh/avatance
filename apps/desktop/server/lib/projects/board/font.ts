@@ -1,12 +1,10 @@
-import type { BoardFont } from "../../../../shared/types"
-import { ASCENT, LINE } from "../../../../shared/types"
-import { HEADER, material, NONE, OWNER, script } from "./yaml"
+import { ASCENT, type BoardFont, LINE } from "../../../../shared/board"
+import { HEADER, material, MATERIAL_ID, NONE, OWNER, script } from "./yaml"
 
 const FONT_ASSET = "71c1514a6bd24e1e882cebbe1904ce04"
 const TMP_SHADER = "fe393ace9b354375a9cb14cdbbc28be4"
 const SDFAA = 4165
 export const FONT_ID = 11400000
-export const FONT_MATERIAL_ID = 2100000
 
 export function fontAsset(name: string, { size, padding, glyphs }: BoardFont, atlas: string, side: number): string {
 	const texture = `{fileID: 2800000, guid: ${atlas}, type: 3}`
@@ -36,7 +34,6 @@ export function fontAsset(name: string, { size, padding, glyphs }: BoardFont, at
     m_Scale: 1`,
 	)
 	return `${HEADER}${material({
-		id: FONT_MATERIAL_ID,
 		name: `${name} Material`,
 		shader: script(TMP_SHADER, 4800000),
 		texture: atlas,
@@ -71,7 +68,7 @@ ${OWNER}  m_GameObject: ${NONE}
   m_Script: ${script(FONT_ASSET)}
   m_Name: ${name}
   m_EditorClassIdentifier: 
-  material: {fileID: ${FONT_MATERIAL_ID}}
+  material: {fileID: ${MATERIAL_ID}}
   m_Version: 1.1.0
   m_AtlasPopulationMode: 0
   m_FaceInfo:
