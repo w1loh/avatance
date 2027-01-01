@@ -1,4 +1,4 @@
-import type { Move, PrefabLook, PrefabModel, PrefabUse } from "../../shared/types"
+import type { Graft, Move, PrefabLook, PrefabModel, PrefabUse } from "../../shared/types"
 import {
 	chain,
 	determinant,
@@ -13,6 +13,7 @@ import {
 } from "./matrix"
 import type { ModelFile } from "./model-file"
 import { turnOf } from "./quaternion"
+import type { Spot } from "./reaction"
 import { mixId, newFinder } from "./unity-id"
 
 const CENTIMETERS = 100
@@ -24,6 +25,9 @@ export interface Anchor {
 	above: Anchor | null
 	world: Mat
 }
+
+type LinkType = "Transform" | "GameObject"
+type Links = Map<string, { use: PrefabUse; model: PrefabModel; file: ModelFile; bone: number }>
 
 const AXES = ["x", "y", "z"] as const
 const turns = (move: Move) => Object.keys(move).some((key) => key.startsWith("r"))
@@ -75,29 +79,33 @@ export function pathsOf({ bones, collapsed }: Pick<ModelFile, "bones" | "collaps
 	return paths
 }
 
-export function newPlacer({ joints, models }: Pick<PrefabLook, "joints" | "models">, files: (ModelFile | null)[]) {
+export function newPlacer(
+	{ joints, models, grafts }: Pick<PrefabLook, "joints" | "models" | "grafts">,
+	files: (ModelFile | null)[],
+) {
 	const placed = new Map<number, Anchor | null>()
 	const inside = new Map<PrefabUse, Anchor[]>()
 	const places = new Map<PrefabUse, string>()
-	let linked: Map<string, { use: PrefabUse; model: PrefabModel; file: ModelFile; bone: number }> | null = null
+	const linked = new Map<LinkType, Links>()
 
-	function links() {
-		if (linked) return linked
-		linked = new Map()
+	function links(type: LinkType): Links {
+		const known = linked.get(type)
+		if (known) return known
+		const found: Links = new Map()
+		linked.set(type, found)
 		for (const [i, model] of models.entries()) {
 			const file = files[i]
 			const uses = model.uses.filter((use) => use.mesh === null)
 			if (!file || !uses.length) continue
 			const idOf = newFinder(model.ids)
-			const ids = pathsOf(file).map((path) => idOf("Transform", path))
-			const root = idOf("Transform", [])
+			const ids = pathsOf(file).map((path) => idOf(type, path))
 			for (const use of uses) {
-				const link = (id: string, bone: number) => linked!.set(mixId(id, use.key), { use, model, file, bone })
-				if (!file.collapsed) link(root, -1)
+				const link = (id: string, bone: number) => found.set(mixId(id, use.key), { use, model, file, bone })
+				if (!file.collapsed) link(idOf(type, []), -1)
 				for (const [bone, id] of ids.entries()) link(id, bone)
 			}
 		}
-		return linked
+		return found
 	}
 
 	function jointAt(index: number, depth = 0): Anchor | null {
@@ -112,7 +120,7 @@ export function newPlacer({ joints, models }: Pick<PrefabLook, "joints" | "model
 	}
 	function find({ name, parent, link, move }: PrefabLook["joints"][number], depth: number): Anchor | null {
 		if (link !== null) {
-			const target = links().get(link)
+			const target = links("Transform").get(link)
 			if (!target) return null
 			const { bone, file, use, model } = target
 			const anchors = bonesIn(use, model, file, depth + 1)
@@ -165,8 +173,34 @@ export function newPlacer({ joints, models }: Pick<PrefabLook, "joints" | "model
 		places.set(use, place)
 		return place
 	}
+	function spotAt(id: string): Spot | null {
+		const target = links("Transform").get(id) ?? links("GameObject").get(id)
+		if (!target || target.use.gone) return null
+		const { use, model, file, bone } = target
+		const idOf = newFinder(model.ids)
+		const top = use.path.length ? use.path : [""]
+		const below = pathsOf(file)[bone] ?? []
+		const hidden = Array.from({ length: below.length + 1 }, (_, depth) =>
+			use.hidden.includes(idOf("GameObject", below.slice(0, depth))) ? [top.length - 1 + depth] : [],
+		)
+		return { path: [...top, ...below], off: [...use.off, ...hidden.flat()] }
+	}
+	const grafted = new Map<Anchor, Graft>()
+	for (const graft of grafts) {
+		const anchor = jointAt(graft.joint)
+		if (anchor) grafted.set(anchor, graft)
+	}
+	function graftAbove(anchor: Anchor): { graft: Graft; at: Anchor } | null {
+		for (let at: Anchor | null = anchor; at; at = at.above) {
+			const graft = grafted.get(at)
+			if (graft) return { graft, at }
+		}
+		return null
+	}
 	return {
 		placeOf,
+		spotAt,
+		graftAbove,
 		jointAt: (index: number) => jointAt(index),
 		bonesIn: (use: PrefabUse, model: PrefabModel, file: ModelFile) => bonesIn(use, model, file).slice(1),
 	}

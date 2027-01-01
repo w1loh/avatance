@@ -2,7 +2,7 @@
 const { go } = useNav()
 const { avatars, avatarId, choose } = useOutfit()
 const LIMITS =
-	"衣装は prefab の位置と大きさのまま重ねます。Modular Avatar の設定、揺れもの、シェーダーの効果は反映しません。体型を変更したアバターとは合わない場合があります。"
+	"衣装は prefab の位置と大きさのまま重ねます。Modular Avatar の設定は一部のみ反映します。揺れもの、シェーダーの効果は反映しません。体型を変更したアバターとは合わない場合があります。"
 watch(
 	avatars,
 	(list) => {

@@ -5,12 +5,13 @@ import { totalStats } from "~/utils/stats"
 
 const props = defineProps<{ fitting: FittingState; garment: Garment; leads: boolean }>()
 const open = ref(props.leads)
-const { loadings, figures, change, edit, remove } = props.fitting
+const { loadings, figures, frames, change, edit, remove } = props.fitting
 const { product } = useSync()
 const summary = computed(() => product(props.garment.productId))
 const name = computed(() => summary.value?.name ?? "")
 const loading = computed(() => loadings.get(props.garment.productId))
 const figure = computed(() => figures.get(props.garment.productId))
+const frame = computed(() => figure.value && frames.get(figure.value))
 const load = computed(() => {
 	const stats = figure.value?.stats
 	if (!stats) return ""
@@ -53,8 +54,9 @@ const status = computed(() => {
 		<p v-else-if="status" class="note" role="status">{{ status }}</p>
 		<p v-if="load" class="note">{{ load }}</p>
 		<FittingParts
-			v-if="open && figure"
+			v-if="open && figure && frame"
 			:actors="figure.actors"
+			:frame="frame"
 			:edits="garment.edits"
 			@edit="edit(garment, $event)"
 		/>

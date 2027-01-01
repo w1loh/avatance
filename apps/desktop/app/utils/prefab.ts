@@ -1,10 +1,11 @@
 import type { MeshSwap, PrefabLook, PrefabModel } from "../../shared/types"
 import { castIn, meshIdOf, type Casting } from "./casting"
-import { bindClips, frameOf, type Actor, type BoundClip } from "./clip"
+import { bindClips, type Actor, type BoundClip } from "./clip"
 import { matchLooks, type Look } from "./looks"
 import { addBones, addMesh, finish, newBuilder, trianglesOf, type Model } from "./mesh"
 import { openModel, type ModelFile } from "./model-file"
 import { newPlacer } from "./placing"
+import { dyed, restOf, rulesOf, type Rule } from "./reaction"
 import { seatIn, seatsOf, settle, swappedSeats, type Seating, type Seats } from "./seating"
 import { statOf, type MeshStat } from "./stats"
 
@@ -15,6 +16,7 @@ export interface PrefabScene {
 	looks: [string, Look][]
 	actors: Actor[]
 	clips: BoundClip[]
+	rules: Rule[]
 	stats: MeshStat[]
 	unread: number
 }
@@ -59,7 +61,7 @@ function castAll(look: PrefabLook, files: (ModelFile | null)[]) {
 			if (cast.swap) swap(cast, cast.swap, model, file)
 			else join(cast, i, seatsOf(placer, cast, model, file))
 	}
-	return { roles, seatings, unread }
+	return { placer, roles, seatings, unread }
 }
 
 function tryOpen(data: Uint8Array): ModelFile | Error {
@@ -76,7 +78,12 @@ export function readPrefabScene(look: PrefabLook, data: Uint8Array[]): PrefabSce
 	const files = opened.map((file) => (file instanceof Error ? null : file))
 	const broken = opened.find((file) => file instanceof Error)
 	if (broken && !files.some(Boolean)) throw broken
-	const { roles, seatings, unread } = castAll(look, files)
+	const { placer, roles, seatings, unread } = castAll(look, files)
+	const actors = roles.map(({ cast }) => cast.actor)
+	const rules = rulesOf(look.reactions, placer.spotAt)
+	const isHidden = !restOf([{ actors, rules }]).frames[0]!.shown.some(Boolean)
+	if (isHidden) for (const actor of actors) Object.assign(actor, { off: [], enabled: true })
+	const dye = dyed(actors, rules)
 	const out = newBuilder()
 	const looks = new Map<string, Look>()
 	const guessed = new Map<string, number>()
@@ -89,14 +96,15 @@ export function readPrefabScene(look: PrefabLook, data: Uint8Array[]): PrefabSce
 	const settled = new Map(
 		seatings.flatMap((sets, i) =>
 			sets.map((seating) => {
-				const { bones, moves } = settle(files[i]!, sizes[i]!, seating)
+				const { bones, moves } = settle(files[i]!, sizes[i]!, seating, placer)
 				return [seating, { base: addBones(out, bones), moves }]
 			}),
 		),
 	)
-	const stats = roles.map(({ cast: { mesh, slots, copies }, model, seating }) => {
+	const stats = roles.map(({ cast: { mesh, slots, copies, actor }, model, seating }) => {
 		const names = mesh.materials.map((name, at) => {
-			const index = slots[mesh.order.indexOf(at)] ?? models[model]!.remap[name] ?? guess(name)
+			const slot = mesh.order.indexOf(at)
+			const index = dye(actor, slot, slots[slot] ?? models[model]!.remap[name] ?? guess(name))
 			const found = materials[index]
 			const part = found ? `look:${index}` : `name:${name}`
 			if (found) looks.set(part, found)
@@ -106,14 +114,12 @@ export function readPrefabScene(look: PrefabLook, data: Uint8Array[]): PrefabSce
 		addMesh(out, mesh, names, base, sizes[model], moves)
 		return statOf(mesh, trianglesOf(out), slots.length, copies)
 	})
-	const actors = roles.map(({ cast }) => cast.actor)
-	if (!frameOf(actors).shown.some(Boolean))
-		for (const actor of actors) Object.assign(actor, { off: [], enabled: true })
 	return {
-		model: finish(out, frameOf(actors).shown),
+		model: finish(out, restOf([{ actors, rules }]).frames[0]!.shown),
 		looks: [...looks],
 		actors,
 		clips: bindClips(look.clips, actors),
+		rules,
 		stats,
 		unread,
 	}

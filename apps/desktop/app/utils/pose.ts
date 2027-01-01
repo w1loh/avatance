@@ -149,12 +149,19 @@ export function poseAt(rig: Rig, { id, arm }: Motion, recording: Recording | nul
 	return replay(rig, fit, snapshot(recording, take, time), -groundOf(rig, fit, recording, take))
 }
 
-export function spread({ bones, roles }: Rig, pose: Pose): Float32Array {
+export function spread({ bones, roles, snaps }: Rig, pose: Pose | null): Float32Array {
 	const out = restPose(bones.length)
-	bones.forEach(({ parent }, i) => {
-		const own = pose.get(roles[i]!)
-		if (own) out.set(own, i * 16)
-		else if (parent >= 0) out.copyWithin(i * 16, parent * 16, parent * 16 + 16)
-	})
+	const done = new Set<number>()
+	const visit = (i: number) => {
+		if (done.has(i)) return
+		done.add(i)
+		const { parent } = bones[i]!
+		const [own, snap] = [pose?.get(roles[i]!), snaps.get(i)]
+		if (own || snap) return out.set(own && snap ? chain(own, snap) : (own ?? snap)!, i * 16)
+		if (parent < 0) return
+		visit(parent)
+		out.copyWithin(i * 16, parent * 16, parent * 16 + 16)
+	}
+	for (let i = 0; i < bones.length; i++) visit(i)
 	return out
 }

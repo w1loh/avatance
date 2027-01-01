@@ -21,7 +21,7 @@ export function scalar(text: string): string {
 	}
 }
 
-const slope = (text: string | undefined) => {
+export const slopeOf = (text: string | undefined) => {
 	const value = Number(text)
 	return Number.isFinite(value) ? value : null
 }
@@ -32,7 +32,7 @@ function keysOf(curve: string, limit: number): ClipCurve["keys"] {
 		/^ +time: (\S+)\r?\n +value: (\S+)\r?\n +inSlope: (\S+)\r?\n +outSlope: (\S+)/gm,
 	)) {
 		if (keys.length >= limit * 4) break
-		keys.push(Number(time) || 0, Number(value) || 0, slope(before), slope(after))
+		keys.push(Number(time) || 0, Number(value) || 0, slopeOf(before), slopeOf(after))
 	}
 	const constant = keys.every((key, i) => i % 4 !== 1 || key === keys[1])
 	return constant ? keys.slice(0, 4) : keys

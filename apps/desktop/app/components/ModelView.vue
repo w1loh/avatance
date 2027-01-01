@@ -6,7 +6,7 @@ const stage = useModelStage()
 const { progress, problem, coloring, label, figure } = useModelLoader(stage)(props.request, { leads: true })
 const sources = computed(() => {
 	const shown = figure.value
-	return shown?.stats ? [{ id: props.name, stats: shown.stats, shown: shownParts(shown) }] : []
+	return shown?.stats ? [{ id: props.name, stats: shown.stats, shown: stage.motion.frames.get(shown)?.shown }] : []
 })
 </script>
 

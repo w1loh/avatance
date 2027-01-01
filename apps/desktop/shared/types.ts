@@ -330,6 +330,38 @@ export interface MeshSwap {
 	mesh: string
 }
 
+export interface Place {
+	names: string[]
+	off: number[]
+	below: string | null
+}
+
+export interface EffectTarget {
+	place: Place | null
+	path: string
+}
+
+export type Effect<Material = number> =
+	| { kind: "shape"; target: EffectTarget; name: string; value: number }
+	| { kind: "object"; target: EffectTarget; active: boolean }
+	| { kind: "material"; target: EffectTarget; slot: number; to: Material | null }
+	| { kind: "swap"; target: EffectTarget | null; from: Material | null; to: Material | null }
+	| { kind: "sync"; target: EffectTarget; name: string; local: string; curve: ClipCurve["keys"] | null }
+
+export interface Reaction<Material = number> {
+	place: Place
+	on: boolean
+	inverted: boolean
+	effects: Effect<Material>[]
+}
+
+export interface Graft {
+	joint: number
+	bone: string
+	merges: { prefix: string; suffix: string } | null
+	snaps: { to: string | null; position: boolean; rotation: boolean } | null
+}
+
 export interface PrefabUse {
 	key: string
 	bones: number[]
@@ -383,6 +415,8 @@ export interface PrefabLook {
 	materials: LookMaterial[]
 	models: PrefabModel[]
 	joints: PrefabJoint[]
+	reactions: Reaction[]
+	grafts: Graft[]
 	clips: ModelClip[]
 }
 

@@ -23,10 +23,19 @@ export interface FileMesh {
 	shapes: Shape[]
 }
 
+export interface Snap {
+	to: string | null
+	position: boolean
+	rotation: boolean
+	from: Mat
+}
+
 export interface Bone {
 	name: string
 	parent: number
 	position: Vec
+	world?: Mat
+	snap?: Snap
 }
 
 export interface FileBone extends Bone {

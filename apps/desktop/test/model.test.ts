@@ -1,6 +1,6 @@
 import { readFileSync, rmSync } from "node:fs"
 import { afterEach, beforeEach, expect, it } from "vitest"
-import { adjust, frameOf, newEdits, valueAt, type Actor, type Edits } from "../app/utils/clip"
+import { adjust, frameOf, poseOf, newEdits, valueAt, type Actor, type Edits } from "../app/utils/clip"
 import { follow, rigOf } from "../app/utils/humanoid"
 import { matchLooks } from "../app/utils/looks"
 import { readModel } from "../app/utils/mesh"
@@ -202,11 +202,11 @@ async function prefab(files: Record<string, string>, path: string, model = fbx({
 	)
 	return {
 		width: [scene.min[0], scene.max[0]],
-		clips: clips.map((clip) => ({ path: clip.path, ...frameOf(actors, clip, clip.length) })),
-		shown: frameOf(actors).shown,
-		weights: frameOf(actors).weights,
+		clips: clips.map((clip) => ({ path: clip.path, ...frameOf(poseOf(actors, clip, clip.length)) })),
+		shown: frameOf(poseOf(actors)).shown,
+		weights: frameOf(poseOf(actors)).weights,
 		parts: scene.parts
-			.filter((p) => frameOf(actors).shown[p.mesh])
+			.filter((p) => frameOf(poseOf(actors)).shown[p.mesh])
 			.map((p) => [
 				(looks.find(([name]) => name === p.name)?.[1] as { name: string } | undefined)?.name,
 				p.points.length / 3,

@@ -71,7 +71,13 @@ export function valueAt(keys: ClipCurve["keys"], time: number): number {
 	)
 }
 
-export function frameOf(actors: Actor[], clip?: BoundClip, time = 0): Frame {
+export interface Posed {
+	off: Set<number>[]
+	enabled: boolean[]
+	weights: number[][]
+}
+
+export function poseOf(actors: Actor[], clip?: BoundClip, time = 0): Posed {
 	const off = actors.map((actor) => new Set(actor.off))
 	const enabled = actors.map((actor) => actor.enabled)
 	const weights = actors.map((actor) => [...actor.weights])
@@ -82,8 +88,13 @@ export function frameOf(actors: Actor[], clip?: BoundClip, time = 0): Frame {
 		else if (value >= 0.5) off[track.actor]!.delete(track.depth)
 		else off[track.actor]!.add(track.depth)
 	}
-	return { shown: actors.map((_, i) => enabled[i]! && !off[i]!.size), weights }
+	return { off, enabled, weights }
 }
+
+export const frameOf = ({ off, enabled, weights }: Posed): Frame => ({
+	shown: enabled.map((on, i) => on && !off[i]!.size),
+	weights,
+})
 
 export interface Edits {
 	shown: Map<string, boolean>

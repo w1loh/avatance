@@ -46,9 +46,9 @@ export function useFitting(stage: ModelStage) {
 		garment.prefab = prefab
 		show(garment)
 	}
-	function edit({ productId, edits }: Garment, run: (edits: Edits) => void) {
+	function edit({ edits }: Garment, run: (edits: Edits) => void) {
 		run(edits)
-		models.dress(productId)
+		stage.dress()
 	}
 
 	function reconcile({ avatar, items }: Fitting) {
@@ -101,6 +101,7 @@ export function useFitting(stage: ModelStage) {
 		leadId,
 		loadings,
 		figures,
+		frames: stage.motion.frames,
 		choose,
 		toggle,
 		remove,

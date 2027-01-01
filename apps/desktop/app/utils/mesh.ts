@@ -59,11 +59,13 @@ export const newBuilder = (): Builder => ({
 export function addBones(out: Builder, bones: Bone[], size = 1): number {
 	if (!out.bones.length) out.bones.push({ name: "", parent: -1, position: [0, 0, 0] })
 	const base = out.bones.length
-	for (const { name, parent, position } of bones.slice(0, MAX_BONES - base))
+	for (const { name, parent, position, world, snap } of bones.slice(0, MAX_BONES - base))
 		out.bones.push({
 			name,
 			parent: parent < 0 ? 0 : base + parent,
 			position: position.map((v) => v * size) as Vec,
+			world,
+			snap,
 		})
 	return base
 }

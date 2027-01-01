@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { actorKey, frameOf, type Actor, type Edits } from "~/utils/clip"
+import { actorKey, type Actor, type Edits, type Frame } from "~/utils/clip"
 
-const props = defineProps<{ actors: Actor[]; edits: Edits }>()
+const props = defineProps<{ actors: Actor[]; frame: Frame; edits: Edits }>()
 const emit = defineEmits<{ edit: [run: (edits: Edits) => void] }>()
 const selected = ref<string | null>(null)
 
 const parts = computed(() => {
-	const { shown } = frameOf(props.actors)
-	const found = new Map(props.actors.map((actor, i) => [actorKey(actor), { actor, shown: shown[i]! }]))
+	const { shown, weights } = props.frame
+	const found = new Map(
+		props.actors.map((actor, i) => [actorKey(actor), { actor, shown: shown[i]!, weights: weights[i]! }]),
+	)
 	return [...found].map(([key, part]) => ({ key, name: part.actor.path.at(-1) || "本体", ...part }))
 })
 const edited = computed(() => props.edits.shown.size + props.edits.weights.size > 0)
@@ -29,10 +31,10 @@ const reset = () =>
 	<div class="parts">
 		<UButton v-if="edited" size="xs" variant="ghost" icon="i-lucide-undo-2" @click="reset">調整を元に戻す</UButton>
 		<ul>
-			<li v-for="{ key, name, actor, shown } in parts" :key="key">
+			<li v-for="{ key, name, actor, shown, weights } in parts" :key="key">
 				<div class="part">
 					<UCheckbox
-						:model-value="edits.shown.get(key) ?? shown"
+						:model-value="shown"
 						:label="name"
 						:title="key"
 						@update:model-value="show(key, !!$event)"
@@ -54,7 +56,7 @@ const reset = () =>
 				<FittingShapes
 					v-if="selected === key"
 					:actor="actor"
-					:edits="edits.weights"
+					:weights="weights"
 					@weigh="(shape, value) => weigh(key, shape, value)"
 				/>
 			</li>

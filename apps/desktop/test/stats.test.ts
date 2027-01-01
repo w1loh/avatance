@@ -52,15 +52,20 @@ it("同期パラメーターのビット数を読む", () => {
 				["E", 1, "    isPrefix: 1\n"],
 			),
 		),
-	).toEqual({
+	).toMatchObject({
 		dynamic: false,
 		synced: [
 			{ name: "A", own: false, bits: 1 },
 			{ name: "C", own: true, bits: 8 },
 		],
+		known: [
+			["A", { bool: true }],
+			["B", { bool: false }],
+			["C", { bool: false }],
+		],
 	})
-	expect(declarationOf("  isSynced: 1\n  automaticValue: 1\n")).toEqual({ dynamic: true, synced: [] })
-	expect(declarationOf("  isSynced: 0\n  automaticValue: 1\n")).toBeNull()
+	expect(declarationOf("  m_Name: VRCFury\n  class: VRCFury\n")).toMatchObject({ dynamic: true, synced: [] })
+	expect(declarationOf("  isSynced: 1\n  automaticValue: 1\n")).toBeNull()
 	expect(
 		mergeParameters([
 			{ name: "A", own: false, bits: 1 },

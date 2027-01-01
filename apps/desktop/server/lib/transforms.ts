@@ -98,5 +98,6 @@ export function newJoints({ frames, moves, names }: Placed) {
 		}
 		return seats.get(start)!
 	}
-	return { joints, seat }
+	const transforms = new Map([...frames].map(([id, { object }]) => [object, id]))
+	return { joints, seat, seatObject: (object: bigint) => seat(transforms.get(object) ?? object) }
 }

@@ -1,6 +1,7 @@
 import type { PrefabModel } from "../../shared/types"
 import type { Casting } from "./casting"
 import { crc32 } from "./crc32"
+import { hasRole } from "./humanoid"
 import { chain, identity, invert, mirrored, transform, type Mat } from "./matrix"
 import type { Bone, FileMesh, ModelFile } from "./model-file"
 import { pathsOf, sized, type Anchor, type Placer } from "./placing"
@@ -71,15 +72,37 @@ const isStill = (m: Mat) => {
 	return m.every((v, i) => Math.abs(v - still[i]!) < (i >= 12 ? NEAR.shift : NEAR.turn))
 }
 
+const isWithin = (anchor: Anchor | undefined, top: Anchor) => {
+	for (let at: Anchor | null | undefined = anchor; at; at = at.above) if (at === top) return true
+	return false
+}
+
+function named(name: string, anchor: Anchor, above: Anchor | undefined, placer: Placer): Pick<Bone, "name" | "snap"> {
+	const found = placer.graftAbove(anchor)
+	if (!found) return { name }
+	const { graft, at } = found
+	const isTop = !isWithin(above, at)
+	if (graft.merges) {
+		const { prefix, suffix } = graft.merges
+		const fits = name.startsWith(prefix) && name.endsWith(suffix) && name.length > prefix.length + suffix.length
+		const own = fits ? name.slice(prefix.length, name.length - suffix.length) : name
+		return { name: anchor === at || (isTop && !hasRole(own)) ? graft.bone : own }
+	}
+	if (!isTop) return { name: "" }
+	return { name: graft.bone, snap: graft.snaps ? { ...graft.snaps, from: mirrored(at.world) } : undefined }
+}
+
 export function settle(
 	{ bones }: ModelFile,
 	size: number,
-	{ seats, named }: Seating,
+	{ seats, named: isNamed }: Seating,
+	placer: Placer,
 ): { bones: Bone[]; moves: Mat[] | null } {
 	const moves: Mat[] = []
-	for (const [i, { world, parent }] of bones.entries()) {
+	const worlds = bones.map(({ world }) => sized(world, size))
+	for (const [i, { parent }] of bones.entries()) {
 		const anchor = seats.get(i)
-		const back = anchor && invert(sized(world, size))
+		const back = anchor && invert(worlds[i]!)
 		moves[i] = back ? chain(mirrored(anchor.world), back) : (moves[parent] ?? identity())
 	}
 	const owners = new Map([...seats].map(([bone, anchor]) => [anchor, bone]))
@@ -91,11 +114,18 @@ export function settle(
 		return -1
 	}
 	return {
-		bones: bones.map(({ name, parent, position }, i) => ({
-			name: named ? name : (seats.get(i)?.name ?? name),
-			parent: named ? parent : parentOf(i),
-			position: transform(moves[i]!, position[0] * size, position[1] * size, position[2] * size),
-		})),
+		bones: bones.map((bone, i) => {
+			const anchor = seats.get(i)
+			const parent = isNamed ? bone.parent : parentOf(i)
+			const name = isNamed ? bone.name : (anchor?.name ?? bone.name)
+			const world = chain(moves[i]!, worlds[i]!)
+			return {
+				...(anchor ? named(name, anchor, seats.get(parent), placer) : { name }),
+				parent,
+				world,
+				position: transform(world, 0, 0, 0),
+			}
+		}),
 		moves: moves.every(isStill) ? null : moves,
 	}
 }
