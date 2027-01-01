@@ -37,12 +37,17 @@ interface OmochiObject {
 	mesh_index: number | null
 	armature_index: number | null
 }
+interface ArmatureBone {
+	name: string
+	parent_index: number | null
+	matrix_local: number[]
+}
 interface Omochi {
 	coordinate_system: string
 	buffer_views: BufferView[]
 	objects: OmochiObject[]
 	meshes: OmochiMesh[]
-	armatures: { bones: { name: string; parent_index: number | null; matrix_local: number[] }[] }[]
+	armatures: { bones: ArmatureBone[] }[]
 }
 
 const headerOf = (data: Uint8Array) => new DataView(data.buffer, data.byteOffset, data.byteLength)
@@ -82,6 +87,19 @@ type Reader = ReturnType<typeof unpack>
 
 const toColumns = (rows: number[]): Mat => Float64Array.from({ length: 16 }, (_, i) => rows[(i % 4) * 4 + (i >> 2)]!)
 
+function parentsFirst(bones: ArmatureBone[]): Set<number> {
+	const order = new Set<number>()
+	for (const start of bones.keys()) {
+		const way = new Set<number>()
+		for (let at: number | null = start; at !== null && !order.has(at); at = bones[at]!.parent_index) {
+			if (way.has(at) || !bones[at]) throw new Error(BROKEN)
+			way.add(at)
+		}
+		for (const index of [...way].reverse()) order.add(index)
+	}
+	return order
+}
+
 function readBones({ file }: Reader, up: Mat) {
 	const bones: FileBone[] = []
 	const seats = new Map<string, number>()
@@ -91,14 +109,17 @@ function readBones({ file }: Reader, up: Mat) {
 		const matrix = chain(up, toColumns(world))
 		const root = bones.length
 		bones.push({ name, parent: -1, position: transform(matrix, 0, 0, 0), world: matrix })
-		for (const bone of armature.bones) {
-			const placed = chain(matrix, toColumns(bone.matrix_local))
-			if (!seats.has(bone.name)) seats.set(bone.name, bones.length)
+		const placed = new Map<number | null, number>([[null, root]])
+		for (const index of parentsFirst(armature.bones)) {
+			const { name: full, parent_index: parent, matrix_local: local } = armature.bones[index]!
+			const world = chain(matrix, toColumns(local))
+			placed.set(index, bones.length)
+			if (!seats.has(full)) seats.set(full, bones.length)
 			bones.push({
-				name: bone.name.replace(ADDED_SUFFIX, ""),
-				parent: root + 1 + (bone.parent_index ?? -1),
-				position: transform(placed, 0, 0, 0),
-				world: placed,
+				name: full.replace(ADDED_SUFFIX, ""),
+				parent: placed.get(parent)!,
+				position: transform(world, 0, 0, 0),
+				world,
 			})
 		}
 	}

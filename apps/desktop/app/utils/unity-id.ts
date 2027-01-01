@@ -1,6 +1,6 @@
+import { mixIds, toId } from "../../shared/unity-yaml"
 import { xxhash64 } from "./xxhash"
 
-const MASK = (1n << 63n) - 1n
 const TYPES = {
 	GameObject: 1,
 	Transform: 4,
@@ -12,8 +12,8 @@ const TYPES = {
 export type UnityType = keyof typeof TYPES
 
 export const ROOT = "//RootNode"
-export const unityId = (type: UnityType, path: string) => String(xxhash64(`Type:${type}->${path}0`) & MASK)
-export const mixId = (id: string, key: string) => String((BigInt(id) ^ BigInt(key)) & MASK)
+export const unityId = (type: UnityType, path: string) => String(toId(xxhash64(`Type:${type}->${path}0`)))
+export const mixId = (id: string, key: string) => String(mixIds(BigInt(id), BigInt(key)))
 
 export const newFinder = (ids: Record<string, string>) => (type: UnityType, below: string[]) => {
 	const name = below.at(-1) ?? ROOT

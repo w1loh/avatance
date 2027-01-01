@@ -79,3 +79,14 @@ it("壊れた .omochi と未対応のバージョンを断る", () => {
 	expect(() => openModel(omochi({ version: 2 }))).toThrow("読み取れません")
 	expect(() => openModel(omochi().subarray(0, 400))).toThrow("読み取れません")
 })
+
+it("親の骨が後に並ぶ .omochi は親から順に読み、循環は断る", () => {
+	const { bones, meshes } = openModel(omochi({ parents: [1, null] }))
+	expect(bones.map(({ name, parent }) => [name, parent])).toEqual([
+		["Armature", -1],
+		["Head", 0],
+		["Hips", 1],
+	])
+	expect(meshes[0]!.skin!.joints).toEqual([[1], [1], [1]])
+	expect(() => openModel(omochi({ parents: [1, 0] }))).toThrow("読み取れません")
+})

@@ -1,7 +1,7 @@
 import type { Move, MoveKey, PrefabJoint } from "../../shared/types"
-import { mixIds, reference, type Block } from "./unity-yaml"
+import { mixIds, reference, TRANSFORMS, type Block } from "../../shared/unity-yaml"
 
-const TRANSFORMS = new Set(["4", "224"])
+const MAX_PARENTS = 256
 const PARTS = [
 	["p", "m_LocalPosition", "xyz"],
 	["r", "m_LocalRotation", "xyzw"],
@@ -30,17 +30,6 @@ function moveOf(body: string): Move | null {
 	return move
 }
 
-export function framesOf(found: Block[]): Map<bigint, Frame> {
-	const frames = new Map<bigint, Frame>()
-	for (const { type, id, body, stripped } of found) {
-		const move = TRANSFORMS.has(type) && !stripped ? moveOf(body) : null
-		if (!move) continue
-		const object = reference(body, "m_GameObject")?.id ?? 0n
-		frames.set(id, { object, father: reference(body, "m_Father")?.id ?? 0n, move })
-	}
-	return frames
-}
-
 export function newAliases(found: Block[]) {
 	const aliases = new Map<bigint, bigint>()
 	for (const { id, body, stripped } of found) {
@@ -52,6 +41,38 @@ export function newAliases(found: Block[]) {
 	return (id: bigint) => aliases.get(id) ?? id
 }
 
+export function readHierarchy(found: Block[], resolve: (id: bigint) => bigint) {
+	const transforms = new Map<bigint, { object: bigint; father: bigint }>()
+	const frames = new Map<bigint, Frame>()
+	const byObject = new Map<bigint, bigint>()
+	for (const { type, id, body } of found) {
+		if (!TRANSFORMS.has(type)) continue
+		const object = reference(body, "m_GameObject")?.id ?? 0n
+		const father = reference(body, "m_Father")?.id ?? 0n
+		const move = moveOf(body)
+		transforms.set(id, { object, father })
+		byObject.set(object, id)
+		if (move) frames.set(id, { object, father: resolve(father), move })
+	}
+	const above = (transform: bigint) => {
+		const objects = new Set<bigint>()
+		for (
+			let at = transforms.get(transform);
+			at && !objects.has(at.object) && objects.size < MAX_PARENTS;
+			at = transforms.get(at.father)
+		)
+			objects.add(at.object)
+		return [...objects]
+	}
+	return {
+		frames,
+		above,
+		transformOf: (object: bigint) => byObject.get(object),
+		around: (object: bigint) => [...new Set([object, ...above(byObject.get(object) ?? 0n)])],
+	}
+}
+export type Hierarchy = ReturnType<typeof readHierarchy>
+
 interface Placed {
 	frames: Map<bigint, Frame>
 	moves: Map<bigint, Move>
@@ -62,9 +83,9 @@ export function newJoints({ frames, moves, names }: Placed) {
 	const joints: PrefabJoint[] = []
 	const seats = new Map<bigint, number>()
 	const seat = (start: bigint): number => {
-		const way: bigint[] = []
-		for (let at = start; at && !seats.has(at) && !way.includes(at); at = frames.get(at)?.father ?? 0n) way.push(at)
-		for (const id of way.toReversed()) {
+		const way = new Set<bigint>()
+		for (let at = start; at && !seats.has(at) && !way.has(at); at = frames.get(at)?.father ?? 0n) way.add(at)
+		for (const id of [...way].reverse()) {
 			const frame = frames.get(id)
 			const father = frame?.father ?? 0n
 			seats.set(id, joints.length)

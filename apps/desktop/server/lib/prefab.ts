@@ -1,15 +1,23 @@
 import type { Move } from "../../shared/types"
 import { scalar } from "../../shared/unity-clip"
+import {
+	list,
+	mixIds,
+	off,
+	reference,
+	REFERENCE,
+	splitBlocks,
+	toId,
+	type Block,
+	type Reference,
+} from "../../shared/unity-yaml"
 import { assignedList, declarationOf, reassignedList, type Declaration } from "./parameters"
-import { framesOf, keyOf, newAliases, type Frame } from "./transforms"
-import { list, mixIds, off, reference, REFERENCE, splitBlocks, toId, type Block, type Reference } from "./unity-yaml"
+import { keyOf, newAliases, readHierarchy, type Frame, type Hierarchy } from "./transforms"
 
 const MAX_DEPTH = 8
 const MAX_PIECES = 1024
 const MAX_ENTRIES = 200_000
-const MAX_PARENTS = 256
 const OBJECT = "1"
-const TRANSFORMS = new Set(["4", "224"])
 const FILTER = "33"
 const RENDERERS = new Set(["23", "137"])
 const INSTANCE = "1001"
@@ -41,11 +49,6 @@ export interface PrefabScene {
 	declarations: Declaration[]
 	list?: string
 	missing: number
-}
-
-interface Placed {
-	object: bigint
-	father: bigint
 }
 
 const emptyScene = (): PrefabScene => ({
@@ -156,39 +159,14 @@ function merge(into: PrefabScene, from: PrefabScene) {
 	into.pieces.push(...from.pieces.slice(0, room))
 }
 
-function hierarchy(found: Block[]) {
-	const transforms = new Map<bigint, Placed>()
-	const byObject = new Map<bigint, bigint>()
-	for (const { type, id, body } of found) {
-		if (!TRANSFORMS.has(type)) continue
-		const object = reference(body, "m_GameObject")?.id ?? 0n
-		transforms.set(id, { object, father: reference(body, "m_Father")?.id ?? 0n })
-		byObject.set(object, id)
-	}
-	const above = (transform: bigint) => {
-		const objects = new Set<bigint>()
-		for (
-			let at = transforms.get(transform);
-			at && !objects.has(at.object) && objects.size < MAX_PARENTS;
-			at = transforms.get(at.father)
-		)
-			objects.add(at.object)
-		return [...objects]
-	}
-	return {
-		above,
-		transformOf: (object: bigint) => byObject.get(object),
-		around: (object: bigint) => [...new Set([object, ...above(byObject.get(object) ?? 0n)])],
-	}
-}
-
-const entries = ({ shown, materials, names, weights, gone, moves, declarations }: PrefabScene) =>
-	shown.size + materials.size + names.size + weights.size + gone.size + moves.size + declarations.length
+const entries = ({ shown, materials, names, weights, gone, frames, moves, swaps, declarations }: PrefabScene) =>
+	[shown, materials, names, weights, gone, frames, moves, swaps].reduce((sum, { size }) => sum + size, 0) +
+	declarations.length
 
 function addRenderers(
 	scene: PrefabScene,
 	found: Block[],
-	{ around, transformOf }: ReturnType<typeof hierarchy>,
+	{ around, transformOf }: Hierarchy,
 	resolve: (id: bigint) => bigint,
 ) {
 	const filters = new Map<bigint, { id: bigint; mesh?: Reference }>()
@@ -263,9 +241,8 @@ export function readPrefab(
 		const all = splitBlocks(text)
 		const found = all.filter((block) => !block.stripped)
 		const resolve = newAliases(all)
-		const scene = emptyScene()
-		const tree = hierarchy(found)
-		for (const [id, frame] of framesOf(found)) scene.frames.set(id, { ...frame, father: resolve(frame.father) })
+		const tree = readHierarchy(found, resolve)
+		const scene = { ...emptyScene(), frames: tree.frames }
 		addRenderers(scene, found, tree, resolve)
 		addDeclarations(scene, found, tree.around)
 		for (const { type, id, body } of found) {
@@ -312,7 +289,7 @@ export const isGone = ({ gone }: PrefabScene, ids: (bigint | undefined)[]) =>
 export function usesOf(scene: PrefabScene): ModelUse[] {
 	const { shown, materials, names, weights, gone, moves, swaps, frames, pieces } = scene
 	const visible = (id: bigint) => shown.get(id) !== false
-	const own = new Set(pieces.flatMap((p) => [p.renderer, ...p.parents]))
+	const own = new Set(pieces.flatMap((p) => [p.renderer, p.filter, ...p.parents]))
 	const inherited = <T>(map: Map<bigint, T>) => [...map].filter(([id]) => !own.has(id))
 	const share = Math.floor(MAX_ENTRIES / Math.max(pieces.filter((p) => p.mesh === undefined).length, 1))
 	const hidden = inherited(shown)

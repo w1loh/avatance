@@ -1,5 +1,5 @@
 import { strongest, type Shape } from "./deform"
-import { identity, transform, type Mat, type Vec } from "./matrix"
+import { direction, identity, transform, type Mat, type Vec } from "./matrix"
 import { openModel, type Bone, type FileMesh } from "./model-file"
 import { statOf, type MeshStat } from "./stats"
 
@@ -107,18 +107,12 @@ function addPoints(
 	return { count, blends }
 }
 
-const turned = (m: Mat | undefined, [x, y, z]: Vec): Vec =>
-	m
-		? [m[0]! * x + m[4]! * y + m[8]! * z, m[1]! * x + m[5]! * y + m[9]! * z, m[2]! * x + m[6]! * y + m[10]! * z]
-		: [x, y, z]
-
 const placeShape = ({ name, points, deltas }: Shape, matrix: Mat, base: number, size: number, blends: Mat[]): Shape => {
-	const [ox, oy, oz] = transform(matrix, 0, 0, 0)
 	const moved = new Float32Array(deltas.length)
 	for (let i = 0; i + 2 < deltas.length; i += 3) {
-		const [x, y, z] = transform(matrix, deltas[i]!, deltas[i + 1]!, deltas[i + 2]!)
-		const delta: Vec = [(x - ox) * size, (y - oy) * size, (z - oz) * size]
-		moved.set(turned(blends[points[i / 3]!], delta), i)
+		const delta = direction(matrix, deltas[i]!, deltas[i + 1]!, deltas[i + 2]!).map((v) => v * size) as Vec
+		const blended = blends[points[i / 3]!]
+		moved.set(blended ? direction(blended, ...delta) : delta, i)
 	}
 	return { name, points: points.map((p) => p + base), deltas: moved }
 }

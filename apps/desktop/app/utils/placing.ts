@@ -17,6 +17,7 @@ import { mixId, newFinder } from "./unity-id"
 
 const CENTIMETERS = 100
 const MAX_DEPTH = 1000
+const PRECISION = 100
 
 export interface Anchor {
 	name: string
@@ -77,6 +78,7 @@ export function pathsOf({ bones, collapsed }: Pick<ModelFile, "bones" | "collaps
 export function newPlacer({ joints, models }: Pick<PrefabLook, "joints" | "models">, files: (ModelFile | null)[]) {
 	const placed = new Map<number, Anchor | null>()
 	const inside = new Map<PrefabUse, Anchor[]>()
+	const places = new Map<PrefabUse, string>()
 	let linked: Map<string, { use: PrefabUse; model: PrefabModel; file: ModelFile; bone: number }> | null = null
 
 	function links() {
@@ -150,7 +152,21 @@ export function newPlacer({ joints, models }: Pick<PrefabLook, "joints" | "model
 		}
 		return anchors
 	}
+	function placeOf(use: PrefabUse, model: PrefabModel, file: ModelFile): string {
+		const known = places.get(use)
+		if (known !== undefined) return known
+		const anchors =
+			use.mesh === null
+				? bonesIn(use, model, file)
+				: [use.node ?? -1, ...use.bones].map((joint) => jointAt(joint))
+		const place = anchors
+			.map((anchor) => (anchor ? Array.from(anchor.world, (v) => Math.round(v * PRECISION)).join() : ""))
+			.join("|")
+		places.set(use, place)
+		return place
+	}
 	return {
+		placeOf,
 		jointAt: (index: number) => jointAt(index),
 		bonesIn: (use: PrefabUse, model: PrefabModel, file: ModelFile) => bonesIn(use, model, file).slice(1),
 	}

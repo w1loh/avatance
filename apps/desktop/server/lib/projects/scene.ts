@@ -1,5 +1,5 @@
 import { scalar } from "../../../shared/unity-clip"
-import { off, reference, splitBlocks, type Block } from "../unity-yaml"
+import { off, reference, splitBlocks, TRANSFORMS, type Block } from "../../../shared/unity-yaml"
 
 export interface SceneRoot {
 	id: string
@@ -11,7 +11,6 @@ export interface SceneRoot {
 }
 
 const OBJECT = "1"
-const TRANSFORMS = new Set(["4", "224"])
 const INSTANCE = "1001"
 const MAX_DEPTH = 1000
 const DESCRIPTOR = /^ {2}ViewPosition: /m

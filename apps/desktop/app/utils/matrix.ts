@@ -139,5 +139,11 @@ export const transform = (m: Mat, x: number, y: number, z: number): Vec => [
 	m[2]! * x + m[6]! * y + m[10]! * z + m[14]!,
 ]
 
+export const direction = (m: Mat, x: number, y: number, z: number): Vec => [
+	m[0]! * x + m[4]! * y + m[8]! * z,
+	m[1]! * x + m[5]! * y + m[9]! * z,
+	m[2]! * x + m[6]! * y + m[10]! * z,
+]
+
 export const depthOf = (view: Float32Array, [x, y, z]: Vec | number[]) =>
 	-(view[2]! * x! + view[6]! * y! + view[10]! * z! + view[14]!)

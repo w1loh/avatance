@@ -9,8 +9,7 @@ const lost = ref(new Set<string>())
 const isLacking = (avatar: ProjectAvatar) => !avatar.fresh || lost.value.has(avatar.picture!)
 const drawing = computed(() => props.avatars.find((a) => isLacking(a) && !drawn.value.has(stampOf(a))))
 const pictureOf = (avatar: ProjectAvatar) =>
-	drawn.value.get(stampOf(avatar)) ??
-	(avatar.picture && !lost.value.has(avatar.picture) ? `/api/thumbnails/${avatar.picture}` : null)
+	drawn.value.get(stampOf(avatar)) ?? (lost.value.has(avatar.picture!) ? null : thumbUrl(avatar.picture))
 
 async function keep(avatar: ProjectAvatar, image: string | null) {
 	drawn.value.set(stampOf(avatar), image)

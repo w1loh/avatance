@@ -72,13 +72,17 @@ export const follow = ({ joints, left }: Rig, bones: Bone[]): Rig => ({ bones, r
 export function rigOf(bones: Bone[]): Rig | null {
 	const roles = rolesOf(bones)
 	const groups = new Map<number, Map<Role, Vec>>()
-	const groupOf: number[] = []
-	bones.forEach(({ parent, position }, i) => {
-		groupOf[i] = parent <= 0 ? i : groupOf[parent]!
+	const topOf = (bone: number) => {
+		let at = bone
+		for (let steps = 0; bones[at]!.parent > 0 && steps < bones.length; steps++) at = bones[at]!.parent
+		return at
+	}
+	bones.forEach(({ position }, i) => {
 		const role = roles[i]
 		if (!role) return
-		const group = groups.get(groupOf[i]!) ?? new Map<Role, Vec>()
-		groups.set(groupOf[i]!, group)
+		const top = topOf(i)
+		const group = groups.get(top) ?? new Map<Role, Vec>()
+		groups.set(top, group)
 		if (!group.has(role)) group.set(role, position)
 	})
 	const joints = [...groups.values()].sort((a, b) => b.size - a.size)[0]

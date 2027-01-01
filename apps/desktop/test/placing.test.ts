@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import { afterEach, beforeEach, expect, it } from "vitest"
+import { rigOf } from "../app/utils/humanoid"
 import { readModelStats } from "../app/utils/mesh"
 import { openModel } from "../app/utils/model-file"
 import { readPrefabScene } from "../app/utils/prefab"
@@ -169,4 +170,53 @@ it("読めないメッシュへの差し替えは、読み取れない部品と�
 		),
 	})
 	expect(broken.scene.unread).toBe(1)
+})
+
+it("同じモデルを別の位置に置いた場合は、それぞれ表示する", async () => {
+	const pair = (height: number, off = 1) =>
+		yaml(
+			spot(100, "素体", 0) +
+				spot(200, "右", 101) +
+				spot(300, "左", 101, [0, height, 0]).replace("m_IsActive: 1", `m_IsActive: ${off}`) +
+				instance(500, MODEL, "", 201) +
+				instance(600, MODEL, "", 301),
+		)
+	const apart = await load({ [PREFAB]: pair(0.5) })
+	const same = await load({ [PREFAB]: pair(0, 0) })
+	expect(apart.scene.stats.map((s) => s.copies)).toEqual([1, 1])
+	expect(apart.max[1]! - same.max[1]!).toBeCloseTo(50)
+	expect(same.scene.stats.map((s) => s.copies)).toEqual([2])
+	expect(same.scene.actors.map((a) => a.off)).toEqual([[]])
+})
+
+it("別の FBX のメッシュに差し替えた場合も、その形状を表示する", async () => {
+	const other = "Assets/A/Other.fbx"
+	const filter = unityId("MeshFilter", "//RootNode/root/MeshFilter")
+	const { scene } = await load({
+		[other]: fbx({ nodes: ["Ball", "Cube"] }).toString(),
+		[PREFAB]: yaml(instance(500, MODEL, change(filter, MODEL, "m_Mesh", "", ref(unityId("Mesh", "Ball"), other)))),
+	})
+	expect(scene.unread).toBe(0)
+	expect(scene.stats).toHaveLength(1)
+})
+
+it("壊れた Unity のメッシュは、大きな領域を確保する前に止める", () => {
+	const open = (from: string, to: string) => () =>
+		openModel(new Uint8Array(Buffer.from(unityMesh().replace(from, to))))
+	expect(open("m_VertexCount: 4", "m_VertexCount: 4000000000")).toThrow("読み取れません")
+	expect(open("stream: 1", "stream: 4000000000")).toThrow("読み取れません")
+})
+
+it("親の骨が後に並んでいても、同じ骨格として扱う", () => {
+	const names = ["Hips", "UpperLeg.L", "UpperLeg.R", "UpperArm.L", "UpperArm.R"]
+	const bones = names.map((name, i) => ({
+		name,
+		parent: i ? 0 : -1,
+		position: [name.endsWith(".L") ? 5 : name.endsWith(".R") ? -5 : 0, 90, 0] as [number, number, number],
+	}))
+	const root = { name: "", parent: -1, position: [0, 0, 0] as [number, number, number] }
+	const last = bones.length
+	const reversed = bones.toReversed().map((bone) => ({ ...bone, parent: bone.parent < 0 ? 0 : last }))
+	const size = (list: typeof bones) => rigOf([root, ...list])?.joints.size
+	expect(size(reversed)).toBe(5)
 })

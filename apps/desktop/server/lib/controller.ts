@@ -1,7 +1,7 @@
 import { CLIP, type ControllerMotions } from "../../shared/types"
 import { scalar } from "../../shared/unity-clip"
+import { blocks, REFERENCE, reference, toId, type Reference } from "../../shared/unity-yaml"
 import { UserError } from "./errors"
-import { blocks, REFERENCE, reference, toId, type Reference } from "./unity-yaml"
 import { readPathnames, readText, type Parts } from "./unitypackage"
 
 const CONTROLLER_SIZE = 32 * 1024 * 1024

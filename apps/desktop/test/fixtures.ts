@@ -287,7 +287,7 @@ C: "OO",${200 + i},${300 + i}`,
 `)
 }
 
-export function omochi({ names = ["Hat"], version = 1 } = {}): Buffer {
+export function omochi({ names = ["Hat"], version = 1, parents = [null, 0] as (number | null)[] } = {}): Buffer {
 	const views: object[] = []
 	const chunks: Buffer[] = []
 	let offset = 0
@@ -352,12 +352,12 @@ export function omochi({ names = ["Hat"], version = 1 } = {}): Buffer {
 					bones: [
 						{
 							name: "Hips_MFBase",
-							parent_index: null,
+							parent_index: parents[0],
 							matrix_local: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1],
 						},
 						{
 							name: "Head_MFBase",
-							parent_index: 0,
+							parent_index: parents[1],
 							matrix_local: [1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 2, 0, 0, 0, 1],
 						},
 					],

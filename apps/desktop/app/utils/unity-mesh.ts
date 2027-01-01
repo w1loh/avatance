@@ -1,13 +1,15 @@
 import { scalar } from "../../shared/unity-clip"
+import { splitBlocks } from "../../shared/unity-yaml"
 import type { Shape, Skin } from "./deform"
 import { identity, invert, mirrored, transform, type Mat } from "./matrix"
 import type { FileBone, FileMesh, ModelFile } from "./model-file"
 
 const METERS = 100
-const MESH_HEAD = /^--- !u!43 &(-?\d+)/
 const BROKEN = "この Unity のメッシュは読み取れません。"
 const CHANNEL = { position: 0, uv: 4, weights: 12, bones: 13 }
 const ALIGNMENT = 16
+const MAX_STREAMS = 4
+const MESH = "43"
 const CORNERS: Record<string, number> = { 0: 3, 2: 4 }
 const FORMATS: [size: number, read: (view: DataView, at: number) => number][] = [
 	[4, (v, at) => v.getFloat32(at, true)],
@@ -63,6 +65,7 @@ function readVertices(body: string) {
 			width: Number(dimension) & 0xf,
 		}),
 	)
+	if (channels.some(({ stream }) => stream >= MAX_STREAMS)) throw new Error(BROKEN)
 	const strides: number[] = []
 	for (const { stream, offset, format, width } of channels)
 		if (width)
@@ -75,11 +78,11 @@ function readVertices(body: string) {
 	}
 	return (index: number): { width: number; values: Float64Array } => {
 		const { stream, offset, format, width } = channels[index] ?? { stream: 0, offset: 0, width: 0 }
-		const values = new Float64Array(count * width)
-		if (!width) return { width, values }
+		if (!width) return { width, values: new Float64Array() }
 		const last = starts[stream]! + strides[stream]! * count
 		if (!format || last > view.byteLength) throw new Error(BROKEN)
 		const [size, read] = format
+		const values = new Float64Array(count * width)
 		for (let i = 0; i < count; i++)
 			for (let k = 0; k < width; k++)
 				values[i * width + k] = read(view, starts[stream]! + strides[stream]! * i + offset + size * k)
@@ -184,9 +187,8 @@ const boneOf = (parent: number, world: Mat, hash?: number): FileBone => ({
 export function openUnityMesh(data: Uint8Array): ModelFile {
 	const meshes: FileMesh[] = []
 	const bones: FileBone[] = []
-	for (const body of new TextDecoder().decode(data).split(/^(?=--- !u!)/m)) {
-		const id = body.match(MESH_HEAD)?.[1]
-		if (id === undefined) continue
+	for (const { type, id, body } of splitBlocks(new TextDecoder().decode(data))) {
+		if (type !== MESH) continue
 		if (numberOf(body, "m_MeshCompression") || field(section(body, "m_StreamData"), "path")) throw new Error(BROKEN)
 		const read = readVertices(body)
 		const points = read(CHANNEL.position).values
@@ -208,7 +210,7 @@ export function openUnityMesh(data: Uint8Array): ModelFile {
 			)
 		const name = scalar(field(body, "m_Name"))
 		meshes.push({
-			id: String(BigInt.asUintN(63, BigInt(id))),
+			id: String(id),
 			surface: {
 				points,
 				corners,
