@@ -14,6 +14,11 @@ const Picked = z.object({
 		.max(100_000)
 		.optional(),
 })
+const CreditExtra = z.object({
+	name: z.string().trim().max(200),
+	by: z.string().trim().max(200),
+	url: z.string().trim().max(1000),
+})
 const OwnRelease = z.object({ releaseId: Id })
 const IndexedRelease = z.object({ packageId: PackageId, version: z.string().min(1).max(100) })
 const ReleaseRef = z.union([OwnRelease, IndexedRelease])
@@ -39,7 +44,11 @@ export default (route: Route) => {
 		useApp().projects.mark(
 			param(event),
 			z
-				.object({ favorite: z.boolean().optional(), note: z.string().trim().max(200).optional() })
+				.object({
+					favorite: z.boolean().optional(),
+					note: z.string().trim().max(200).optional(),
+					extras: z.array(CreditExtra).max(200).optional(),
+				})
 				.parse(await readJson(event)),
 		),
 	)
@@ -64,7 +73,7 @@ export default (route: Route) => {
 	route("get", "/projects/:id/credits", async (event) => {
 		const { lib, projects } = useApp()
 		const id = param(event)
-		return credits(lib, await projects.detail(id), projects.used(id))
+		return credits(lib, await projects.detail(id), projects.used(id), projects.extras(id))
 	})
 	route("post", "/projects/:id/credits/unity", async (event) => {
 		const { lib, projects } = useApp()

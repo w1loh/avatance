@@ -10,7 +10,8 @@ const copy = useCopy()
 const credits = shallowRef<Credits | null>(null)
 const rows = computed(() => (credits.value ? creditRows(credits.value) : []))
 const { marked, markedIds, allMarked, mark, toggleAll } = useMarked(() => rows.value.map((r) => r.key))
-const chosen = computed(() => rows.value.filter((r) => markedIds.value.has(r.key)))
+const { entries, extras, load, add, remove } = useCreditExtras(props.projectId)
+const chosen = computed(() => [...rows.value.filter((r) => markedIds.value.has(r.key)), ...extraRows(extras.value)])
 const dropped = computed(() => rows.value.filter((r) => r.credit === "required" && !markedIds.value.has(r.key)))
 const board = useTemplateRef<{ build: () => Promise<Board> }>("board")
 const sending = ref(false)
@@ -21,6 +22,7 @@ onMounted(async () => {
 	if (!result.ok) return emit("close")
 	credits.value = result.value
 	subtitle.value = result.value.project
+	load(result.value.extras)
 	marked.value = rows.value.filter((r) => !isSdk(r)).map((r) => r.key)
 })
 
@@ -39,11 +41,14 @@ async function send() {
 <template>
 	<BaseModal title="クレジットを作成" width="max-w-280" @close="emit('close')">
 		<p v-if="!credits" class="empty">読み込んでいます。</p>
-		<p v-else-if="!rows.length" class="empty">照合で見つかった商品やパッケージはありません。</p>
 		<div v-else class="credits">
 			<div class="pick">
-				<SelectAllCheck :state="allMarked" @toggle="toggleAll" />
-				<CreditList :rows="rows" :marked="markedIds" @mark="mark" />
+				<template v-if="rows.length">
+					<SelectAllCheck :state="allMarked" @toggle="toggleAll" />
+					<CreditList class="found" :rows="rows" :marked="markedIds" @mark="mark" />
+				</template>
+				<p v-else class="note">照合で見つかった商品やパッケージはありません。</p>
+				<CreditExtras :entries="entries" @add="add" @remove="remove" />
 			</div>
 			<div class="preview">
 				<CreditBoard ref="board" :title="subtitle.trim()" :rows="chosen" />
@@ -80,10 +85,14 @@ async function send() {
 	gap: 16px;
 }
 .pick {
-	display: grid;
-	align-content: start;
+	display: flex;
+	flex-direction: column;
 	gap: 8px;
 	max-height: 60vh;
+}
+.found {
+	flex: 0 1 auto;
+	min-height: 120px;
 	overflow: auto;
 }
 .preview {

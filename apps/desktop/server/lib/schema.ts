@@ -272,6 +272,12 @@ ALTER TABLE projects ADD COLUMN note TEXT NOT NULL DEFAULT '';
 	syncRevisionTriggers(db)
 }
 
+export function addCreditExtras(db: DatabaseSync): void {
+	dropRevisionTriggers(db)
+	db.exec("ALTER TABLE projects ADD COLUMN credit_extras TEXT NOT NULL DEFAULT '[]'")
+	syncRevisionTriggers(db)
+}
+
 export function addSets(db: DatabaseSync): void {
 	db.exec(`
 CREATE TABLE sets (id TEXT PRIMARY KEY, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL) STRICT;

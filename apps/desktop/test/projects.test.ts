@@ -216,7 +216,7 @@ it("照合の結果からクレジットを作る", async () => {
 	const id = projectId(root)
 	await projects.start(id)
 
-	expect(credits(lib, await projects.detail(id), projects.used(id))).toEqual({
+	expect(credits(lib, await projects.detail(id), projects.used(id), projects.extras(id))).toEqual({
 		project: "p",
 		products: [
 			{
@@ -248,6 +248,7 @@ it("照合の結果からクレジットを作る", async () => {
 				url: "https://example.com/tool",
 			},
 		],
+		extras: [],
 	})
 })
 
@@ -343,6 +344,12 @@ it("一覧に更新の件数、アバター、お気に入り、メモを示す"
 	expect((await projects.detail(id)).items).toMatchObject([{ productId: pkg.productId }])
 	await projects.mark(id, { favorite: false })
 	expect((await projects.list()).projects[0]).toMatchObject({ favorite: false, note: "撮影用" })
+	const extras = [{ name: "波の音", by: "架空の作者", url: "" }]
+	expect(projects.extras(id)).toEqual([])
+	await projects.mark(id, { extras })
+	await projects.start(id)
+	expect(credits(lib, await projects.detail(id), projects.used(id), projects.extras(id)).extras).toEqual(extras)
+	expect((await projects.list()).projects[0]).toMatchObject({ note: "撮影用" })
 	await expect(projects.mark("0000000000000000", { favorite: true })).rejects.toThrow("見つかりません")
 })
 

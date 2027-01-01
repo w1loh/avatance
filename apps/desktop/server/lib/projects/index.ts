@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises"
 import { isAbsolute, join, resolve } from "node:path"
 import {
 	type BuildProgress,
+	type CreditExtra,
 	type InstallCheck,
 	type ProjectDetail,
 	type ProjectFile,
@@ -36,6 +37,12 @@ export interface Editors {
 	launch: (exe: string, args: string[]) => void
 }
 const NO_EDITORS: Editors = { find: async () => new Map(), launch: () => {} }
+
+interface ProjectMarks {
+	favorite?: boolean
+	note?: string
+	extras?: CreditExtra[]
+}
 
 interface Place {
 	id: string
@@ -215,12 +222,18 @@ export class Projects {
 		return id
 	}
 
-	async mark(id: string, change: { favorite?: boolean; note?: string }): Promise<void> {
+	async mark(id: string, change: ProjectMarks): Promise<void> {
 		const { path } = await this.find(id)
 		this.lib.run("INSERT INTO projects (id, path) VALUES (?, ?) ON CONFLICT(id) DO NOTHING", id, path)
 		if (change.favorite !== undefined)
 			this.lib.run("UPDATE projects SET favorite = ? WHERE id = ?", Number(change.favorite), id)
 		if (change.note !== undefined) this.lib.run("UPDATE projects SET note = ? WHERE id = ?", change.note, id)
+		if (change.extras !== undefined)
+			this.lib.run("UPDATE projects SET credit_extras = ? WHERE id = ?", JSON.stringify(change.extras), id)
+	}
+
+	extras(id: string): CreditExtra[] {
+		return JSON.parse(this.lib.one("SELECT credit_extras FROM projects WHERE id = ?", id)?.credit_extras ?? "[]")
 	}
 
 	remove(id: string): void {
