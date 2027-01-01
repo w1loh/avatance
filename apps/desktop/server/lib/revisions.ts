@@ -46,7 +46,7 @@ const WATCHES: Watch[] = [
 		changed: "OLD.enabled IS NOT NEW.enabled OR (OLD.requests >= 2) IS NOT (NEW.requests >= 2)",
 	},
 	{ table: "projects", domain: "projects", ignore: ["credit_extras"] },
-	...["project_assets", "project_items"].map((table) => ({ table, domain: "projects" as const })),
+	...["project_assets", "project_items", "project_avatars"].map((table) => ({ table, domain: "projects" as const })),
 	...["seller_keys", "seller_items", "seller_variants", "seller_images"].map((table) => ({
 		table,
 		domain: "seller" as const,
@@ -70,7 +70,7 @@ export function dropRevisionTriggers(db: DatabaseSync): void {
 		db.exec(`DROP TRIGGER ${name as string}`)
 }
 
-const ADDED_LATER = new Set(["booth_items", "sets", "set_items", "motions"])
+const ADDED_LATER = new Set(["booth_items", "sets", "set_items", "motions", "project_avatars"])
 
 export function syncRevisionTriggers(db: DatabaseSync): void {
 	dropRevisionTriggers(db)

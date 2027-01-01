@@ -116,6 +116,7 @@ export interface ProjectDetail {
 	packages: { name: string; displayName: string; version: string; author?: string; url?: string }[]
 	unknown: { name: string; files: number }[]
 	placed: { folder: string; files: number }[]
+	avatars: ProjectAvatar[]
 	shared: number
 	error: string | null
 	scanning: boolean
@@ -125,6 +126,9 @@ export interface ProjectAvatar {
 	name: string
 	scene: string
 	active: boolean
+	saved: number
+	picture: string | null
+	fresh: boolean
 }
 export interface CreditProduct {
 	productId: string

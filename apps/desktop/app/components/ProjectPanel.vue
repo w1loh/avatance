@@ -39,7 +39,7 @@ const unknown = computed(
 const blank = computed(() => ({ projectId: props.id }))
 const naming = ref(false)
 const crediting = ref(false)
-const inspecting = ref(false)
+const inspecting = ref<string | null>(null)
 const actions = useProjectActions()
 const { create } = useSets()
 const more = computed(() => [
@@ -135,7 +135,7 @@ async function openUnity() {
 					<UTooltip
 						v-if="detail && detail.project.kind !== 'world'"
 						text="保存済みのシーンのアバターを表示し、ポリゴン数や同期パラメーターを数えます。"
-						><UButton icon="i-lucide-gauge" :disabled="blocked" @click="inspecting = true"
+						><UButton icon="i-lucide-gauge" :disabled="blocked" @click="inspecting = ''"
 							>アバターの負荷</UButton
 						></UTooltip
 					>
@@ -161,6 +161,12 @@ async function openUnity() {
 			/>
 			<p v-if="detail.project.missing" class="problem">プロジェクトのフォルダが見つかりません。</p>
 			<p v-if="detail.error" class="problem">{{ detail.error }}</p>
+			<ProjectAvatars
+				v-if="detail.avatars.length && !detail.project.missing"
+				:project-id="id"
+				:avatars="detail.avatars"
+				@open="inspecting = $event"
+			/>
 			<template v-if="detail.project.scannedAt">
 				<p v-if="!detail.items.length" class="empty">登録済みの商品と一致する素材はありません。</p>
 				<table v-else v-columns="'project-items'" class="list project-items">
@@ -260,10 +266,11 @@ async function openUnity() {
 		/>
 		<LazyCreditModal v-if="crediting" :project-id="id" @close="crediting = false" />
 		<LazyProjectAvatarModal
-			v-if="inspecting && detail"
+			v-if="inspecting !== null && detail"
 			:project-id="id"
 			:name="detail.project.name"
-			@close="inspecting = false"
+			:chosen="inspecting"
+			@close="inspecting = null"
 		/>
 	</section>
 </template>

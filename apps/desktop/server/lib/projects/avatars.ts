@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { Readable } from "node:stream"
 import { MODEL, PREFAB, type PrefabLook, type ProjectAvatar } from "../../../shared/types"
+import { transaction } from "../db"
 import { UserError } from "../errors"
 import type { Library } from "../library"
 import { MATERIAL, MATERIAL_SIZE, TEXTURE } from "../looks"
@@ -24,6 +25,12 @@ interface Place {
 	id: string
 	path: string
 }
+interface SceneFile {
+	scene: string
+	size: number
+	at: number
+}
+interface Found extends Pick<ProjectAvatar, "key" | "name" | "scene" | "active" | "saved"> {}
 interface Kept {
 	project: string
 	path: string
@@ -101,11 +108,11 @@ export class ProjectAvatars {
 		private readonly find: (id: string) => Promise<Place>,
 	) {}
 
-	private async scenes({ path, guids }: Kept): Promise<string[]> {
+	private async scenes({ path, guids }: Kept): Promise<SceneFile[]> {
 		const dated = await Promise.all(
 			[...guids.values()]
 				.filter((p) => SCENE.test(p))
-				.map(async (scene) => {
+				.map(async (scene): Promise<SceneFile> => {
 					const found = await stat(join(path, scene)).catch(() => null)
 					return { scene, size: found?.size ?? Infinity, at: found?.mtimeMs ?? 0 }
 				}),
@@ -114,7 +121,6 @@ export class ProjectAvatars {
 			.filter(({ size }) => size <= SCENE_SIZE)
 			.sort((a, b) => b.at - a.at)
 			.slice(0, MAX_SCENES)
-			.map(({ scene }) => scene)
 	}
 
 	private describer({ path, guids }: Kept) {
@@ -140,22 +146,99 @@ export class ProjectAvatars {
 		}
 	}
 
+	private async savedAt({ path, guids }: Kept, { sources }: SceneRoot, scene: number): Promise<number> {
+		const times = await Promise.all(
+			sources.map((guid) =>
+				stat(join(path, guids.get(guid) ?? "")).then(
+					(s) => s.mtimeMs,
+					() => 0,
+				),
+			),
+		)
+		return Math.floor(Math.max(scene, ...times))
+	}
+
+	stored(id: string): ProjectAvatar[] {
+		return this.lib
+			.all(
+				"SELECT key, name, scene, active, saved, picture, pictured FROM project_avatars WHERE project_id = ? ORDER BY position",
+				id,
+			)
+			.map(({ active, pictured, ...row }) => ({
+				...row,
+				active: !!active,
+				fresh: !!row.picture && pictured === row.saved,
+			})) as ProjectAvatar[]
+	}
+
+	private store({ id, path }: Place, found: Found[]): void {
+		transaction(this.lib.db, () => {
+			this.lib.run("INSERT INTO projects (id, path) VALUES (?, ?) ON CONFLICT(id) DO NOTHING", id, path)
+			const keys = new Set(found.map(({ key }) => key))
+			for (const { key, picture } of this.stored(id)) {
+				if (keys.has(key)) continue
+				this.lib.run("DELETE FROM project_avatars WHERE project_id = ? AND key = ?", id, key)
+				void this.lib.thumbnails.discard(picture)
+			}
+			for (const [position, { key, name, scene, active, saved }] of found.entries())
+				this.lib.run(
+					`INSERT INTO project_avatars (project_id, key, name, scene, active, position, saved) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(project_id, key) DO UPDATE SET name = excluded.name, scene = excluded.scene, active = excluded.active,
+          position = excluded.position, saved = excluded.saved
+        WHERE (name, scene, active, position, saved) IS NOT (excluded.name, excluded.scene, excluded.active, excluded.position, excluded.saved)`,
+					id,
+					key,
+					name,
+					scene,
+					Number(active),
+					position,
+					saved,
+				)
+		})
+	}
+
+	async setPicture(id: string, key: string, saved: number, image: string): Promise<void> {
+		const before = this.stored(id).find((avatar) => avatar.key === key)
+		if (!before) throw new UserError("アバターが見つかりません。", 404)
+		const name = await this.lib.thumbnails.save(image)
+		const kept = this.lib.run(
+			"UPDATE project_avatars SET picture = ?, pictured = ? WHERE project_id = ? AND key = ? AND picture IS ?",
+			name,
+			saved,
+			id,
+			key,
+			before.picture,
+		)
+		await this.lib.thumbnails.discard(kept ? before.picture : name)
+	}
+
 	async list(id: string): Promise<ProjectAvatar[]> {
-		const { path } = await this.find(id)
+		const place = await this.find(id)
+		const { path } = place
 		const guids = await readGuids(path, () => () => {})
 		const kept: Kept = { project: id, path, guids, paths: new Set(guids.values()), roots: new Map() }
 		const isAvatar = this.describer(kept)
-		const avatars: ProjectAvatar[] = []
-		for (const scene of await this.scenes(kept)) {
+		const avatars: Found[] = []
+		for (const { scene, at } of await this.scenes(kept)) {
 			for (const root of sceneRoots(await readSmall(join(path, scene), SCENE_SIZE))) {
 				if (!(await isAvatar(root))) continue
 				const key = `${scene}#${root.id}`
 				kept.roots.set(key, root)
-				avatars.push({ key, name: root.name || "アバター", scene, active: root.active })
+				avatars.push({
+					key,
+					name: root.name || "アバター",
+					scene,
+					active: root.active,
+					saved: await this.savedAt(kept, root, at),
+				})
 			}
 		}
 		this.kept = kept
-		return avatars.sort((a, b) => Number(b.active) - Number(a.active))
+		this.store(
+			place,
+			avatars.sort((a, b) => Number(b.active) - Number(a.active)),
+		)
+		return this.stored(id)
 	}
 
 	private async open(id: string): Promise<Kept> {
