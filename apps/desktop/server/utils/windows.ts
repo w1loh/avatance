@@ -66,8 +66,9 @@ $list = @(Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" | ForEach-Obj
 ConvertTo-Json -Compress -InputObject $list
 `
 
-export const unityProjects = (): Promise<UnityProject[] | null> =>
-	new Promise((resolve) =>
+export function unityProjects(): Promise<UnityProject[] | null> {
+	if (process.env.AVATANCE_NO_OPEN) return Promise.resolve([])
+	return new Promise((resolve) =>
 		execFile(
 			systemTool("powershell"),
 			["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(UNITY, "utf16le").toString("base64")],
@@ -81,6 +82,7 @@ export const unityProjects = (): Promise<UnityProject[] | null> =>
 			},
 		),
 	)
+}
 
 const FOLDER = `
 $ErrorActionPreference = 'Stop'
