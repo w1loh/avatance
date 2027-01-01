@@ -1,15 +1,18 @@
-import type { Fitting } from "~~/shared/types"
+import type { Fitting, FittingPrefab } from "~~/shared/types"
 import { newEdits } from "~/utils/clip"
 
 const SAMPLE = ""
 const LEAD = "actor"
 const chosen = ref(SAMPLE)
+const picked = new Map<string, FittingPrefab>()
 
 export function useMotionActor(stage: ReturnType<typeof useModelStage>) {
 	const { avatars } = useOutfit()
 	const mannequin = useMannequin(stage)
 	const worn = useWornModels(stage)
 	const failed = ref("")
+	const prefabs = shallowRef<FittingPrefab[]>([])
+	const prefab = shallowRef<FittingPrefab | null>(null)
 	const items = computed(() => [
 		{ label: "茜犬（見本）", value: SAMPLE },
 		...avatars.value.map(({ id, name }) => ({ label: name, value: id })),
@@ -20,22 +23,33 @@ export function useMotionActor(stage: ReturnType<typeof useModelStage>) {
 	const notice = computed(() => loading.value?.coloring.value)
 	const label = computed(() => loading.value?.label.value ?? "モデルを読み込んでいます")
 
+	function wear(next: FittingPrefab) {
+		const { hash, package: pack, path } = next
+		prefab.value = next
+		worn.put(LEAD, {
+			request: { base: `/api/files/${hash}`, path, pack, prefab: true },
+			leads: true,
+			edits: newEdits(),
+		})
+	}
+	function pick(next: FittingPrefab) {
+		picked.set(chosen.value, next)
+		wear(next)
+	}
 	async function show(id: string) {
 		failed.value = ""
+		prefabs.value = []
+		prefab.value = null
 		mannequin.remove()
 		worn.remove(LEAD)
 		if (id === SAMPLE) return mannequin.load()
 		try {
 			const { avatar } = await api<Fitting>("GET", `/fitting/${id}`)
 			if (chosen.value !== id) return
-			const prefab = avatar?.prefabs[0]
-			if (!prefab) throw new ApiError("このアバターの商品には、表示できる prefab がありません。")
-			const { hash, package: pack, path } = prefab
-			worn.put(LEAD, {
-				request: { base: `/api/files/${hash}`, path, pack, prefab: true },
-				leads: true,
-				edits: newEdits(),
-			})
+			if (!avatar?.prefabs.length) throw new ApiError("このアバターの商品には、表示できる prefab がありません。")
+			const last = picked.get(id)
+			prefabs.value = avatar.prefabs
+			wear((last && avatar.prefabs.find((p) => samePrefab(p, last))) ?? avatar.prefabs[0]!)
 		} catch (error) {
 			if (chosen.value === id) failed.value = (error as Error).message
 		}
@@ -46,5 +60,5 @@ export function useMotionActor(stage: ReturnType<typeof useModelStage>) {
 	})
 	watch(chosen, show)
 
-	return { items, chosen, problem, progress, notice, label }
+	return { items, chosen, prefabs, prefab, pick, problem, progress, notice, label }
 }

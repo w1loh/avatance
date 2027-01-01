@@ -5,7 +5,7 @@ import type { Garment } from "./useOutfit"
 
 const MAX_WORN = 8
 
-const samePrefab = (a: FittingPrefab, b: FittingPrefab) =>
+export const samePrefab = (a: FittingPrefab, b: FittingPrefab) =>
 	a.hash === b.hash && a.package === b.package && a.path === b.path
 const garmentOf = (item: FittingItem): Garment => ({ ...item, prefab: item.prefabs[0]!, edits: newEdits() })
 

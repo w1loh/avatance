@@ -24,13 +24,6 @@ const status = computed(() => {
 	if (now.problem.value) return ""
 	return now.coloring.value ?? (now.figure.value ? "" : now.label.value)
 })
-const prefabs = computed(() =>
-	props.garment.prefabs.map(({ package: pack, path }, value) => {
-		const choice = assetChoice(path, value)
-		return pack ? { ...choice, description: `${assetChoice(pack, 0).label}：${choice.description}` } : choice
-	}),
-)
-const chosen = computed(() => props.garment.prefabs.indexOf(props.garment.prefab))
 </script>
 
 <template>
@@ -50,16 +43,11 @@ const chosen = computed(() => props.garment.prefabs.indexOf(props.garment.prefab
 				@click="remove(garment.productId)"
 			/>
 		</div>
-		<USelectMenu
-			v-if="prefabs.length > 1"
-			size="xs"
-			:items="prefabs"
-			value-key="value"
-			:filter-fields="['label', 'description']"
-			:model-value="chosen"
-			:search-input="{ placeholder: 'prefab を検索' }"
-			:aria-label="`${name} の prefab`"
-			@update:model-value="change(garment, garment.prefabs[$event]!)"
+		<PrefabSelect
+			:prefabs="garment.prefabs"
+			:name="name"
+			:model-value="garment.prefab"
+			@update:model-value="change(garment, $event!)"
 		/>
 		<p v-if="loading?.problem.value" class="problem" role="alert">{{ loading.problem.value }}</p>
 		<p v-else-if="status" class="note" role="status">{{ status }}</p>
