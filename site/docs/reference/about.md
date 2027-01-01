@@ -17,7 +17,7 @@ VRChat、BOOTH、Unity などの名称は各権利者の商標または登録商
 
 ## ライセンス
 
-Avatance は [MIT License](https://mit-license.org/) で提供しています。使用ライブラリと素材のライセンスはアプリの「About」の「使用ライブラリと素材」で全文を確認できます。
+Avatance は [MIT License](https://github.com/w1loh/avatance/blob/main/LICENSE) で提供しています。使用ライブラリと素材のライセンスはアプリの「About」の「使用ライブラリと素材」で全文を確認できます。
 
 設定のモーションプレビューの見本には、山野重工赤山派閥独立支部の[茜犬](https://booth.pm/ja/items/8861598)を使用しています。ライセンスは [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) です。
 

@@ -762,7 +762,7 @@ export const LINKS = {
 	home: "https://avatance.w1loh.com/",
 	manual: "https://avatance.w1loh.com/guide/",
 	github: "https://github.com/w1loh/avatance",
-	mit: "https://mit-license.org/",
+	mit: "https://github.com/w1loh/avatance/blob/main/LICENSE",
 }
 
 export interface LicenseList {
