@@ -4,8 +4,8 @@ import { MOTION_FILES } from "~/utils/motion/read"
 const props = defineProps<{ motion: ReturnType<typeof useModelMotion> }>()
 const { clips, posable, motion: chosen, clip, playing, moving } = props.motion
 const NONE = -1
-const { tryRead } = useNotice()
-const { motions, load } = useMotionFiles()
+const { attempt } = useNotice()
+const { motions, load } = useMotions()
 const loading = ref(false)
 const motionItems = computed(() => [
 	{ label: "元の姿勢", value: null },
@@ -18,9 +18,9 @@ const clipItems = computed(() => [
 async function add([file]: File[]) {
 	if (!file) return
 	loading.value = true
-	const added = await tryRead(() => load(file))
+	const added = await attempt(() => load(file))
 	loading.value = false
-	if (added.ok) chosen.value = added.value
+	if (added.ok) chosen.value = added.value[0]!
 }
 const label = computed(() => (playing.value ? "一時停止" : "再生"))
 </script>

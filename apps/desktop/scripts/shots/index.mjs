@@ -729,6 +729,18 @@ try {
 	await b.tab("アバター辞書")
 	await b.sleep(400)
 	await crop("dictionary", ".prefs", { pad: 18, h: 420 })
+	await call("/motions", {
+		motions: ["手を振る", "お辞儀"].map((name) => ({
+			name,
+			still: false,
+			recording: { roles: ["hips"], limbs: {}, length: 1, frames: 2, data: "A".repeat(38) + "==" },
+		})),
+	})
+	await call("/motions/layout", { hide: "spread" })
+	await b.sleep(2500)
+	await b.tab("姿勢と動き")
+	await b.sleep(400)
+	await crop("motions", ".prefs", { pad: 18 })
 	await crop("app-version", ".app-name", { pad: 10, py: 6, rings: [".app-version"] })
 	await b.click("About", "button.justify-between")
 	await b.sleep(2500)

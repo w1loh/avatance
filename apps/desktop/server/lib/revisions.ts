@@ -52,6 +52,7 @@ const WATCHES: Watch[] = [
 		domain: "seller" as const,
 	})),
 	{ table: "seller_versions", domain: "seller", ignore: ["fingerprint"] },
+	{ table: "motions", domain: "settings" },
 	{ table: "settings", domain: "settings", rows: BOOKKEEPING_SETTINGS },
 	{ table: "settings", domain: "seller", rows: "$.key LIKE 'seller%'" },
 ]
@@ -69,7 +70,7 @@ export function dropRevisionTriggers(db: DatabaseSync): void {
 		db.exec(`DROP TRIGGER ${name as string}`)
 }
 
-const ADDED_LATER = new Set(["booth_items", "sets", "set_items"])
+const ADDED_LATER = new Set(["booth_items", "sets", "set_items", "motions"])
 
 export function syncRevisionTriggers(db: DatabaseSync): void {
 	dropRevisionTriggers(db)

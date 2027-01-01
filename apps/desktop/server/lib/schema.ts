@@ -285,6 +285,13 @@ UPDATE source_files SET indexed = 0 WHERE hash IN (SELECT hash FROM asset_index 
 `)
 }
 
+export function addMotions(db: DatabaseSync): void {
+	db.exec(
+		"CREATE TABLE motions (id TEXT PRIMARY KEY, name TEXT NOT NULL, still INTEGER NOT NULL, recording TEXT NOT NULL) STRICT;",
+	)
+	syncRevisionTriggers(db)
+}
+
 export function addSets(db: DatabaseSync): void {
 	db.exec(`
 CREATE TABLE sets (id TEXT PRIMARY KEY, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL) STRICT;

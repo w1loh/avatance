@@ -6,6 +6,7 @@ const tabs = [
 	{ label: "ブラウザの拡張", value: "link", icon: "i-lucide-puzzle" },
 	{ label: "種類とタグ", value: "labels", icon: "i-lucide-shapes" },
 	{ label: "アバター辞書", value: "avatars", icon: "i-lucide-book-user" },
+	{ label: "姿勢と動き", value: "motions", icon: "i-lucide-person-standing" },
 	{ label: "その他", value: "other", icon: "i-lucide-ellipsis" },
 ]
 </script>
@@ -27,6 +28,7 @@ const tabs = [
 			</KeepAlive>
 			<AlcomSettings v-if="settingsTab === 'alcom'" />
 			<LabelSettings v-else-if="settingsTab === 'labels'" />
+			<MotionSettings v-else-if="settingsTab === 'motions'" />
 			<template v-else-if="settingsTab === 'other'">
 				<HiddenItems />
 				<BackupList />

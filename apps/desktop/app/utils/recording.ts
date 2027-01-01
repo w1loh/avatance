@@ -1,10 +1,11 @@
+import type { PackedRecording } from "../../shared/types"
 import type { Role } from "./humanoid"
 import { fromQuaternion, type Mat, type Vec } from "./matrix"
 
 interface Source {
 	roles: string[]
 	limbs: Record<string, number[]>
-	clips: Record<string, { length: number; frames: number; data: string }>
+	clips: Record<string, Pick<PackedRecording, "length" | "frames" | "data">>
 }
 
 export interface Take {
@@ -25,6 +26,7 @@ export interface Snapshot {
 }
 
 export const UNIT = 8192
+const CHUNK = 8192
 
 function takeOf({ length, frames, data }: Source["clips"][string]): Take {
 	const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
@@ -36,6 +38,17 @@ export const readRecording = ({ roles, limbs, clips }: Source): Recording => ({
 	limbs: limbs as Recording["limbs"],
 	takes: new Map(Object.entries(clips).map(([id, clip]) => [id, takeOf(clip)])),
 })
+
+export const unpack = (id: string, { roles, limbs, ...clip }: PackedRecording): Recording =>
+	readRecording({ roles, limbs, clips: { [id]: clip } })
+
+export function pack({ roles, limbs, takes }: Recording): PackedRecording {
+	const [{ length, frames, values }] = [...takes.values()] as [Take]
+	const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength)
+	let text = ""
+	for (let i = 0; i < bytes.length; i += CHUNK) text += String.fromCharCode(...bytes.subarray(i, i + CHUNK))
+	return { roles, limbs, length, frames, data: btoa(text) }
+}
 
 let loaded: Promise<Recording> | undefined
 

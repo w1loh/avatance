@@ -418,6 +418,29 @@ describe.skipIf(!existsSync(join(ROOT, ".output/server/index.mjs")))("サーバ�
 			404,
 		)
 	})
+	it("動きを追加して読み出し、不正な記録を断る", async () => {
+		const recording = {
+			roles: ["hips"],
+			limbs: {},
+			length: 1,
+			frames: 2,
+			data: Buffer.alloc(28, 1).toString("base64"),
+		}
+		const ui = (method: string, path: string, body?: unknown) =>
+			call(method, `/api/motions${path}`, { body, headers: cookie })
+		const send = (change: object) =>
+			ui("POST", "", { motions: [{ name: " 手を振る ", still: false, recording: { ...recording, ...change } }] })
+		expect((await send({ frames: 3 })).status).toBe(400)
+		expect((await send({ roles: ["../x"] })).status).toBe(400)
+		const [id] = (await send({})).json.ids
+		expect((await ui("GET", `/${id}`)).json).toEqual(recording)
+		await ui("POST", "/layout", { order: [id, "walk"], hide: "idle" })
+		const { motions, settings } = await api("GET", "/state")
+		expect(motions).toEqual([{ id, name: "手を振る", still: false }])
+		expect(settings.motions).toEqual({ order: [id, "walk"], hidden: ["idle"] })
+		expect((await ui("DELETE", `/${id}`)).status).toBe(200)
+		expect((await ui("GET", `/${id}`)).status).toBe(404)
+	})
 	it("保存先を移しても内容が残る", async () => {
 		const before = await api("GET", "/state")
 		const backups = await api("GET", "/backups")

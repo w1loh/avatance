@@ -83,6 +83,7 @@ export const readSettings = ({ lib, seller }: App): Settings => ({
 	seller: seller.profile.enabled(),
 	checkUpdates: lib.setting("checkUpdates") !== "0",
 	autoScan: lib.setting("autoScan") !== "0",
+	motions: lib.motions.layout(),
 })
 
 export const changeCount = (lib: Library): number => lib.one("SELECT total_changes() n")!.n
@@ -99,6 +100,7 @@ export function readState(app: App): AppState {
 			tags: lib.labels.list("tags"),
 			inbox: lib.files.inbox(),
 			avatars: lib.avatars.list(),
+			motions: lib.motions.list(),
 			excluded: lib.booth.excluded(),
 			indexes: indexes.list(),
 			settings: readSettings(app),

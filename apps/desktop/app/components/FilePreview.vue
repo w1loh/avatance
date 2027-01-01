@@ -32,6 +32,10 @@ const image = computed(() => {
 	const { node } = props
 	return node.pack === null && !node.nested && isViewable(node.name) ? viewUrl(node.file.hash, node.path) : ""
 })
+function siblingImage(href: string) {
+	const path = siblingPath(props.node.path, href)
+	return path && isViewable(path) ? viewUrl(props.node.file.hash, path) : null
+}
 const model = computed(
 	() =>
 		!props.node.nested &&
@@ -81,7 +85,12 @@ onMounted(async () => {
 			{{ node.file.inspection.error }}
 		</p>
 		<img v-if="image && !broken" :src="image" :alt="node.name" @error="broken = true" />
-		<LazyMarkdownView v-else-if="markdown && !raw" :text="text!" :path="node.path" :hash="node.file.hash" />
+		<LazyMarkdownView
+			v-else-if="markdown && !raw"
+			:text="text!"
+			:indented="isMarkdownFile(node.path)"
+			:image="siblingImage"
+		/>
 		<pre v-else-if="text !== null">{{ text }}</pre>
 		<ModelPreview v-else-if="model" :node="node" />
 		<div v-else class="blank">

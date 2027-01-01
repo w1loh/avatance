@@ -16,6 +16,7 @@ import { Files } from "./files"
 import { Fittings } from "./fitting"
 import { Folders } from "./folders"
 import { Labels } from "./labels"
+import { Motions } from "./motions"
 import { Packages } from "./packages"
 import { Products } from "./products"
 import { Releases } from "./releases"
@@ -36,6 +37,7 @@ export class Library {
 	readonly folders = new Folders(this)
 	readonly sets = new Sets(this)
 	readonly avatars = new Avatars(this)
+	readonly motions = new Motions(this)
 	readonly packages = new Packages(this)
 	readonly releases = new Releases(this)
 	readonly builder = new ReleaseBuilder(this)

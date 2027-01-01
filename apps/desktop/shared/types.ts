@@ -648,6 +648,24 @@ export interface Settings {
 	seller: boolean
 	checkUpdates: boolean
 	autoScan: boolean
+	motions: MotionLayout
+}
+
+export interface MotionLayout {
+	order: string[]
+	hidden: string[]
+}
+export interface OwnMotion {
+	id: string
+	name: string
+	still: boolean
+}
+export interface PackedRecording {
+	roles: string[]
+	limbs: Record<string, number[]>
+	length: number
+	frames: number
+	data: string
 }
 
 export function isNewer(latest: string, current: string): boolean {
@@ -749,6 +767,7 @@ export interface AppState {
 	tags: Definition[]
 	inbox: InboxFile[]
 	avatars: Avatar[]
+	motions: OwnMotion[]
 	indexes: IndexSource[]
 	offers: Offer[]
 	waiting: Waiting[]

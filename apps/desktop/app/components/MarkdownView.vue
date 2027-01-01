@@ -2,16 +2,13 @@
 import { MermaidFigure } from "#components"
 import { markdownNodes } from "~/utils/markdown"
 
-const props = defineProps<{ text: string; path: string; hash: string }>()
+const props = defineProps<{ text: string; indented?: boolean; image?: (href: string) => string | null }>()
 const { attempt } = useNotice()
-const { tokens, failed } = useMarkdown({ source: props.text, indented: isMarkdownFile(props.path) })
+const { tokens, failed } = useMarkdown({ source: props.text, indented: props.indented ?? false })
 const Content = () =>
 	markdownNodes(tokens.value!, {
 		diagram: (code) => h(MermaidFigure, { code }),
-		image: (href) => {
-			const path = siblingPath(props.path, href)
-			return path && isViewable(path) ? viewUrl(props.hash, path) : null
-		},
+		image: (href) => props.image?.(href) ?? null,
 		open: (url) => {
 			attempt(() => api("POST", "/pages/open", { url }))
 		},

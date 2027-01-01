@@ -1,9 +1,10 @@
+import type { ListedMotion } from "~/composables/useMotions"
 import { adjust, frameOf, type Actor, type BoundClip, type Edits } from "~/utils/clip"
 import { follow, rigOf, type Rig } from "~/utils/humanoid"
 import { restPose } from "~/utils/matrix"
 import type { Model } from "~/utils/mesh"
 import { poseAt, spread } from "~/utils/pose"
-import { loadRecording, type Recording } from "~/utils/recording"
+import type { Recording } from "~/utils/recording"
 import type { ModelStats } from "~/utils/stats"
 import type { Layer } from "~/utils/viewer"
 
@@ -24,7 +25,8 @@ export function shownParts({ actors }: Figure, edits?: Edits): boolean[] {
 }
 
 export function useModelMotion(paint: () => void) {
-	const { motions } = useMotionFiles()
+	const { motions, recordingOf } = useMotions()
+	const { tryRead } = useNotice()
 	const clips = shallowRef<BoundClip[]>([])
 	const posable = ref(false)
 	const motion = ref<string | null>(null)
@@ -46,15 +48,16 @@ export function useModelMotion(paint: () => void) {
 	function applyMotion(figures: Iterable<Figure> = rigs.keys()) {
 		const master = lead && rigs.get(lead)
 		const chosen = chosenMotion.value
-		const source = chosen && "recording" in chosen ? chosen.recording : recording
-		const pose = master && chosen ? poseAt(master, chosen, source, time) : null
+		const pose = master && chosen ? poseAt(master, chosen, recording, time) : null
 		for (const figure of figures) {
 			const rig = rigs.get(figure)
 			figure.layer.setBones(pose && rig ? spread(rig, pose) : restPose(figure.model.bones.length))
 		}
 	}
-	async function record() {
-		recording = await loadRecording().catch(() => null)
+	async function record(chosen: ListedMotion) {
+		const found = await tryRead(() => recordingOf(chosen))
+		if (!found.ok || motion.value !== chosen.id) return
+		recording = found.value
 		applyMotion()
 		paint()
 	}
@@ -98,7 +101,8 @@ export function useModelMotion(paint: () => void) {
 
 	watch([motion, clip], () => {
 		time = 0
-		if (movingMotion.value && !recording && !("recording" in chosenMotion.value!)) void record()
+		const chosen = chosenMotion.value
+		if (chosen && !chosen.arm && !recording?.takes.has(chosen.id)) void record(chosen)
 		applyMotion()
 		applyClip()
 		paint()

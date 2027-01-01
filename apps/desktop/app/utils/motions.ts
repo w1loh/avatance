@@ -28,3 +28,9 @@ export const MOTIONS: Motion[] = [
 	{ id: "chat", label: "座って会話" },
 	{ id: "crouch", label: "しゃがむ" },
 ]
+
+export function arrange<T extends { id: string }>(motions: T[], order: string[]): T[] {
+	const places = new Map(order.map((id, i) => [id, i]))
+	const place = ({ id }: T) => places.get(id) ?? order.length
+	return motions.toSorted((a, b) => place(a) - place(b))
+}
