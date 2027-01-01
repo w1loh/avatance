@@ -99,4 +99,4 @@ Avatance は個人が開発している非公式のアプリです。ALCOM、VRC
 
 MIT
 
-使用ライブラリと素材のライセンスはアプリの「About」に表示しています。モデルの動きには [Quaternius](https://quaternius.com) の [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) と [Universal Animation Library 2](https://quaternius.com/packs/universalanimationlibrary2.html)（CC0 1.0）を使用しています。
+使用ライブラリと素材のライセンスはアプリの「About」に表示しています。モデルの動きには [Kay Lousberg](https://www.kaylousberg.com) の [KayKit Character Animations](https://kaylousberg.itch.io/kaykit-character-animations)（CC0 1.0）を使用しています。

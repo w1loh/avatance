@@ -66,7 +66,7 @@ prefab に設定されたシェイプキーの値、部品の位置と大きさ�
 
 ### 姿勢とアニメーション
 
-モデルの左下で姿勢と動きを選択できます。骨の名前から人型と判別できたモデルが対象です。「自然に立つ」「腰に手を当てる」などは静止した姿勢です。「待機」「歩行」「ダンス」「椅子に座る」などは繰り返し動きます。動きは Quaternius の [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) と Kay Lousberg の [KayKit Character Animations](https://kaylousberg.itch.io/kaykit-character-animations)（いずれも CC0）をアバターの体格に合わせたもので、VRChat での動きとは異なります。髪やスカートの揺れは再現しません。
+モデルの左下で姿勢と動きを選択できます。骨の名前から人型と判別できたモデルが対象です。「自然に立つ」「T ポーズ」は静止した姿勢です。「待機」「歩く」「走る」「椅子に座る」などは繰り返し動きます。動きは Kay Lousberg の [KayKit Character Animations](https://kaylousberg.itch.io/kaykit-character-animations)（CC0）をアバターの体格に合わせたもので、VRChat での動きとは異なります。髪やスカートの揺れは再現しません。
 
 prefab を選択した場合は、同じ unitypackage に入っているアニメーションも選択できます。一覧にはその prefab の部品に合うものだけを表示します。反映するのは表情などのシェイプキーと、部品の表示・非表示です。人型のポーズやダンスは、次の「モーション商品のプレビュー」で再生できます。そのほかの骨の動きとマテリアルの変化は反映しません。
 
@@ -85,7 +85,7 @@ prefab を選択した場合は、同じ unitypackage に入っているアニ�
 
 ### 動きのファイルの読み込み
 
-<AppShot name="files-motion" alt="アバターのプレビューを最大化し、腰に手を当てた姿勢で表示した画面。左下に「動きを読み込み」のボタン" />
+<AppShot name="files-motion" alt="アバターのプレビューを最大化し、手を振る動きを再生した画面。左下に「動きを読み込み」のボタン" />
 
 「動きを読み込み」を押すと、手持ちの動きのファイルをモデルに付けて再生できます。
 

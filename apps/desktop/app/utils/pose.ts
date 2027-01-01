@@ -1,6 +1,6 @@
 import { SIDES, type Rig, type Role } from "./humanoid"
 import { arc, chain, identity, restPose, transform, translation, type Mat, type Vec } from "./matrix"
-import type { Arm, Motion } from "./motions"
+import type { Motion } from "./motions"
 import { snapshot, type Recording, type Snapshot, type Take } from "./recording"
 
 export type Pose = Map<Role, Mat>
@@ -78,22 +78,6 @@ function heightOf({ joints, left }: Rig, leg: number, placed: Pose): number {
 	return heights.length ? Math.min(...heights) : 0
 }
 
-function hold(rig: Rig, { upper, lower }: Arm): Map<Role, Mat> {
-	const { to } = facing(rig.left)
-	return new Map(
-		SIDES.flatMap((side): [Role, Mat][] => {
-			const point = ([x, y, z]: Vec) => transform(to, side === "L" ? x : -x, y, z)
-			const first = aim(between(rig, `upperArm${side}`, `lowerArm${side}`), point(upper))
-			const second = aim(between(rig, `lowerArm${side}`, `hand${side}`), point(lower))
-			return [
-				[`upperArm${side}`, first],
-				[`lowerArm${side}`, second],
-				[`hand${side}`, second],
-			]
-		}),
-	)
-}
-
 function fitOf(rig: Rig, recording: Recording): Fit {
 	const { limbs } = recording
 	const own = fits.get(recording) ?? new WeakMap<Rig["joints"], Fit>()
@@ -141,8 +125,7 @@ function groundOf(rig: Rig, fit: Fit, recording: Recording, take: Take): number 
 	return ground
 }
 
-export function poseAt(rig: Rig, { id, arm }: Motion, recording: Recording | null, time: number): Pose | null {
-	if (arm) return place(rig, hold(rig, arm), [0, 0, 0])
+export function poseAt(rig: Rig, { id }: Motion, recording: Recording | null, time: number): Pose | null {
 	const take = recording?.takes.get(id)
 	if (!recording || !take) return null
 	const fit = fitOf(rig, recording)

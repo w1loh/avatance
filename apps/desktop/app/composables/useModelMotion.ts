@@ -31,7 +31,7 @@ export function useModelMotion(paint: () => void, { listed, recordingOf }: Motio
 	const playing = ref(false)
 	const chosenMotion = computed(() => listed.value.find(({ id }) => id === motion.value))
 	const chosenClip = computed(() => (clip.value === null ? undefined : clips.value[clip.value]))
-	const movingMotion = computed(() => !!chosenMotion.value && !chosenMotion.value.arm && !chosenMotion.value.still)
+	const movingMotion = computed(() => !!chosenMotion.value && !chosenMotion.value.still)
 	const movingClip = computed(() => (chosenClip.value?.length ?? 0) > STILL)
 	const moving = computed(() => movingMotion.value || movingClip.value)
 	const calm = matchMedia("(prefers-reduced-motion: reduce)")
@@ -41,6 +41,7 @@ export function useModelMotion(paint: () => void, { listed, recordingOf }: Motio
 	let react: Reactor | null = null
 	let lead: Figure | null = null
 	let recording: Recording | null = null
+	let recorded = Promise.resolve()
 	let time = 0
 	let last = 0
 	let frame = 0
@@ -119,7 +120,7 @@ export function useModelMotion(paint: () => void, { listed, recordingOf }: Motio
 	watch([motion, clip], () => {
 		time = 0
 		const chosen = chosenMotion.value
-		if (chosen && !chosen.arm && !recording?.takes.has(chosen.id)) void record(chosen)
+		if (chosen && !recording?.takes.has(chosen.id)) recorded = record(chosen)
 		applyMotion()
 		dress()
 		paint()
@@ -139,5 +140,10 @@ export function useModelMotion(paint: () => void, { listed, recordingOf }: Motio
 		rigs.clear()
 	})
 
-	return { add, remove, dress, frames, clips, posable, motion, clip, playing, moving }
+	async function settled() {
+		await nextTick()
+		await recorded
+	}
+
+	return { add, remove, dress, settled, frames, clips, posable, motion, clip, playing, moving }
 }

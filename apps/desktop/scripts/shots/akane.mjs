@@ -51,6 +51,7 @@ export default async function akane({ b, call, up, crop, press, only }) {
 	await crop("files-model", ".modal")
 	await press(".preview-head button::最大化")
 	await press(".motion [role=combobox]")
-	await press("[role=option]::腰に手を当てる")
+	await press("[role=option]::手を振る")
+	await b.sleep(900)
 	await crop("files-motion", ".modal", { rings: [".motion .file-button"] })
 }

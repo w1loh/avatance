@@ -99,11 +99,6 @@ export default defineNuxtModule({
 					},
 					own("bun"),
 				)
-				for (const [name, url] of [
-					["Universal Animation Library", "https://quaternius.com/packs/universalanimationlibrary.html"],
-					["Universal Animation Library 2", "https://quaternius.com/packs/universalanimationlibrary2.html"],
-				] as const)
-					add({ name, version: "Standard", license: "CC0-1.0", url }, own("universal-animation-library"))
 				add(
 					{
 						name: "KayKit Character Animations",
