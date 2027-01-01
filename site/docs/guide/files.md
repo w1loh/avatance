@@ -52,7 +52,7 @@ ZIP や unitypackage に VN3 ライセンスの利用規約の PDF が含まれ�
 
 <Step image="files-model" alt="unitypackage の中の prefab を選択し、右にアバターと負荷の目安を表示した画面">
 
-FBX を選択すると、右に形状を表示します。画像のモデルは 山野重工赤山派閥独立支部の[茜犬](https://booth.pm/ja/items/8861598)（CC0）です。ZIP の中と unitypackage の中のどちらの FBX も対象です。
+FBX を選択すると、右に形状を表示します。画像のモデルは 山野重工赤山派閥独立支部の[茜犬](https://booth.pm/ja/items/8861598)（CC0）です。ZIP の中と unitypackage の中のどちらの FBX も対象です。もちふぃった～の `.omochi` も同じように表示します。
 
 unitypackage の中の FBX は、同じ unitypackage に含まれるマテリアルから色とテクスチャを読み取って表示します。マテリアルは FBX のマテリアルと名前が近いものを使用します。影や光沢などのシェーダーの表現は再現しません。色を読み取れない部分は灰色で表示します。テクスチャは PNG と JPEG が対象です。
 
