@@ -350,8 +350,16 @@ export function omochi({ names = ["Hat"], version = 1 } = {}): Buffer {
 			armatures: [
 				{
 					bones: [
-						{ name: "Hips_MFBase", parent_index: null, head: [0, 0, 1] },
-						{ name: "Head_MFBase", parent_index: 0, head: [0, 1, 2] },
+						{
+							name: "Hips_MFBase",
+							parent_index: null,
+							matrix_local: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1],
+						},
+						{
+							name: "Head_MFBase",
+							parent_index: 0,
+							matrix_local: [1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 2, 0, 0, 0, 1],
+						},
 					],
 				},
 			],
@@ -363,4 +371,69 @@ export function omochi({ names = ["Hat"], version = 1 } = {}): Buffer {
 	header.writeUInt32LE(json.length, 8)
 	header.writeUInt32LE(offset, 12)
 	return Buffer.concat([header, json, Buffer.alloc((4 - (json.length % 4)) % 4), ...chunks])
+}
+
+export function unityMesh({ id = 4300000, compressed = 0 } = {}): string {
+	const points = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]
+	const vertices = Buffer.alloc(4 * 20 + 4 * 32)
+	for (let i = 0; i < 4; i++) {
+		for (let k = 0; k < 3; k++) vertices.writeFloatLE(points[i * 3 + k]!, i * 20 + k * 4)
+		vertices.writeFloatLE(i / 4, i * 20 + 12)
+		vertices.writeFloatLE(0.5, i * 20 + 16)
+		vertices.writeFloatLE(1, 80 + i * 32)
+		vertices.writeUInt32LE(i < 2 ? 0 : 1, 80 + i * 32 + 16)
+	}
+	const indices = Buffer.from(new Uint16Array([0, 1, 2, 0, 2, 3]).buffer).toString("hex")
+	const channel = (stream: number, offset: number, format: number, dimension: number) =>
+		`    - stream: ${stream}\n      offset: ${offset}\n      format: ${format}\n      dimension: ${dimension}\n`
+	const empty = channel(0, 0, 0, 0)
+	const submesh = (first: number) =>
+		`  - serializedVersion: 2\n    firstByte: ${first}\n    indexCount: 3\n    topology: 0\n    baseVertex: 0\n`
+	const bind = (height: number) =>
+		["100 0 0 0", `0 100 0 ${-height}`, "0 0 100 0", "0 0 0 1"]
+			.flatMap((row, r) => row.split(" ").map((v, c) => `e${r}${c}: ${r < 3 && c < 3 ? Number(v) / 100 : v}`))
+			.join("\n    ")
+	return `%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!43 &${id}
+Mesh:
+  m_Name: 頭
+  m_SubMeshes:
+${submesh(0)}${submesh(6)}  m_Shapes:
+    vertices:
+    - vertex: {x: 0.5, y: 0, z: 0}
+      normal: {x: 0, y: 0, z: 0}
+      tangent: {x: 0, y: 0, z: 0}
+      index: 2
+    shapes:
+    - firstVertex: 0
+      vertexCount: 1
+      hasNormals: 0
+      hasTangents: 0
+    channels:
+    - name: "\\u7B11\\u9854"
+      nameHash: 1
+      frameIndex: 0
+      frameCount: 1
+    fullWeights:
+    - 100
+  m_BindPose:
+  - ${bind(0)}
+  - ${bind(1)}
+  m_BoneNameHashes: 
+  m_MeshCompression: ${compressed}
+  m_IndexFormat: 0
+  m_IndexBuffer: ${indices}
+  m_VertexData:
+    serializedVersion: 3
+    m_VertexCount: 4
+    m_Channels:
+${channel(0, 0, 0, 3)}${empty.repeat(3)}${channel(0, 12, 0, 2)}${empty.repeat(7)}${channel(1, 0, 0, 4)}${channel(1, 16, 10, 4)}    m_DataSize: ${vertices.length}
+    _typelessdata: ${vertices.toString("hex")}
+  m_StreamData:
+    serializedVersion: 2
+    offset: 0
+    size: 0
+    path: 
+`
 }

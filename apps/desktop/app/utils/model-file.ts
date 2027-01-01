@@ -2,6 +2,7 @@ import type { Shape, Skin } from "./deform"
 import { openFbx } from "./fbx"
 import type { Mat, Vec } from "./matrix"
 import { isOmochi, openOmochi } from "./omochi"
+import { isUnityText, openUnityMesh } from "./unity-mesh"
 
 export interface MeshSurface {
 	points: ArrayLike<number>
@@ -11,6 +12,7 @@ export interface MeshSurface {
 }
 
 export interface FileMesh {
+	id?: string
 	surface: MeshSurface
 	matrix: Mat
 	path: string[]
@@ -27,12 +29,20 @@ export interface Bone {
 	position: Vec
 }
 
+export interface FileBone extends Bone {
+	world: Mat
+	hash?: number
+}
+
 export interface ModelFile {
 	meshes: FileMesh[]
-	bones: Bone[]
+	bones: FileBone[]
 	collapsed: boolean
 	named: boolean
 	unit: number
 }
 
-export const openModel = (data: Uint8Array): ModelFile => (isOmochi(data) ? openOmochi(data) : openFbx(data))
+export function openModel(data: Uint8Array): ModelFile {
+	if (isOmochi(data)) return openOmochi(data)
+	return isUnityText(data) ? openUnityMesh(data) : openFbx(data)
+}

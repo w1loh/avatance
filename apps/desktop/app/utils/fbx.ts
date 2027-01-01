@@ -2,7 +2,7 @@ import { parseBinary, parseText, type FBXNode } from "fbx-parser"
 import { readShapes, readSkin } from "./deform"
 import { child, key, nameOf, values } from "./fbx-node"
 import { chain, identity, multiply, rotation, scaling, transform, translation, type Mat, type Vec } from "./matrix"
-import type { Bone, ModelFile, MeshSurface } from "./model-file"
+import type { FileBone, ModelFile, MeshSurface } from "./model-file"
 
 function properties(node: FBXNode) {
 	const map = new Map<string, number[]>()
@@ -130,10 +130,11 @@ export function openScene(data: Uint8Array) {
 }
 
 export const bonesOf = ({ order, seats, models, parentOf }: ReturnType<typeof openScene>, world: (id: string) => Mat) =>
-	order.map((id): Bone => ({
+	order.map((id): FileBone => ({
 		name: nameOf(models.get(id)!, "Model"),
 		parent: seats.get(parentOf(id) ?? "") ?? -1,
 		position: transform(world(id), 0, 0, 0),
+		world: world(id),
 	}))
 
 export function openFbx(data: Uint8Array): ModelFile {

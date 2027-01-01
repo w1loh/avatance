@@ -1,6 +1,6 @@
 import type { Shape, Skin } from "./deform"
 import { chain, rotation, transform, type Mat } from "./matrix"
-import type { Bone, FileMesh, ModelFile, MeshSurface } from "./model-file"
+import type { FileBone, FileMesh, ModelFile, MeshSurface } from "./model-file"
 
 const MAGIC = 0x0053524f
 const VERSION = 1
@@ -42,7 +42,7 @@ interface Omochi {
 	buffer_views: BufferView[]
 	objects: OmochiObject[]
 	meshes: OmochiMesh[]
-	armatures: { bones: { name: string; parent_index: number | null; head: [number, number, number] }[] }[]
+	armatures: { bones: { name: string; parent_index: number | null; matrix_local: number[] }[] }[]
 }
 
 const headerOf = (data: Uint8Array) => new DataView(data.buffer, data.byteOffset, data.byteLength)
@@ -83,20 +83,22 @@ type Reader = ReturnType<typeof unpack>
 const toColumns = (rows: number[]): Mat => Float64Array.from({ length: 16 }, (_, i) => rows[(i % 4) * 4 + (i >> 2)]!)
 
 function readBones({ file }: Reader, up: Mat) {
-	const bones: Bone[] = []
+	const bones: FileBone[] = []
 	const seats = new Map<string, number>()
 	for (const { name, armature_index: index, world_matrix: world } of file.objects) {
 		const armature = index === null ? undefined : file.armatures[index]
 		if (!armature) continue
 		const matrix = chain(up, toColumns(world))
 		const root = bones.length
-		bones.push({ name, parent: -1, position: transform(matrix, 0, 0, 0) })
+		bones.push({ name, parent: -1, position: transform(matrix, 0, 0, 0), world: matrix })
 		for (const bone of armature.bones) {
+			const placed = chain(matrix, toColumns(bone.matrix_local))
 			if (!seats.has(bone.name)) seats.set(bone.name, bones.length)
 			bones.push({
 				name: bone.name.replace(ADDED_SUFFIX, ""),
 				parent: root + 1 + (bone.parent_index ?? -1),
-				position: transform(matrix, ...bone.head),
+				position: transform(placed, 0, 0, 0),
+				world: placed,
 			})
 		}
 	}

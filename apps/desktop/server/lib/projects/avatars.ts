@@ -2,7 +2,7 @@ import { createReadStream } from "node:fs"
 import { readFile, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { Readable } from "node:stream"
-import { MODEL, PREFAB, type PrefabLook, type ProjectAvatar } from "../../../shared/types"
+import { MESH, MODEL, PREFAB, type PrefabLook, type ProjectAvatar } from "../../../shared/types"
 import { transaction } from "../db"
 import { UserError } from "../errors"
 import type { Library } from "../library"
@@ -53,7 +53,7 @@ const FOLLOWED: [RegExp, number, string][] = [
 	[MATERIAL, MATERIAL_SIZE, ""],
 	[MODEL, META_SIZE, ".meta"],
 ]
-const KEPT = [PREFAB, MATERIAL, MODEL, TEXTURE, LIST]
+const KEPT = [PREFAB, MATERIAL, MODEL, MESH, TEXTURE, LIST]
 
 async function gather({ path: project, guids }: Kept, text: string): Promise<[guid: string, path: string][]> {
 	const found = new Map<string, string>()
@@ -260,7 +260,8 @@ export class ProjectAvatars {
 
 	async model(id: string, path: string): Promise<string> {
 		const kept = await this.open(id)
-		if (!MODEL.test(path) || !kept.paths.has(path)) throw new UserError("ファイルが見つかりません。", 404)
+		if (![MODEL, MESH].some((kind) => kind.test(path)) || !kept.paths.has(path))
+			throw new UserError("ファイルが見つかりません。", 404)
 		return join(kept.path, path)
 	}
 }

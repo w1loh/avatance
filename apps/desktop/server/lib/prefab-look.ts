@@ -1,10 +1,11 @@
-import { CLIP, MODEL, PREFAB, type ModelClip, type PrefabLook, type PrefabUse } from "../../shared/types"
+import { CLIP, MESH, MODEL, PREFAB, type ModelClip, type PrefabLook, type PrefabUse } from "../../shared/types"
 import { parseClip } from "./clips"
 import { UserError } from "./errors"
 import { MATERIAL, MATERIAL_SIZE, withTextures } from "./looks"
 import { parseModelMeta } from "./model-meta"
 import { isParameterList, mergeParameters, readExpressionParameters } from "./parameters"
 import { isGone, readPrefab, usesOf, type ModelUse } from "./prefab"
+import { newJoints } from "./transforms"
 import { readPathnames, readText, type Part, type Parts } from "./unitypackage"
 
 const MAX_MODELS = 32
@@ -68,25 +69,34 @@ export async function readPrefabLook(
 		(guid) => sources.prefabs.get(guid),
 		(guid) => MODEL.test(pathnames.get(guid) ?? ""),
 	)
-	if (!scene.pieces.length) throw new UserError("この prefab が使う FBX などのモデルは見つかりませんでした。")
-	const found = usesOf(scene).sort((a, b) => Number(isShown(b)) - Number(isShown(a)))
-	const guids = [...new Set(found.map((use) => use.model))]
+	const isReadable = (guid: string | undefined) => {
+		const path = pathnames.get(guid ?? "") ?? ""
+		return MODEL.test(path) || MESH.test(path)
+	}
+	const used = usesOf(scene).filter((use) => use.model)
+	const found = used.filter((use) => isReadable(use.model)).sort((a, b) => Number(isShown(b)) - Number(isShown(a)))
+	const unreadable = used.filter((use) => !use.gone && !isReadable(use.model)).length
+	if (!found.length) throw new UserError("この prefab が使う FBX などのモデルは見つかりませんでした。")
+	const swapped = found.flatMap((use) => Object.values(use.swaps).flatMap(({ guid }) => guid ?? []))
+	const guids = [...new Set([...found.map((use) => use.model), ...swapped.filter(isReadable)])]
 	const models = new Map(
 		guids.slice(0, MAX_MODELS).map((guid) => [guid, parseModelMeta(sources.metas.get(guid) ?? "")]),
 	)
 	const uses = found.filter((use) => models.has(use.model))
-	const used = new Set<string | undefined>([
+	const needed = new Set<string | undefined>([
 		...uses.flatMap((u) => Object.values(u.materials).flat()),
 		...[...models.values()].flatMap((m) => Object.values(m.remap)),
 	])
 	const guessing = uses.some((u) => u.mesh === null && !Object.keys(models.get(u.model)!.remap).length)
-	const rank = ([guid]: [string, string]) => (used.has(guid) ? 0 : 1)
+	const rank = ([guid]: [string, string]) => (needed.has(guid) ? 0 : 1)
 	const chosen = [...sources.materials]
 		.filter((material) => guessing || !rank(material))
 		.sort((a, b) => rank(a) - rank(b))
 	const { materials, textures } = await withTextures(each, dir, pathnames, chosen)
 	const order = new Map(chosen.map(([guid], index) => [guid, index]))
 	const indexOf = (guid: string | undefined) => order.get(guid ?? "") ?? null
+	const seats = new Map([...models.keys()].map((guid, index) => [guid, index]))
+	const { joints, seat } = newJoints(scene)
 	const toUse = ({
 		mesh,
 		path,
@@ -97,7 +107,24 @@ export async function readPrefabLook(
 		goneParts,
 		materials: slots,
 		weights,
+		key,
+		base,
+		node,
+		bones,
+		moves,
+		swaps,
 	}: ModelUse): PrefabUse => ({
+		key,
+		base: base ? seat(base) : null,
+		node: node ? seat(node) : null,
+		bones: bones.map((id) => (id ? seat(id) : -1)),
+		moves,
+		swaps: Object.fromEntries(
+			Object.entries(swaps).map(([id, { id: shape, guid }]) => [
+				id,
+				{ model: seats.get(guid ?? "") ?? null, mesh: guid ? String(shape) : "" },
+			]),
+		),
 		mesh,
 		path,
 		off,
@@ -123,7 +150,7 @@ export async function readPrefabLook(
 				),
 			]),
 			dynamic: list === undefined || declared.some((d) => d.dynamic),
-			missing: scene.missing + Math.max(guids.length - MAX_MODELS, 0),
+			missing: scene.missing + unreadable + Math.max(guids.length - MAX_MODELS, 0),
 			materials,
 			clips: sources.clips.sort((a, b) => a.path.localeCompare(b.path, "ja")),
 			models: [...models].map(([guid, { scale, ids, remap }]) => ({
@@ -133,6 +160,7 @@ export async function readPrefabLook(
 				remap: Object.fromEntries(Object.entries(remap).map(([name, material]) => [name, indexOf(material)])),
 				uses: uses.filter((u) => u.model === guid).map(toUse),
 			})),
+			joints,
 		},
 		textures,
 	}

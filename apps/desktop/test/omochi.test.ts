@@ -6,6 +6,12 @@ import type { PrefabLook, PrefabUse } from "../shared/types"
 import { omochi } from "./fixtures"
 
 const use = (name: string, change: Partial<PrefabUse> = {}): PrefabUse => ({
+	key: "0",
+	bones: [],
+	node: null,
+	base: null,
+	moves: {},
+	swaps: {},
 	mesh: "123",
 	path: ["衣装", name],
 	off: [],
@@ -28,6 +34,7 @@ const look = (...uses: PrefabUse[]): PrefabLook => ({
 	id: "a",
 	materials: [material("赤"), material("青")],
 	clips: [],
+	joints: [],
 	synced: [],
 	dynamic: false,
 	missing: 0,

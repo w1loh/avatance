@@ -20,6 +20,31 @@ export function multiply(a: Mat, b: Mat): Mat {
 
 export const chain = (...mats: Mat[]) => mats.reduce(multiply, identity())
 
+export const determinant = (m: Mat) =>
+	m[0]! * (m[5]! * m[10]! - m[6]! * m[9]!) -
+	m[4]! * (m[1]! * m[10]! - m[2]! * m[9]!) +
+	m[8]! * (m[1]! * m[6]! - m[2]! * m[5]!)
+
+export function invert(m: Mat): Mat | null {
+	const [a, b, c, , d, e, f, , g, h, i] = m as unknown as number[]
+	const [x, y, z] = [e! * i! - f! * h!, f! * g! - d! * i!, d! * h! - e! * g!]
+	const size = determinant(m)
+	if (!size || !Number.isFinite(size)) return null
+	const out = identity()
+	out.set([x / size, (c! * h! - b! * i!) / size, (b! * f! - c! * e!) / size], 0)
+	out.set([y / size, (a! * i! - c! * g!) / size, (c! * d! - a! * f!) / size], 4)
+	out.set([z / size, (b! * g! - a! * h!) / size, (a! * e! - b! * d!) / size], 8)
+	const [tx, ty, tz] = transform(out, m[12]!, m[13]!, m[14]!)
+	out.set([-tx, -ty, -tz], 12)
+	return out
+}
+
+export function mirrored(m: Mat): Mat {
+	const out = Float64Array.from(m)
+	for (const i of [1, 2, 4, 8, 12]) out[i] = -out[i]!
+	return out
+}
+
 export function translation([x, y, z]: Vec, sign = 1): Mat {
 	const m = identity()
 	m[12] = x * sign

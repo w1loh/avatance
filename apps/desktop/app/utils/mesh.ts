@@ -1,5 +1,5 @@
 import { strongest, type Shape } from "./deform"
-import { transform, type Mat, type Vec } from "./matrix"
+import { identity, transform, type Mat, type Vec } from "./matrix"
 import { openModel, type Bone, type FileMesh } from "./model-file"
 import { statOf, type MeshStat } from "./stats"
 
@@ -71,40 +71,71 @@ export function addBones(out: Builder, bones: Bone[], size = 1): number {
 const materialReader = (slots: ArrayLike<number>, names: string[]) => (polygon: number) =>
 	names[(slots.length === 1 ? slots[0] : slots[polygon]) ?? 0] ?? names[0]!
 
-function addPoints(out: Builder, { surface, matrix, node, skin }: FileMesh, bones: number, size: number): number {
+function blend(held: [number, number][], moves: Mat[]): Mat {
+	const out = new Float64Array(16)
+	for (const [joint, weight] of held) {
+		const move = moves[joint] ?? identity()
+		for (let i = 0; i < 16; i++) out[i] = out[i]! + move[i]! * weight
+	}
+	return out
+}
+
+function addPoints(
+	out: Builder,
+	{ surface, matrix, node, skin }: FileMesh,
+	bones: number,
+	size: number,
+	moves: Mat[] | null,
+) {
+	const blends: Mat[] = []
 	const vertices = surface.points
 	const count = Math.floor(vertices.length / 3)
 	const seat = (joint: number) => (joint >= 0 && joint + bones < out.bones.length ? joint + bones : 0)
 	const own: [number, number][] = [[node, 1]]
 	for (let i = 0; i < count; i++) {
 		const place = transform(matrix, vertices[i * 3]!, vertices[i * 3 + 1]!, vertices[i * 3 + 2]!)
-		out.positions.push(place[0] * size, place[1] * size, place[2] * size)
 		const joints = skin?.joints[i]
 		const held = joints ? strongest(joints, skin!.weights[i]!) : own
+		const scaled = place.map((v) => v * size) as Vec
+		if (moves) blends[i] = blend(held, moves)
+		out.positions.push(...(moves ? transform(blends[i]!, ...scaled) : scaled))
 		const amounts = [0, 1, 2, 3].map((k) => Math.round((held[k]?.[1] ?? 0) * 255))
 		amounts[0]! += 255 - amounts.reduce((sum, amount) => sum + amount, 0)
 		for (let k = 0; k < 4; k++) out.joints.push(seat(held[k]?.[0] ?? -1))
 		out.weights.push(...amounts)
 	}
-	return count
+	return { count, blends }
 }
 
-const placeShape = ({ name, points, deltas }: Shape, matrix: Mat, base: number, size: number): Shape => {
+const turned = (m: Mat | undefined, [x, y, z]: Vec): Vec =>
+	m
+		? [m[0]! * x + m[4]! * y + m[8]! * z, m[1]! * x + m[5]! * y + m[9]! * z, m[2]! * x + m[6]! * y + m[10]! * z]
+		: [x, y, z]
+
+const placeShape = ({ name, points, deltas }: Shape, matrix: Mat, base: number, size: number, blends: Mat[]): Shape => {
 	const [ox, oy, oz] = transform(matrix, 0, 0, 0)
 	const moved = new Float32Array(deltas.length)
 	for (let i = 0; i + 2 < deltas.length; i += 3) {
 		const [x, y, z] = transform(matrix, deltas[i]!, deltas[i + 1]!, deltas[i + 2]!)
-		moved.set([(x - ox) * size, (y - oy) * size, (z - oz) * size], i)
+		const delta: Vec = [(x - ox) * size, (y - oy) * size, (z - oz) * size]
+		moved.set(turned(blends[points[i / 3]!], delta), i)
 	}
 	return { name, points: points.map((p) => p + base), deltas: moved }
 }
 
-export function addMesh(out: Builder, mesh: FileMesh, names: string[], bones: number, size = 1) {
+export function addMesh(
+	out: Builder,
+	mesh: FileMesh,
+	names: string[],
+	bones: number,
+	size = 1,
+	moves: Mat[] | null = null,
+) {
 	const { surface, matrix } = mesh
 	const base = out.positions.length / 3
 	const lines = out.lines.length
 	const triangles = out.triangles.length
-	const count = addPoints(out, mesh, bones, size)
+	const { count, blends } = addPoints(out, mesh, bones, size, moves)
 	const target: Target = {
 		out,
 		base,
@@ -137,7 +168,7 @@ export function addMesh(out: Builder, mesh: FileMesh, names: string[], bones: nu
 		points: [base, count],
 		lines: [lines, out.lines.length - lines],
 		triangles: [triangles, out.triangles.length - triangles],
-		shapes: mesh.shapes.map((shape) => placeShape(shape, matrix, base, size)),
+		shapes: mesh.shapes.map((shape) => placeShape(shape, matrix, base, size, blends)),
 	})
 }
 
