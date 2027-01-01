@@ -161,7 +161,7 @@ it("データの形式を更新する直前に控えを保存する", () => {
 	const version = lib.one("PRAGMA user_version")!.user_version as number
 	lib.close()
 	const db = new DatabaseSync(path)
-	db.exec(`DROP TABLE project_avatars; PRAGMA user_version = ${version - 1}`)
+	db.exec(`ALTER TABLE project_avatars DROP COLUMN drawn_by; PRAGMA user_version = ${version - 1}`)
 	db.close()
 	lib = new Library(dir)
 	expect(lib.one("PRAGMA user_version")).toEqual({ user_version: version })

@@ -237,6 +237,17 @@ ${instance(800, MODEL).replace("{fileID: 0}", "{fileID: 900}")}`),
 	])
 	await avatars.setPicture("p", spare!.key, spare!.saved, dataUrl(webp("c")))
 	expect(existsSync(lib.thumbnails.path(kept[1]!.picture!))).toBe(false)
+	lib.run("UPDATE project_avatars SET drawn_by = '0.0.1' WHERE key = ?", main!.key)
+	const redrawn = async () => (await avatars.list("p")).map((a) => [!!a.picture, a.fresh])
+	expect(await redrawn()).toEqual([
+		[true, false],
+		[true, true],
+	])
+	await avatars.setPicture("p", main!.key, main!.saved, dataUrl(webp("e")))
+	expect(await redrawn()).toEqual([
+		[true, true],
+		[true, true],
+	])
 	await expect(avatars.setPicture("p", "none", 0, dataUrl(webp("d")))).rejects.toThrow("見つかりません")
 	const look = await avatars.look("p", found[0]!.key)
 	expect(look.models.map((m) => m.path)).toEqual([MODEL])
