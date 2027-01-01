@@ -1,5 +1,6 @@
 import type { PackedRecording } from "~~/shared/types"
 import { arrange, MOTIONS, type Motion } from "~/utils/motions"
+import { shared } from "~/utils/once"
 import { loadKayKit, loadRecording, unpack, type Recording } from "~/utils/recording"
 import type { MotionMessage, PackedMotion } from "~/workers/motion"
 
@@ -41,13 +42,7 @@ const load = async (file: File) => save(await convert(file))
 
 function recordingOf({ id, own, pack }: ListedMotion): Promise<Recording> {
 	if (!own) return pack === "kaykit" ? loadKayKit(id) : loadRecording()
-	let found = recordings.get(id)
-	if (!found) {
-		found = api<PackedRecording>("GET", `/motions/${id}`).then((packed) => unpack(id, packed))
-		recordings.set(id, found)
-		found.catch(() => recordings.delete(id))
-	}
-	return found
+	return shared(recordings, id, async () => unpack(id, await api<PackedRecording>("GET", `/motions/${id}`)))
 }
 
 const arrangeMotions = (order: string[]) => useNotice().attempt(() => api("POST", "/motions/layout", { order }))

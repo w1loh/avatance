@@ -88,12 +88,12 @@ defineExpose({
 .credit-board {
 	display: grid;
 	gap: 8px;
-	:deep(.model) {
-		background: var(--chrome);
-		height: 420px;
-		overflow: hidden;
-		border: 1px solid var(--line);
-		border-radius: 2px;
-	}
+}
+.credit-board > .model {
+	background: var(--chrome);
+	height: 420px;
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 2px;
 }
 </style>

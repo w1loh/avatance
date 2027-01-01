@@ -1,4 +1,6 @@
 import { FOLDER, LOOKS, openMannequin, TEXTURES } from "~/utils/mannequin"
+import type { Figure } from "./useModelMotion"
+import type { ModelStage } from "./useModelStage"
 
 async function open(name: string): Promise<Response> {
 	const response = await fetch(`${FOLDER}/${name}`)
@@ -6,13 +8,13 @@ async function open(name: string): Promise<Response> {
 	return response
 }
 
-export function useMannequin(stage: ReturnType<typeof useModelStage>) {
+export function useMannequin(stage: ModelStage) {
 	const problem = ref("")
 	let turn = 0
-	let figure: ReturnType<typeof stage.add> | null = null
+	let figure: Figure | null = null
 	onBeforeUnmount(() => turn++)
 
-	async function paint(layer: ReturnType<typeof stage.add>["layer"], name: string, index: number, mine: number) {
+	async function paint(layer: Figure["layer"], name: string, index: number, mine: number) {
 		const image = await createImageBitmap(await (await open(`${name}.webp`)).blob(), {
 			imageOrientation: "flipY",
 			premultiplyAlpha: "premultiply",

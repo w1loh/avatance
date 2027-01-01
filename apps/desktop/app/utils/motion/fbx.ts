@@ -46,6 +46,11 @@ export function readFbxMotions(data: Uint8Array): [name: string, Performance][] 
 	const { objects, models, connections, up, worlds, order } = scene
 	const inside = new Map<string, string[]>()
 	const channels = new Map<string, { curves: (Curve | undefined)[]; target?: [model: string, name: string] }>()
+	const insideOf = (id: string) => {
+		const found = inside.get(id) ?? []
+		inside.set(id, found)
+		return found
+	}
 	const channelOf = (id: string) => {
 		const found = channels.get(id) ?? { curves: [] }
 		channels.set(id, found)
@@ -58,8 +63,7 @@ export function readFbxMotions(data: Uint8Array): [name: string, Performance][] 
 			channelOf(to).curves[AXES.indexOf(name)] = curveOf(objects.get(from)!)
 		else if (source === "AnimationCurveNode" && models.has(to) && CHANNELS.has(name))
 			channelOf(from).target = [to, name]
-		else if (source === "AnimationCurveNode" || source === "AnimationLayer")
-			inside.set(to, [...(inside.get(to) ?? []), from])
+		else if (source === "AnimationCurveNode" || source === "AnimationLayer") insideOf(to).push(from)
 	}
 	const bound = bindPose(objects, up)
 	const still = worlds()

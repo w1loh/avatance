@@ -1,14 +1,12 @@
 import { CLIP, type ControllerMotions } from "../../shared/types"
 import { scalar } from "../../shared/unity-clip"
 import { UserError } from "./errors"
-import { readPathnames } from "./prefab-look"
 import { blocks, REFERENCE, reference, toId, type Reference } from "./unity-yaml"
-import { readText, type Parts } from "./unitypackage"
+import { readPathnames, readText, type Parts } from "./unitypackage"
 
 const CONTROLLER_SIZE = 32 * 1024 * 1024
 const CLIP_SIZE = 32 * 1024 * 1024
 const CLIP_TOTAL = 512 * 1024 * 1024
-const MAX_DEPTH = 16
 const STATE = "1102"
 const TREE = "206"
 const BODY = /^ {4}attribute: (?:Root[TQ]\.|(?:Spine|Chest|UpperChest|Neck|Head|Left|Right) )/m
@@ -22,13 +20,19 @@ interface Use {
 export function clipsOf(text: string): Use[] {
 	const all = blocks(text)
 	const trees = new Map(all.filter(({ type }) => type === TREE).map(({ id, body }) => [id, body]))
-	const follow = (state: string, { id, guid }: Reference, depth = 0): Use[] => {
-		if (guid) return [{ state, guid }]
-		const tree = trees.get(id)
-		if (!tree || depth > MAX_DEPTH) return []
-		return [...tree.matchAll(CHILD)].flatMap(([, child, from]) =>
-			follow(state, { id: toId(child!), guid: from }, depth + 1),
-		)
+	const follow = (state: string, first: Reference): Use[] => {
+		const uses: Use[] = []
+		const seen = new Set<bigint>()
+		const next = [first]
+		for (let at = next.pop(); at; at = next.pop()) {
+			if (at.guid) uses.push({ state, guid: at.guid })
+			else if (!seen.has(at.id)) {
+				seen.add(at.id)
+				const children = [...(trees.get(at.id)?.matchAll(CHILD) ?? [])]
+				for (const [, id, guid] of children.reverse()) next.push({ id: toId(id!), guid })
+			}
+		}
+		return uses
 	}
 	return all
 		.filter(({ type }) => type === STATE)

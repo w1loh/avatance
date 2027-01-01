@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MOTION_FILES } from "~/utils/motion/read"
+import { MOTION_FILES } from "~/utils/motion/files"
 
 const { attempt, toast } = useNotice()
 const { listed, load } = useMotions()
@@ -56,3 +56,39 @@ onMounted(async () => {
 		</div>
 	</div>
 </template>
+
+<style scoped>
+.motion-pref > div {
+	container-type: inline-size;
+}
+.motion-panes {
+	justify-self: stretch;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+	align-items: start;
+	gap: 16px;
+}
+.motion-panes > .model {
+	position: sticky;
+	top: calc(var(--page-top) + 8px);
+	height: min(560px, calc(100vh - 220px));
+	min-height: 280px;
+	border: 1px solid var(--line);
+	border-radius: 2px;
+	overflow: hidden;
+}
+@container (max-width: 620px) {
+	.motion-panes {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.motion-panes > .model {
+		order: -1;
+		top: var(--page-top);
+		z-index: 2;
+		height: 300px;
+	}
+	.motion-panes :deep(.tools) {
+		display: none;
+	}
+}
+</style>

@@ -10,7 +10,6 @@ const { motion, playing, moving } = stage.motion
 const { items, chosen, prefabs, prefab, pick, ...actor } = useMotionActor(stage)
 const choices = computed(() => listed.value.map(({ id, label }) => ({ label, value: id as string | null })))
 const current = computed(() => listed.value.find(({ id }) => id === motion.value))
-const label = computed(() => (playing.value ? "一時停止" : "再生"))
 const saving = ref(false)
 
 async function keep() {
@@ -36,13 +35,7 @@ onMounted(async () => {
 		<template #foot>
 			<div class="motion" role="group" aria-label="動き">
 				<SelectField v-model="chosen" size="xs" class="w-44" :items="items" aria-label="アバター" />
-				<PrefabSelect
-					class="w-56"
-					:prefabs="prefabs"
-					name="アバター"
-					:model-value="prefab"
-					@update:model-value="pick($event!)"
-				/>
+				<PrefabSelect class="w-56" :prefabs="prefabs" name="アバター" :chosen="prefab" @choose="pick" />
 				<SelectField
 					v-if="choices.length > 1"
 					v-model="motion"
@@ -51,16 +44,7 @@ onMounted(async () => {
 					:items="choices"
 					aria-label="動き"
 				/>
-				<UButton
-					v-if="moving && !problem"
-					size="xs"
-					color="neutral"
-					variant="outline"
-					:icon="playing ? 'i-lucide-pause' : 'i-lucide-play'"
-					:aria-label="label"
-					:title="label"
-					@click="playing = !playing"
-				/>
+				<PlayButton v-if="moving && !problem" v-model="playing" />
 				<UButton
 					v-if="current && !problem"
 					size="xs"

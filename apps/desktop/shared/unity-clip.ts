@@ -46,7 +46,7 @@ export function floatCurves(
 	const section = text.match(/^ {2}m_FloatCurves:\r?\n([\s\S]*?)^ {2}m_PPtrCurves:/m)?.[1] ?? ""
 	return section.split(/^ {2}- (?=serializedVersion|curve)/m).flatMap((body): FloatCurve[] => {
 		const [, name, where, type] =
-			body.match(/^ {4}attribute: ([\s\S]*?)\r?\n {4}path:([\s\S]*?)\r?\n {4}classID: (\d+)/m) ?? []
+			body.match(/^ {4}attribute: ([\s\S]{0,2000}?)\r?\n {4}path:([\s\S]{0,4000}?)\r?\n {4}classID: (\d+)/m) ?? []
 		const attribute = scalar(name ?? "")
 		if (!type || !wanted(attribute, type)) return []
 		const keys = keysOf(body, limit)

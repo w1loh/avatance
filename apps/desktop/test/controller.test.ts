@@ -2,6 +2,7 @@ import { rmSync } from "node:fs"
 import { expect, it } from "vitest"
 import { MOTIONS } from "../app/utils/motions"
 import { loadKayKit } from "../app/utils/recording"
+import { clipsOf } from "../server/lib/controller"
 import { Library } from "../server/lib/library"
 import { controllerMotions, modelFile } from "../server/lib/unity-assets"
 import { guidOf, stream, tempDir, unityPackage } from "./fixtures"
@@ -50,6 +51,12 @@ it("コントローラーから体の動きだけを取り出す", async () => {
 		lib.close()
 		rmSync(lib.dataDir, { recursive: true, force: true })
 	}
+})
+
+it("互いを参照するブレンドツリーを一度だけたどる", () => {
+	const child = "  - serializedVersion: 2\n    m_Motion: {fileID: 5}\n".repeat(50)
+	const tree = `--- !u!206 &5\nBlendTree:\n  m_Childs:\n${child}    m_Motion: ${ref(DANCE)}\n`
+	expect(clipsOf(state(1, "Loop", "{fileID: 5}") + tree)).toEqual([{ state: "Loop", guid: guidOf(DANCE) }])
 })
 
 it("追加の動きをそれぞれの記録から読み込む", async () => {

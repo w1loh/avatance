@@ -1211,26 +1211,7 @@
 			padding: 0 0 0 22px;
 		}
 	}
-	.change-history {
-		display: grid;
-		grid-template-columns: 260px minmax(0, 1fr);
-		gap: 20px;
-		height: min(560px, calc(100vh - 150px));
-		> * {
-			overflow: auto;
-		}
-		> nav {
-			display: grid;
-			align-content: start;
-			gap: 2px;
-		}
-		.badge {
-			margin-left: 8px;
-		}
-		.document {
-			padding: 0;
-		}
-	}
+
 	.avatar-entry .license {
 		flex: none;
 		max-width: 45%;
@@ -1264,67 +1245,7 @@
 			height: 28px;
 		}
 	}
-	.motion-list {
-		min-width: 0;
-		li {
-			display: flex;
-			align-items: center;
-			gap: 4px;
-			min-height: 36px;
-			border-bottom: 1px solid var(--line);
-		}
-		.handle {
-			cursor: grab;
-		}
-		.name {
-			flex: 1;
-			min-width: 0;
-			overflow-wrap: anywhere;
-		}
-		button.name {
-			align-self: stretch;
-			padding: 0 10px;
-			text-align: left;
-		}
-		.off .name {
-			color: var(--muted);
-		}
-		:is(.dragged, .shown) {
-			background: var(--hover);
-		}
-	}
-	.motion-pref > div {
-		container-type: inline-size;
-	}
-	.motion-panes {
-		justify-self: stretch;
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-		align-items: start;
-		gap: 16px;
-		.model {
-			position: sticky;
-			top: calc(var(--page-top) + 8px);
-			height: min(560px, calc(100vh - 220px));
-			min-height: 280px;
-			border: 1px solid var(--line);
-			border-radius: 2px;
-			overflow: hidden;
-		}
-		@container (max-width: 620px) {
-			grid-template-columns: minmax(0, 1fr);
-			.model {
-				order: -1;
-				top: var(--page-top);
-				z-index: 2;
-				height: 300px;
-			}
-			.tools,
-			li [data-slot="label"] {
-				display: none;
-			}
-		}
-	}
+
 	.pref-items li {
 		display: flex;
 		align-items: center;
@@ -1750,7 +1671,10 @@
 			&:active {
 				cursor: grabbing;
 			}
-			&:focus-visible {
+			&.pointed {
+				outline: none;
+			}
+			&:focus-visible:not(.pointed) {
 				outline: 2px solid var(--text);
 				outline-offset: -2px;
 			}
@@ -1760,6 +1684,7 @@
 			top: 8px;
 			left: 8px;
 			display: flex;
+			align-items: center;
 			gap: 6px;
 			button:not([aria-pressed="true"]) {
 				background: var(--chrome);

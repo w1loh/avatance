@@ -58,7 +58,7 @@ function numbers({ accessors, bufferViews }: Gltf, body: DataView, index: number
 	const width = WIDTH[type]
 	if (!size || !width || bufferView === undefined) throw new Error("対応していない形式のデータを含んでいます。")
 	const { byteOffset: start = 0, byteStride = size * width } = bufferViews![bufferView]!
-	if (count * byteStride > body.byteLength + byteStride) throw new Error("ファイルが壊れています。")
+	if (count * Math.max(byteStride, 1) > body.byteLength + byteStride) throw new Error("ファイルが壊れています。")
 	return Array.from({ length: count }, (_, i) =>
 		Array.from({ length: width }, (_, k) => {
 			const value = read!(body, start + byteOffset + i * byteStride + k * size)

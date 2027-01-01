@@ -5,7 +5,7 @@ import { MATERIAL, MATERIAL_SIZE, withTextures } from "./looks"
 import { parseModelMeta } from "./model-meta"
 import { isParameterList, mergeParameters, readExpressionParameters } from "./parameters"
 import { isGone, readPrefab, usesOf, type ModelUse } from "./prefab"
-import { firstLine, readText, type Part, type Parts } from "./unitypackage"
+import { readPathnames, readText, type Part, type Parts } from "./unitypackage"
 
 const MAX_MODELS = 32
 const PREFAB_SIZE = 64 * 1024 * 1024
@@ -16,14 +16,6 @@ const MAX_CLIP_KEYS = 1_000_000
 export const LIST = /\.asset$/i
 export const LIST_SIZE = 1024 * 1024
 const SOURCE_TOTAL = 128 * 1024 * 1024
-
-export async function readPathnames(each: Parts): Promise<Map<string, string>> {
-	const pathnames = new Map<string, string>()
-	await each(async (guid, part, body) => {
-		if (part === "pathname") pathnames.set(guid, firstLine(await readText(body)))
-	})
-	return pathnames
-}
 
 async function readSources(each: Parts, pathnames: Map<string, string>, root: string) {
 	const prefabs = new Map<string, string>()

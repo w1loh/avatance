@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MOTION_FILES } from "~/utils/motion/read"
+import { MOTION_FILES } from "~/utils/motion/files"
 
 const props = defineProps<{ motion: ReturnType<typeof useModelMotion> }>()
 const { clips, posable, motion: chosen, clip, playing, moving } = props.motion
@@ -22,7 +22,6 @@ async function add([file]: File[]) {
 	loading.value = false
 	if (added.ok) chosen.value = added.value[0]!
 }
-const label = computed(() => (playing.value ? "一時停止" : "再生"))
 </script>
 
 <template>
@@ -54,15 +53,6 @@ const label = computed(() => (playing.value ? "一時停止" : "再生"))
 			aria-label="アニメーション"
 			@update:model-value="clip = $event === NONE ? null : $event"
 		/>
-		<UButton
-			v-if="moving"
-			size="xs"
-			color="neutral"
-			variant="outline"
-			:icon="playing ? 'i-lucide-pause' : 'i-lucide-play'"
-			:aria-label="label"
-			:title="label"
-			@click="playing = !playing"
-		/>
+		<PlayButton v-if="moving" v-model="playing" />
 	</div>
 </template>

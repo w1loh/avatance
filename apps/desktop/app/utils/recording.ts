@@ -1,6 +1,7 @@
 import type { PackedRecording } from "../../shared/types"
 import type { Role } from "./humanoid"
 import { fromQuaternion, type Mat, type Vec } from "./matrix"
+import { once } from "./once"
 
 interface Source {
 	roles: string[]
@@ -48,17 +49,6 @@ export function pack({ roles, limbs, takes }: Recording): PackedRecording {
 	let text = ""
 	for (let i = 0; i < bytes.length; i += CHUNK) text += String.fromCharCode(...bytes.subarray(i, i + CHUNK))
 	return { roles, limbs, length, frames, data: btoa(text) }
-}
-
-function once<T>(open: () => Promise<T>): () => Promise<T> {
-	let opened: Promise<T> | undefined
-	return () => {
-		opened ??= open().catch((error) => {
-			opened = undefined
-			throw error
-		})
-		return opened
-	}
 }
 
 export const loadRecording = once(async () => readRecording((await import("../assets/motions.json")).default))

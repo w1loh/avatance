@@ -2,6 +2,7 @@ import type { ModelLook, PrefabLook } from "../../shared/types"
 import type { Actor, BoundClip } from "../utils/clip"
 import { matchLooks, type Look } from "../utils/looks"
 import { buffersOf, readModelStats, type Model } from "../utils/mesh"
+import { openUrl } from "../utils/open-url"
 import { readPrefabScene } from "../utils/prefab"
 import type { ModelStats } from "../utils/stats"
 
@@ -24,15 +25,8 @@ export type ModelMessage =
 
 const send = (message: ModelMessage, transfer: Transferable[] = []) => postMessage(message, transfer)
 
-async function open(url: string) {
-	const response = await fetch(url)
-	if (response.ok) return response
-	const body = await response.json().catch(() => null)
-	throw new Error(body?.error?.message ?? "読み込みに失敗しました。")
-}
-
 async function download(url: string, progress?: (loaded: number, total: number) => void) {
-	const response = await open(url)
+	const response = await openUrl(url)
 	const total = Number(response.headers.get("content-length")) || 0
 	const chunks: Uint8Array[] = []
 	let loaded = 0
@@ -80,7 +74,7 @@ async function sendLooks(id: string, looks: [string, Look][]) {
 type Address = (route: string, path: string) => string
 
 async function showModel(address: Address, path: string) {
-	const pending: Promise<ModelLook | null> = open(address("model/look", path))
+	const pending: Promise<ModelLook | null> = openUrl(address("model/look", path))
 		.then((r) => r.json())
 		.catch(() => null)
 	const data = await download(address("model", path), (loaded, total) => send({ type: "progress", loaded, total }))
@@ -93,7 +87,7 @@ async function showModel(address: Address, path: string) {
 }
 
 async function showPrefab(address: Address, path: string) {
-	const look: PrefabLook = await (await open(address("prefab", path))).json()
+	const look: PrefabLook = await (await openUrl(address("prefab", path))).json()
 	const files: Uint8Array[] = []
 	const count = look.models.length
 	for (const [i, model] of look.models.entries())

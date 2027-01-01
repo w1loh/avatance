@@ -167,6 +167,14 @@ export async function scanPackage(
 	}
 }
 
+export async function readPathnames(each: Parts): Promise<Map<string, string>> {
+	const pathnames = new Map<string, string>()
+	await each(async (guid, part, body) => {
+		if (part === "pathname") pathnames.set(guid, firstLine(await readText(body)))
+	})
+	return pathnames
+}
+
 export const listPathnames = async (source: Readable, budget = newBudget()): Promise<string[]> =>
 	(await scanPackage(source, budget)).pathnames
 

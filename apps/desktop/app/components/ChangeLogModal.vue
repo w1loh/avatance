@@ -31,3 +31,26 @@ const shown = shallowRef(props.entries[0]!)
 		</div>
 	</BaseModal>
 </template>
+
+<style scoped>
+.change-history {
+	display: grid;
+	grid-template-columns: 260px minmax(0, 1fr);
+	gap: 20px;
+	height: min(560px, calc(100vh - 150px));
+	> * {
+		overflow: auto;
+	}
+	nav {
+		display: grid;
+		align-content: start;
+		gap: 2px;
+	}
+	.badge {
+		margin-left: 8px;
+	}
+}
+.change-history :deep(.document) {
+	padding: 0;
+}
+</style>

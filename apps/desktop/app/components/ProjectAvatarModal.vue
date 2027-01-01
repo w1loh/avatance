@@ -59,11 +59,11 @@ onMounted(async () => {
 .avatar {
 	display: grid;
 	gap: 12px;
-	:deep(.model) {
-		height: min(420px, 45vh);
-		overflow: hidden;
-		border: 1px solid var(--line);
-		border-radius: 2px;
-	}
+}
+.avatar :deep(.model) {
+	height: min(420px, 45vh);
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 2px;
 }
 </style>

@@ -1,4 +1,6 @@
 import { CONTROLLER, type ControllerMotions } from "~~/shared/types"
+import { shared } from "~/utils/once"
+import { openUrl } from "~/utils/open-url"
 import { unpack, type Recording } from "~/utils/recording"
 import type { PackedMotion } from "~/workers/motion"
 import type { FileNode } from "./useFileTree"
@@ -11,35 +13,26 @@ export function useClipMotions({ file, path, pack, name }: FileNode) {
 	const problem = ref("")
 	const note = ref("")
 	const packed = new Map<string, Promise<PackedMotion>>()
+	let wanted = ""
 	const query = (at: string) => new URLSearchParams({ path: at, ...(pack === null ? {} : { package: pack }) })
 	const motionOf = (id: string, label: string): ListedMotion => ({ id, label, own: true, hidden: false })
 
 	async function read(id: string): Promise<PackedMotion> {
-		const response = await fetch(`/api/files/${file.hash}/model?${query(id)}`)
-		if (!response.ok)
-			throw new ApiError(
-				(await response.json().catch(() => null))?.error?.message ?? "ファイルを読み取れませんでした。",
-			)
+		const response = await openUrl(`/api/files/${file.hash}/model?${query(id)}`)
 		const [motion] = await convert(new File([await response.blob()], id.split("/").at(-1) || name))
 		return motion!
 	}
-	function packedOf(id: string) {
-		let found = packed.get(id)
-		if (!found) {
-			found = read(id)
-			packed.set(id, found)
-			found.catch(() => packed.delete(id))
-		}
-		return found
-	}
+	const packedOf = (id: string) => shared(packed, id, () => read(id))
 	async function recordingOf({ id }: ListedMotion): Promise<Recording> {
+		wanted = id
 		problem.value = ""
 		try {
 			const { recording, still } = await packedOf(id)
 			if (still) listed.value = listed.value.map((motion) => (motion.id === id ? { ...motion, still } : motion))
 			return unpack(id, recording)
 		} catch (error) {
-			problem.value = error instanceof ApiError ? error.message : "ファイルを読み取れませんでした。"
+			if (wanted === id)
+				problem.value = error instanceof ApiError ? error.message : "ファイルを読み取れませんでした。"
 			return EMPTY
 		}
 	}

@@ -46,8 +46,8 @@ const status = computed(() => {
 		<PrefabSelect
 			:prefabs="garment.prefabs"
 			:name="name"
-			:model-value="garment.prefab"
-			@update:model-value="change(garment, $event!)"
+			:chosen="garment.prefab"
+			@choose="change(garment, $event)"
 		/>
 		<p v-if="loading?.problem.value" class="problem" role="alert">{{ loading.problem.value }}</p>
 		<p v-else-if="status" class="note" role="status">{{ status }}</p>

@@ -1,16 +1,19 @@
 import type { Fitting, FittingPrefab } from "~~/shared/types"
 import { newEdits } from "~/utils/clip"
+import { prefabRequest, samePrefab } from "~/utils/prefab-request"
+import type { ModelStage } from "./useModelStage"
 
 const SAMPLE = ""
 const LEAD = "actor"
 const chosen = ref(SAMPLE)
 const picked = new Map<string, FittingPrefab>()
 
-export function useMotionActor(stage: ReturnType<typeof useModelStage>) {
+export function useMotionActor(stage: ModelStage) {
 	const { avatars } = useOutfit()
 	const mannequin = useMannequin(stage)
 	const worn = useWornModels(stage)
 	const failed = ref("")
+	let left = false
 	const prefabs = shallowRef<FittingPrefab[]>([])
 	const prefab = shallowRef<FittingPrefab | null>(null)
 	const items = computed(() => [
@@ -24,13 +27,8 @@ export function useMotionActor(stage: ReturnType<typeof useModelStage>) {
 	const label = computed(() => loading.value?.label.value ?? "モデルを読み込んでいます")
 
 	function wear(next: FittingPrefab) {
-		const { hash, package: pack, path } = next
 		prefab.value = next
-		worn.put(LEAD, {
-			request: { base: `/api/files/${hash}`, path, pack, prefab: true },
-			leads: true,
-			edits: newEdits(),
-		})
+		worn.put(LEAD, { request: prefabRequest(next), leads: true, edits: newEdits() })
 	}
 	function pick(next: FittingPrefab) {
 		picked.set(chosen.value, next)
@@ -45,7 +43,7 @@ export function useMotionActor(stage: ReturnType<typeof useModelStage>) {
 		if (id === SAMPLE) return mannequin.load()
 		try {
 			const { avatar } = await api<Fitting>("GET", `/fitting/${id}`)
-			if (chosen.value !== id) return
+			if (left || chosen.value !== id) return
 			if (!avatar?.prefabs.length) throw new ApiError("このアバターの商品には、表示できる prefab がありません。")
 			const last = picked.get(id)
 			prefabs.value = avatar.prefabs
@@ -59,6 +57,9 @@ export function useMotionActor(stage: ReturnType<typeof useModelStage>) {
 		void show(chosen.value)
 	})
 	watch(chosen, show)
+	onBeforeUnmount(() => {
+		left = true
+	})
 
 	return { items, chosen, prefabs, prefab, pick, problem, progress, notice, label }
 }
