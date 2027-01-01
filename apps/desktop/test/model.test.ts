@@ -1,10 +1,10 @@
 import { readFileSync, rmSync } from "node:fs"
 import { afterEach, beforeEach, expect, it } from "vitest"
 import { adjust, frameOf, newEdits, valueAt, type Actor, type Edits } from "../app/utils/clip"
-import type { FbxBone } from "../app/utils/fbx"
 import { follow, rigOf } from "../app/utils/humanoid"
 import { matchLooks } from "../app/utils/looks"
 import { readModel } from "../app/utils/mesh"
+import type { Bone } from "../app/utils/model-file"
 import { MOTIONS } from "../app/utils/motions"
 import { poseAt, spread } from "../app/utils/pose"
 import { readPrefabScene, unityId } from "../app/utils/prefab"
@@ -273,10 +273,10 @@ it("FBX から作った prefab と、その派生の変更を反映する", asyn
 it("表示できない prefab は理由を伝える", async () => {
 	const path = "Assets/A/A.prefab"
 	const loop = yaml(instance("5", path, []))
-	await expect(prefab({ [path]: loop }, path)).rejects.toThrow("この prefab が使う FBX は")
+	await expect(prefab({ [path]: loop }, path)).rejects.toThrow("この prefab が使う FBX など")
 	await expect(prefab({}, MODEL)).rejects.toThrow("表示に対応していない形式です。")
 	const outside = yaml(part(1000, "Body").replaceAll(guidOf(MODEL), "f".repeat(32)))
-	await expect(prefab({ [path]: outside }, path)).rejects.toThrow("この prefab が使う FBX は")
+	await expect(prefab({ [path]: outside }, path)).rejects.toThrow("この prefab が使う FBX など")
 })
 
 it("FBX の設定から番号の表、割り当て、倍率を読む", () => {
@@ -331,12 +331,12 @@ it("衣装の骨をアバターの姿勢に合わせる", () => {
 	const rig = rigOf(bones)!
 	const pose = poseAt(rig, motionOf("walk"), recording, 0.3)!
 	const body = spread(rig, pose)
-	const at = (list: FbxBone[], values: Float32Array, name: string) => {
+	const at = (list: Bone[], values: Float32Array, name: string) => {
 		const i = list.findIndex((b) => b.name === name)
 		return [...values.subarray(i * 16, i * 16 + 16)]
 	}
-	const root: FbxBone = { name: "", parent: -1, position: [0, 0, 0] }
-	const hat: FbxBone[] = [
+	const root: Bone = { name: "", parent: -1, position: [0, 0, 0] }
+	const hat: Bone[] = [
 		root,
 		{ name: "Head", parent: 0, position: [0, 140, 0] },
 		{ name: "Ribbon", parent: 1, position: [0, 150, 0] },
@@ -344,7 +344,7 @@ it("衣装の骨をアバターの姿勢に合わせる", () => {
 	const worn = spread(follow(rig, hat), pose)
 	expect(at(hat, worn, "Head")).toEqual(at(bones, body, "Head"))
 	expect(at(hat, worn, "Ribbon")).toEqual(at(bones, body, "Head"))
-	const coat = bones.map((bone) => ({ ...bone, position: bone.position.map((v) => v + 1) as FbxBone["position"] }))
+	const coat = bones.map((bone) => ({ ...bone, position: bone.position.map((v) => v + 1) as Bone["position"] }))
 	expect(spread(follow(rig, coat), pose)).toEqual(body)
 })
 
@@ -374,7 +374,7 @@ it("骨の名前から人型を判別する", () => {
 	const names = (list: string[]) =>
 		rigOf([
 			{ name: "", parent: -1, position: [0, 0, 0] },
-			...list.map((name, i): FbxBone => {
+			...list.map((name, i): Bone => {
 				const x = /R_|Right/.test(name) ? -1 : 1
 				return { name, parent: i ? 1 : 0, position: [x, i, 0] }
 			}),

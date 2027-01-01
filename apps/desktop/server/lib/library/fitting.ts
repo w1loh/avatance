@@ -25,7 +25,7 @@ const INDEXED = `SELECT d.id product_id, r.package_id, r.version release_id, r.v
   WHERE ${LISTED} AND ${AVAILABLE_INDEX}`
 
 const PREFABS = `SELECT entry, path FROM asset_index a WHERE hash = ? AND path LIKE '%.prefab'
-  AND EXISTS (SELECT 1 FROM asset_index m WHERE m.hash = a.hash AND m.entry = a.entry AND m.path LIKE '%.fbx')
+  AND EXISTS (SELECT 1 FROM asset_index m WHERE m.hash = a.hash AND m.entry = a.entry AND (m.path LIKE '%.fbx' OR m.path LIKE '%.omochi'))
   ORDER BY size DESC, path LIMIT 200`
 
 const toSource = (row: Row): Source => ({

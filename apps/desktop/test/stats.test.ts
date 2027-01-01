@@ -78,14 +78,14 @@ it("合計では、同じ名前のパラメーターを1つに数える", () => 
 			{ name: "B", own, bits: 8 },
 		],
 		dynamic: false,
-		missing: own,
+		missing: own ? 2 : 0,
 	})
 	expect(
 		totalStats([
 			{ id: "a", stats: stats(true), shown: [false, true] },
 			{ id: "b", stats: stats(true) },
 		]),
-	).toEqual({ triangles: 60, visible: 40, skinned: 4, basic: 2, slots: 12, bits: 17, missing: true, dynamic: false })
+	).toEqual({ triangles: 60, visible: 40, skinned: 4, basic: 2, slots: 12, bits: 17, missing: 4, dynamic: false })
 	expect(
 		totalStats([
 			{ id: "a", stats: stats(false) },

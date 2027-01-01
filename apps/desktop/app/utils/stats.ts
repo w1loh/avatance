@@ -1,5 +1,5 @@
 import type { SyncedParameter } from "../../shared/types"
-import type { FbxMesh } from "./fbx"
+import type { FileMesh } from "./model-file"
 
 export interface MeshStat {
 	triangles: number
@@ -12,7 +12,7 @@ export interface ModelStats {
 	meshes: MeshStat[]
 	synced: SyncedParameter[]
 	dynamic: boolean
-	missing: boolean
+	missing: number
 }
 
 export interface StatSource {
@@ -23,7 +23,7 @@ export interface StatSource {
 
 export const SYNC_LIMIT = 256
 
-export const statOf = ({ order, skin, shapes }: FbxMesh, triangles: number, slots = 0, copies = 1): MeshStat => ({
+export const statOf = ({ order, skin, shapes }: FileMesh, triangles: number, slots = 0, copies = 1): MeshStat => ({
 	triangles,
 	slots: Math.max(order.length, slots),
 	skinned: !!skin || shapes.length > 0,
@@ -49,7 +49,7 @@ export function totalStats(sources: StatSource[]) {
 		basic: sum(meshes, (m) => (m.skinned ? 0 : m.copies)),
 		slots: sum(meshes, (m) => m.slots * m.copies),
 		bits: sum([...bits.values()], (size) => size),
-		missing: sources.some(({ stats }) => stats.missing),
+		missing: sum(sources, ({ stats }) => stats.missing),
 		dynamic: sources.some(({ stats }) => stats.dynamic),
 	}
 }

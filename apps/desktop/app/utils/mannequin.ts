@@ -1,7 +1,7 @@
-import type { FbxBone } from "./fbx"
 import type { Look } from "./looks"
 import type { Vec } from "./matrix"
 import type { MeshSpan, Model, Part } from "./mesh"
+import type { Bone } from "./model-file"
 
 export const FOLDER = "/akane"
 export const TEXTURES = ["face", "body", "hair", "wear"]
@@ -23,7 +23,7 @@ export const SAMPLE = {
 }
 
 interface Header {
-	bones: FbxBone[]
+	bones: Bone[]
 	min: Vec
 	max: Vec
 	points: number

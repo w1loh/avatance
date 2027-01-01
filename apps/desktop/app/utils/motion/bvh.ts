@@ -1,8 +1,8 @@
-import type { FbxBone } from "../fbx"
 import { chain, translation, turn, type Mat, type Vec } from "../matrix"
+import type { Bone } from "../model-file"
 import { perform, type Performance } from "./perform"
 
-interface Joint extends FbxBone {
+interface Joint extends Bone {
 	offset: Vec
 	channels: [name: string, column: number][]
 }

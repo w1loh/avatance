@@ -271,7 +271,7 @@ export const IMAGE_TYPES: Record<string, string> = {
 	bmp: "image/bmp",
 }
 export const extensionOf = (path: string) => /\.([^./\\]+)$/.exec(path)?.[1]!.toLowerCase() ?? ""
-export const MODEL = /\.fbx$/i
+export const MODEL = /\.(fbx|omochi)$/i
 export const PREFAB = /\.prefab$/i
 export const CLIP = /\.anim$/i
 export const CONTROLLER = /\.controller$/i

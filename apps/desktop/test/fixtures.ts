@@ -286,3 +286,77 @@ C: "OO",${200 + i},${300 + i}`,
 }
 `)
 }
+
+export function omochi({ names = ["Hat"], version = 1 } = {}): Buffer {
+	const views: object[] = []
+	const chunks: Buffer[] = []
+	let offset = 0
+	const view = (type: "float32" | "uint32", width: number, values: number[]) => {
+		const body = Buffer.from((type === "float32" ? new Float32Array(values) : new Uint32Array(values)).buffer)
+		views.push({
+			byte_offset: offset,
+			byte_length: body.length,
+			component_type: type,
+			component_count: width,
+			count: values.length / width,
+		})
+		chunks.push(body)
+		offset += body.length
+		return views.length - 1
+	}
+	const world = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+	const corners = [0, 0, 1, 1, 0, 1, 1, 0, 2, 0, 0, 2]
+	const meshes = names.map((name) => ({
+		name,
+		positions: view("float32", 3, corners),
+		loop_vertex_indices: view("uint32", 1, [0, 1, 2, 3, 0, 2, 3]),
+		polygon_loop_counts: view("uint32", 1, [4, 3]),
+		polygon_material_indices: view("uint32", 1, [0, 1]),
+		uv_layers: [{ name: "UV", data: view("float32", 2, [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1]) }],
+		materials: [{ name: "布" }, { name: "金具" }],
+		vertex_groups: [
+			{ name: "Head", vertex_indices: view("uint32", 1, [0, 1, 2]), weights: view("float32", 1, [1, 1, 0.5]) },
+			{ name: "Unknown", vertex_indices: view("uint32", 1, [3]), weights: view("float32", 1, [1]) },
+		],
+		shape_keys: [
+			{ name: "Basis", relative_key_index: null, positions: view("float32", 3, corners) },
+			{
+				name: "大きく",
+				relative_key_index: 0,
+				positions: view("float32", 3, [...corners.slice(0, 9), 0, 0, 3]),
+			},
+		],
+	}))
+	const json = Buffer.from(
+		JSON.stringify({
+			version,
+			coordinate_system: "blender_z_up",
+			buffer_views: views,
+			objects: [
+				{ name: "Armature", type: "ARMATURE", world_matrix: world, mesh_index: null, armature_index: 0 },
+				...names.map((name, i) => ({
+					name,
+					type: "MESH",
+					world_matrix: world,
+					mesh_index: i,
+					armature_index: null,
+				})),
+			],
+			meshes,
+			armatures: [
+				{
+					bones: [
+						{ name: "Hips", parent_index: null, head: [0, 0, 1] },
+						{ name: "Head", parent_index: 0, head: [0, 1, 2] },
+					],
+				},
+			],
+		}),
+	)
+	const header = Buffer.alloc(16)
+	header.write("ORS\0", "latin1")
+	header.writeUInt32LE(version, 4)
+	header.writeUInt32LE(json.length, 8)
+	header.writeUInt32LE(offset, 12)
+	return Buffer.concat([header, json, Buffer.alloc((4 - (json.length % 4)) % 4), ...chunks])
+}

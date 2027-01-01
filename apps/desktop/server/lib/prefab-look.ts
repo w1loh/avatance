@@ -68,7 +68,7 @@ export async function readPrefabLook(
 		(guid) => sources.prefabs.get(guid),
 		(guid) => MODEL.test(pathnames.get(guid) ?? ""),
 	)
-	if (!scene.pieces.length) throw new UserError("この prefab が使う FBX は unitypackage に入っていません。")
+	if (!scene.pieces.length) throw new UserError("この prefab が使う FBX などのモデルは見つかりませんでした。")
 	const found = usesOf(scene).sort((a, b) => Number(isShown(b)) - Number(isShown(a)))
 	const guids = [...new Set(found.map((use) => use.model))]
 	const models = new Map(
