@@ -11,7 +11,7 @@ const project = ref(request.projectId ?? "")
 const target = computed(() => projects.value.find((p) => p.id === project.value))
 const selection = useInstallSelection()
 const { rows, off, installable, pairs, summary, toggle, addProduct, removeProduct, setRelease } = selection
-const { duplicates, mode, plan, replace, busy, problem, counts, writes, review, send, install, back } = useInstallPlan(
+const { duplicates, mode, plan, replace, busy, problem, counts, writes, start, install, back } = useInstallPlan(
 	request,
 	project,
 	target,
@@ -70,6 +70,7 @@ onBeforeUnmount(() => {
 						value-key="value"
 						:filter-fields="['label', 'description']"
 						:loading="scanning"
+						:disabled="!!busy"
 						:placeholder="scanning ? SCANNING : 'プロジェクトを選択'"
 						:search-input="{ placeholder: 'プロジェクトを検索' }"
 						aria-label="導入先"
@@ -97,6 +98,7 @@ onBeforeUnmount(() => {
 					:model-value="undefined"
 					class="w-full"
 					:items="installable"
+					:disabled="!!busy"
 					value-key="value"
 					:filter-fields="['label', 'description']"
 					:placeholder="rows.length ? '商品を追加' : '商品を選択'"
@@ -128,8 +130,8 @@ onBeforeUnmount(() => {
 				<p v-if="mode === 'open' && request.guids" class="problem">
 					「{{ target?.name }}」は Unity で起動中です。Unity を終了してから再度確認してください。
 				</p>
-				<p v-else-if="mode === 'open'" class="note">
-					「{{ target?.name }}」は Unity で起動中です。unitypackage を送信し、Unity の画面で導入します。{{
+				<p v-else-if="target?.running && !request.guids && mode !== 'crowded'" class="note">
+					「{{ target.name }}」は Unity で起動中です。unitypackage を送信し、Unity の画面で導入します。{{
 						pairs.length > 1 ? "まとめて送信するため、Import は1回で済みます。" : ""
 					}}
 				</p>
@@ -169,22 +171,14 @@ onBeforeUnmount(() => {
 				>導入</UButton
 			>
 			<UButton
-				v-else-if="mode === 'open' && !request.guids"
-				class="ml-auto"
-				icon="i-lucide-cuboid"
-				variant="solid"
-				:loading="busy === 'send'"
-				@click="send"
-				>Unity に送信</UButton
-			>
-			<UButton
 				v-else
 				class="ml-auto"
-				icon="i-lucide-list-checks"
+				:icon="request.guids ? 'i-lucide-list-checks' : 'i-lucide-folder-input'"
 				variant="solid"
+				:loading="busy === 'send'"
 				:disabled="!!busy || !target || !pairs.length"
-				@click="review"
-				>内容を確認</UButton
+				@click="start"
+				>{{ request.guids ? "内容を確認" : "導入" }}</UButton
 			>
 		</template>
 	</BaseModal>

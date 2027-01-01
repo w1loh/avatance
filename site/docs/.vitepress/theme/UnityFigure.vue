@@ -15,7 +15,7 @@ const rows = [
 			<figcaption><b>Avatance</b>導入先と unitypackage を選択</figcaption>
 			<AppShot name="project-add" alt="導入先のプロジェクト、商品、unitypackage を選択する Assets 導入の画面" />
 		</figure>
-		<div class="hop send"><span>内容を確認</span><i /><small>導入先で切替</small></div>
+		<div class="hop send"><span>導入</span><i /><small>導入先で切替</small></div>
 		<figure class="unity-target">
 			<figcaption><b>Unity で起動中</b>まとめて送信し「Import」</figcaption>
 			<div class="unity-window" role="img" aria-label="Unity の導入確認画面の模式図">
@@ -28,7 +28,7 @@ const rows = [
 		</figure>
 		<span class="or">または</span>
 		<figure class="unity-target">
-			<figcaption><b>終了済み</b>ファイルを比較して「導入」</figcaption>
+			<figcaption><b>終了済み</b>ファイルを比較して直接配置</figcaption>
 			<AppShot name="project-plan" alt="内容の異なるファイルを上書きするかを選択する確認画面" />
 		</figure>
 	</div>
