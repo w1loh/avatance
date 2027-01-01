@@ -1,11 +1,12 @@
 import type { Fitting, FittingPrefab } from "~~/shared/types"
 import { newEdits } from "~/utils/clip"
+import { SAMPLE } from "~/utils/mannequin"
 import { prefabRequest, samePrefab } from "~/utils/prefab-request"
 import type { ModelStage } from "./useModelStage"
 
-const SAMPLE = ""
+const NO_AVATAR = ""
 const LEAD = "actor"
-const chosen = ref(SAMPLE)
+const chosen = ref(NO_AVATAR)
 const picked = new Map<string, FittingPrefab>()
 
 export function useMotionActor(stage: ModelStage) {
@@ -17,7 +18,7 @@ export function useMotionActor(stage: ModelStage) {
 	const prefabs = shallowRef<FittingPrefab[]>([])
 	const prefab = shallowRef<FittingPrefab | null>(null)
 	const items = computed(() => [
-		{ label: "茜犬（見本）", value: SAMPLE },
+		{ label: `${SAMPLE.name}（見本）`, value: NO_AVATAR },
 		...avatars.value.map(({ id, name }) => ({ label: name, value: id })),
 	])
 	const loading = computed(() => worn.loadings.get(LEAD))
@@ -40,7 +41,7 @@ export function useMotionActor(stage: ModelStage) {
 		prefab.value = null
 		mannequin.remove()
 		worn.remove(LEAD)
-		if (id === SAMPLE) return mannequin.load()
+		if (id === NO_AVATAR) return mannequin.load()
 		try {
 			const { avatar } = await api<Fitting>("GET", `/fitting/${id}`)
 			if (left || chosen.value !== id) return
@@ -53,7 +54,7 @@ export function useMotionActor(stage: ModelStage) {
 		}
 	}
 	onMounted(() => {
-		if (!items.value.some(({ value }) => value === chosen.value)) chosen.value = SAMPLE
+		if (!items.value.some(({ value }) => value === chosen.value)) chosen.value = NO_AVATAR
 		void show(chosen.value)
 	})
 	watch(chosen, show)

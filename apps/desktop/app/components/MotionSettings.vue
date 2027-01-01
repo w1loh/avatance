@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SAMPLE } from "~/utils/mannequin"
 import { MOTION_FILES } from "~/utils/motion/files"
 
 const { attempt, toast } = useNotice()
@@ -7,6 +8,7 @@ const stage = useModelStage()
 const { motion, playing, moving } = stage.motion
 const mannequin = useMannequin(stage)
 const loading = ref(false)
+const openPage = (url: string) => attempt(() => api("POST", "/pages/open", { url }))
 
 async function add(files: File[]) {
 	loading.value = true
@@ -45,13 +47,36 @@ onMounted(async () => {
 			<p class="note">対応している形式は {{ MOTION_FILES.join("、") }} です。</p>
 			<div class="motion-panes">
 				<MotionList :shown="motion" :playing="playing" @play="play" />
-				<ModelStage
-					bare
-					:stage="stage"
-					name="茜犬"
-					label="見本のモデルを読み込んでいます"
-					:problem="mannequin.problem.value"
-				/>
+				<div class="sample">
+					<ModelStage
+						bare
+						:stage="stage"
+						:name="SAMPLE.name"
+						label="見本のモデルを読み込んでいます"
+						:problem="mannequin.problem.value"
+					/>
+					<p class="note">
+						見本は {{ SAMPLE.maker }} の
+						<UButton
+							variant="link"
+							size="xs"
+							class="p-0"
+							:title="SAMPLE.page"
+							@click="openPage(SAMPLE.page)"
+							>{{ SAMPLE.title }}</UButton
+						>
+						です。
+						<UButton
+							variant="link"
+							size="xs"
+							class="p-0"
+							:title="SAMPLE.license"
+							@click="openPage(SAMPLE.license)"
+							>CC0 1.0</UButton
+						>
+						で公開されているモデルを同梱しています。動きを見やすくするため、飾りと一部の服を外し、インナーの形と色を変更しています。
+					</p>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -68,10 +93,14 @@ onMounted(async () => {
 	align-items: start;
 	gap: 16px;
 }
-.motion-panes > .model {
+.sample {
 	position: sticky;
 	top: calc(var(--page-top) + 8px);
-	height: min(560px, calc(100vh - 220px));
+	display: grid;
+	gap: 6px;
+}
+.sample > .model {
+	height: min(560px, calc(100vh - 280px));
 	min-height: 280px;
 	border: 1px solid var(--line);
 	border-radius: 2px;
@@ -81,13 +110,20 @@ onMounted(async () => {
 	.motion-panes {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	.motion-panes > .model {
-		order: -1;
+	.sample {
+		display: contents;
+	}
+	.sample > .model {
+		position: sticky;
+		order: -2;
 		top: var(--page-top);
 		z-index: 2;
 		height: 300px;
 	}
-	.motion-panes :deep(.tools) {
+	.sample > .note {
+		order: -1;
+	}
+	.sample :deep(.tools) {
 		display: none;
 	}
 }
