@@ -34,6 +34,10 @@ export const worldCredits = {
 		author,
 		url: author === "VRChat" ? "" : `https://example.com/tools/${name.split(".").pop()}`,
 	})),
+	extras: [
+		{ name: "カップを置く音", by: "効果音サイトA", url: "https://example.com/sounds/301" },
+		{ name: "夜更けのピアノ", by: "作曲者B", url: "" },
+	],
 }
 
 export const showCredits = (b, credits) =>

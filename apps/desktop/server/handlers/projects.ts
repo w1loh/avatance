@@ -1,5 +1,6 @@
 import { PackageId, Sha256 } from "@avatance/shared"
 import { z } from "zod"
+import { CREDIT_EXTRA_LIMITS } from "../../shared/types"
 import { Id } from "../lib/ids"
 import { BoardSchema, MAX_BOARD_BODY, packBoard } from "../lib/projects/board"
 import { credits } from "../lib/projects/credits"
@@ -13,6 +14,11 @@ const Picked = z.object({
 		.min(1)
 		.max(100_000)
 		.optional(),
+})
+const CreditExtra = z.object({
+	name: z.string().trim().max(CREDIT_EXTRA_LIMITS.text),
+	by: z.string().trim().max(CREDIT_EXTRA_LIMITS.text),
+	url: z.string().trim().max(CREDIT_EXTRA_LIMITS.url),
 })
 const OwnRelease = z.object({ releaseId: Id })
 const IndexedRelease = z.object({ packageId: PackageId, version: z.string().min(1).max(100) })
@@ -39,7 +45,11 @@ export default (route: Route) => {
 		useApp().projects.mark(
 			param(event),
 			z
-				.object({ favorite: z.boolean().optional(), note: z.string().trim().max(200).optional() })
+				.object({
+					favorite: z.boolean().optional(),
+					note: z.string().trim().max(200).optional(),
+					extras: z.array(CreditExtra).max(CREDIT_EXTRA_LIMITS.count).optional(),
+				})
 				.parse(await readJson(event)),
 		),
 	)
@@ -64,7 +74,7 @@ export default (route: Route) => {
 	route("get", "/projects/:id/credits", async (event) => {
 		const { lib, projects } = useApp()
 		const id = param(event)
-		return credits(lib, await projects.detail(id), projects.used(id))
+		return credits(lib, await projects.detail(id), projects.used(id), projects.extras(id))
 	})
 	route("post", "/projects/:id/credits/unity", async (event) => {
 		const { lib, projects } = useApp()

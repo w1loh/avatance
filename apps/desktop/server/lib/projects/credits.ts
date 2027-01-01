@@ -1,4 +1,4 @@
-import type { CreditProduct, Credits, ProjectDetail, ProjectItem } from "../../../shared/types"
+import type { CreditExtra, CreditProduct, Credits, ProjectDetail, ProjectItem } from "../../../shared/types"
 import type { Library } from "../library"
 import { type ReleaseLicense, releaseLicenses } from "../library/licenses"
 import { highest } from "../library/rules"
@@ -11,7 +11,7 @@ const usedBy = (items: ProjectItem[]) => (row: ReleaseLicense) =>
 				(item.releaseIds.includes(row.version) || item.versions.includes(row.version)),
 	)
 
-export function credits(lib: Library, detail: ProjectDetail, used: ProjectItem[]): Credits {
+export function credits(lib: Library, detail: ProjectDetail, used: ProjectItem[], extras: CreditExtra[]): Credits {
 	const groups = new Map<string, ProjectItem[]>()
 	for (const item of used) groups.set(item.productId, [...(groups.get(item.productId) ?? []), item])
 	const licenses = releaseLicenses(lib, [...groups.keys()]).filter((row) => row.license)
@@ -39,5 +39,6 @@ export function credits(lib: Library, detail: ProjectDetail, used: ProjectItem[]
 			author: author ?? "",
 			url: url ?? "",
 		})),
+		extras,
 	}
 }

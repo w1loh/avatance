@@ -222,7 +222,7 @@ export class Installer {
 					id: draft.id,
 					leftover,
 					size: items.reduce((n, i) => n + (i.kind === "add" ? i.size : 0), 0),
-					hasScripts: items.some((i) => SCRIPT.test(i.path)),
+					hasScripts: items.some((i) => i.kind !== "same" && SCRIPT.test(i.path)),
 					items: items
 						.filter((i) => i.kind !== "folder")
 						.map(({ path, kind }) => ({ path, kind }))

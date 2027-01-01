@@ -1,21 +1,23 @@
 <script setup lang="ts">
 import type { ProjectSummary } from "~~/shared/types"
 
+const SCANNING = "プロジェクトと起動状況を確認しています"
 const { installRequest } = useRequests()
 const { tryRead } = useNotice()
 const request = installRequest.value!
 const projects = shallowRef<ProjectSummary[]>([])
+const scanning = ref(true)
 const project = ref(request.projectId ?? "")
 const target = computed(() => projects.value.find((p) => p.id === project.value))
 const selection = useInstallSelection()
 const { rows, off, installable, pairs, summary, toggle, addProduct, removeProduct, setRelease } = selection
-const { duplicates, mode, plan, replace, busy, problem, counts, writes, review, send, install, back } = useInstallPlan(
+const { duplicates, mode, plan, replace, busy, problem, counts, writes, start, install, back } = useInstallPlan(
 	request,
 	project,
 	target,
 	selection,
 )
-const check = useInstallCheck(project, selection.chosen)
+const { check, checking } = useInstallCheck(project, selection.chosen)
 const projectItems = computed(() =>
 	projects.value.map((p) => ({
 		label: p.running ? `${p.name}（起動中）` : p.name,
@@ -42,6 +44,7 @@ onMounted(async () => {
 		addProduct(id, choice?.releaseId ?? request.releaseId, choice?.entries ?? request.entries)
 	}
 	const found = await tryRead(() => api<{ projects: ProjectSummary[] }>("GET", "/projects?running=1"))
+	scanning.value = false
 	if (!found.ok) return
 	projects.value = found.value.projects.filter((p) => !p.missing)
 	const running = projects.value.filter((p) => p.running)
@@ -61,15 +64,23 @@ onBeforeUnmount(() => {
 				</p>
 				<FieldRow label="導入先"
 					><USelectMenu
-						v-model="project"
+						:model-value="target?.id"
 						class="w-full"
 						:items="projectItems"
 						value-key="value"
 						:filter-fields="['label', 'description']"
-						placeholder="プロジェクトを選択"
+						:loading="scanning"
+						:disabled="!!busy"
+						:placeholder="scanning ? SCANNING : 'プロジェクトを選択'"
 						:search-input="{ placeholder: 'プロジェクトを検索' }"
 						aria-label="導入先"
-				/></FieldRow>
+						:aria-busy="scanning"
+						@update:model-value="project = $event ?? ''"
+						><template #empty>{{
+							scanning ? SCANNING : "該当するプロジェクトはありません。"
+						}}</template></USelectMenu
+					></FieldRow
+				>
 				<ul v-if="rows.length" class="files bundle">
 					<InstallGroupRow
 						v-for="g in rows"
@@ -87,6 +98,7 @@ onBeforeUnmount(() => {
 					:model-value="undefined"
 					class="w-full"
 					:items="installable"
+					:disabled="!!busy"
 					value-key="value"
 					:filter-fields="['label', 'description']"
 					:placeholder="rows.length ? '商品を追加' : '商品を選択'"
@@ -118,8 +130,8 @@ onBeforeUnmount(() => {
 				<p v-if="mode === 'open' && request.guids" class="problem">
 					「{{ target?.name }}」は Unity で起動中です。Unity を終了してから再度確認してください。
 				</p>
-				<p v-else-if="mode === 'open'" class="note">
-					「{{ target?.name }}」は Unity で起動中です。unitypackage を送信し、Unity の画面で導入します。{{
+				<p v-else-if="target?.running && !request.guids && mode !== 'crowded'" class="note">
+					「{{ target.name }}」は Unity で起動中です。unitypackage を送信し、Unity の画面で導入します。{{
 						pairs.length > 1 ? "まとめて送信するため、Import は1回で済みます。" : ""
 					}}
 				</p>
@@ -159,22 +171,14 @@ onBeforeUnmount(() => {
 				>導入</UButton
 			>
 			<UButton
-				v-else-if="mode === 'open' && !request.guids"
-				class="ml-auto"
-				icon="i-lucide-cuboid"
-				variant="solid"
-				:loading="busy === 'send'"
-				@click="send"
-				>Unity に送信</UButton
-			>
-			<UButton
 				v-else
 				class="ml-auto"
-				icon="i-lucide-list-checks"
+				:icon="request.guids ? 'i-lucide-list-checks' : 'i-lucide-folder-input'"
 				variant="solid"
-				:disabled="!!busy || !target || !pairs.length"
-				@click="review"
-				>内容を確認</UButton
+				:loading="busy === 'send'"
+				:disabled="!!busy || !target || !pairs.length || checking || !duplicates"
+				@click="start"
+				>{{ request.guids ? "内容を確認" : "導入" }}</UButton
 			>
 		</template>
 	</BaseModal>

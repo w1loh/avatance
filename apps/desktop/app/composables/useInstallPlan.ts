@@ -77,11 +77,12 @@ export function useInstallPlan(
 		}
 		busy.value = ""
 	}
-	const review = () =>
+	const start = () =>
 		run("plan", async () => {
 			mode.value = (
 				await api<{ state: "closed" | "open" | "crowded" }>("GET", `/projects/${project.value}/state`)
 			).state
+			if (mode.value === "open" && !request.guids) return send()
 			if (mode.value !== "closed") return
 			replace.value = request.guids ? "all" : "none"
 			plan.value = await api<InstallPlan>("POST", `/projects/${project.value}/plan`, {
@@ -92,6 +93,7 @@ export function useInstallPlan(
 					...(request.guids ? { guids: request.guids } : {}),
 				})),
 			})
+			if (!request.guids && !needsReview(plan.value)) await install()
 		})
 	const send = () =>
 		run("send", async () => {
@@ -126,5 +128,5 @@ export function useInstallPlan(
 		mode.value = null
 	}
 
-	return { duplicates, mode, plan, replace, busy, problem, counts, writes, review, send, install, back }
+	return { duplicates, mode, plan, replace, busy, problem, counts, writes, start, install, back }
 }

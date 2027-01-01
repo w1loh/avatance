@@ -6,7 +6,7 @@ import { packShelves } from "../app/utils/boardFont"
 import { parseRanges } from "../app/utils/boardGlyphs"
 import { layoutBoard, wrapText } from "../app/utils/boardLayout"
 import { handleOf, scrollable } from "../app/utils/boardPainter"
-import { creditMarkdown, type CreditRow, creditRows, isSdk } from "../app/utils/credits"
+import { creditMarkdown, type CreditRow, creditRows, extraRows, isSdk } from "../app/utils/credits"
 import { signedDistance } from "../app/utils/sdf"
 import { Library } from "../server/lib/library"
 import { boardEntries, packBoard } from "../server/lib/projects/board"
@@ -70,6 +70,22 @@ it("選んだ商品とパッケージを Markdown にする", () => {
 	expect(creditMarkdown(rows.slice(2, 3))).toBe(
 		"## 使用ツール\n\n- [道具](https://example.com/tool) / 架空の作者（1.2.3）\n",
 	)
+})
+
+it("自由に記載した項目を「その他」に載せる", () => {
+	const rows = extraRows([
+		{ name: "波の音", by: "架空の<作者", url: "https://example.com/wave" },
+		{ name: "", by: "名前なし", url: "https://example.com/none" },
+		{ name: "鐘の音", by: "", url: "example.com/bell" },
+		{ name: "鐘の音", by: "", url: "" },
+	])
+	expect(new Set(rows.map((r) => r.key)).size).toBe(3)
+	expect(creditMarkdown(rows)).toBe(
+		"## その他\n\n- [波の音](https://example.com/wave) / 架空の\\<作者\n- 鐘の音 example.com/bell\n- 鐘の音\n",
+	)
+	const { fixed, list } = layoutOf([row("衣装"), ...rows])
+	expect(fixed.texts.map((t) => t.text)).toEqual(expect.arrayContaining(["使用アセット", "その他", "3"]))
+	expect(list.texts.map((t) => t.text)).toEqual(expect.arrayContaining(["波の音", "https://example.com/wave"]))
 })
 
 it("送られた画像を検証する", () => {

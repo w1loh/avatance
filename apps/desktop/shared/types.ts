@@ -117,10 +117,17 @@ export interface CreditPackage {
 	author: string
 	url: string
 }
+export const CREDIT_EXTRA_LIMITS = { count: 200, text: 200, url: 1000 }
+export interface CreditExtra {
+	name: string
+	by: string
+	url: string
+}
 export interface Credits {
 	project: string
 	products: CreditProduct[]
 	packages: CreditPackage[]
+	extras: CreditExtra[]
 }
 export interface InstallItem {
 	path: string

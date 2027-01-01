@@ -646,7 +646,7 @@ try {
 	await pick("商品を追加", "セーラー服セット")
 	await b.sleep(800)
 	await crop("project-add", "[role=dialog]")
-	await b.click("内容を確認")
+	await press("[role=dialog] [data-slot=footer] button::導入")
 	for (let i = 0; i < 60 && !(await b.run(`!!document.querySelector('[role=dialog] [role=radiogroup]')`)); i++)
 		await b.sleep(250)
 	await b.sleep(400)

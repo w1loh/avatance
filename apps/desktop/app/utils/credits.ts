@@ -1,8 +1,8 @@
-import type { CreditProduct, Credits } from "~~/shared/types"
+import type { CreditExtra, CreditProduct, Credits } from "~~/shared/types"
 
 export interface CreditRow {
 	key: string
-	kind: "asset" | "tool"
+	kind: "asset" | "tool" | "extra"
 	name: string
 	by: string
 	version: string
@@ -14,6 +14,7 @@ export interface CreditRow {
 const CREDIT_SECTIONS = [
 	["asset", "使用アセット"],
 	["tool", "使用ツール"],
+	["extra", "その他"],
 ] as const
 
 export const creditSections = (rows: CreditRow[]) =>
@@ -21,7 +22,7 @@ export const creditSections = (rows: CreditRow[]) =>
 		(s) => s.rows.length,
 	)
 
-export const creditRows = (credits: Credits): CreditRow[] => [
+export const creditRows = (credits: Pick<Credits, "products" | "packages">): CreditRow[] => [
 	...credits.products.map((p) => ({
 		key: p.productId,
 		kind: "asset" as const,
@@ -44,9 +45,16 @@ export const creditRows = (credits: Credits): CreditRow[] => [
 	})),
 ]
 
+export const extraRows = (extras: CreditExtra[]): CreditRow[] =>
+	extras.flatMap((extra, i) =>
+		extra.name
+			? [{ ...extra, key: `extra:${i}`, kind: "extra" as const, version: "", credit: null, condition: "" }]
+			: [],
+	)
+
 export const isSdk = (row: CreditRow) => row.key.startsWith("pkg:com.vrchat.")
 
-const escapeText = (text: string) => text.replace(/([\\[\]*_`])/g, "\\$1")
+const escapeText = (text: string) => text.replace(/([\\[\]*_`<])/g, "\\$1")
 const escapeUrl = (url: string) =>
 	url.replace(/[()\s]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`)
 
@@ -54,9 +62,11 @@ export function creditMarkdown(rows: CreditRow[]): string {
 	return creditSections(rows)
 		.map(({ title, rows: list }) => {
 			const lines = list.map((r) => {
-				const name = r.url ? `[${escapeText(r.name)}](${escapeUrl(r.url)})` : escapeText(r.name)
+				const linked = /^https?:\/\//i.test(r.url)
+				const name = linked ? `[${escapeText(r.name)}](${escapeUrl(r.url)})` : escapeText(r.name)
 				const by = r.by ? ` / ${escapeText(r.by)}` : ""
-				return `- ${name}${by}${r.version ? `（${escapeText(r.version)}）` : ""}`
+				const url = r.url && !linked ? ` ${escapeText(r.url)}` : ""
+				return `- ${name}${by}${r.version ? `（${escapeText(r.version)}）` : ""}${url}`
 			})
 			return `## ${title}\n\n${lines.join("\n")}\n`
 		})
