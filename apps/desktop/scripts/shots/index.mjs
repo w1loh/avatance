@@ -9,6 +9,7 @@ import { pack } from "tar-stream"
 import { ZipFile } from "yazl"
 import { browser, sleep } from "./browser.mjs"
 import { showCredits, worldCredits } from "./credits.mjs"
+import hiyori from "./hiyori.mjs"
 import { vn3Pdf } from "./license.mjs"
 import { assets, guidOf } from "./model.mjs"
 import { makeProjects } from "./projects.mjs"
@@ -410,17 +411,6 @@ try {
 	await b.sleep(700)
 	await shot("files")
 	await crop("files-doc", ".modal")
-	for (const name of [".unitypackage", "Assets", "セーラー服セット"]) {
-		await b.run(
-			`[...document.querySelectorAll('[role=treeitem][aria-expanded=false]')].find(e => e.textContent.trim().startsWith(${JSON.stringify(name)}) || e.textContent.includes(${JSON.stringify(name)}) && ${JSON.stringify(name)}.startsWith('.'))?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`,
-		)
-		await b.sleep(900)
-	}
-	await b.run(
-		`[...document.querySelectorAll('[role=treeitem]')].find(e => e.textContent.trim().startsWith('Model.fbx')).click()`,
-	)
-	await b.sleep(1500)
-	await crop("files-model", ".modal")
 	await closeModal()
 	await open("猫耳ヘッドホン")
 	await b.sleep(400)
@@ -744,6 +734,7 @@ try {
 	await b.sleep(2500)
 	await shot("about")
 
+	await hiyori({ b, call, up, crop, press, only })
 	await seller({ b, O, root, dataDir, call, up, mk, shot, crop, save, draw, size, maskFolder })
 
 	if (!dry) {

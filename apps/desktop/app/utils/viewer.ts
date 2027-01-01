@@ -111,12 +111,19 @@ function layerOf(gl: WebGL2RenderingContext, model: Model) {
 
 export type Layer = ReturnType<typeof layerOf>
 
+export interface View {
+	yaw: number
+	pitch: number
+	closeness?: number
+}
+const ANGLED: View = { yaw: -0.5, pitch: 0.3 }
+
 export function viewer(canvas: HTMLCanvasElement) {
 	const gl = canvas.getContext("webgl2", { antialias: true })
 	if (!gl) throw new Error("WebGL2 を利用できません")
 	const { line, surface } = programs(gl)
 	const layers: Layer[] = []
-	const camera: Camera = { yaw: 0, pitch: 0.12, distance: 1, target: [0, 0, 0] }
+	const camera: Camera = { ...ANGLED, distance: 1, target: [0, 0, 0] }
 	let pivot: Vec = [0, 0, 0]
 	let extent: Extent = { center: [0, 0, 0], radius: 1, corners: [[0, 0, 0]] }
 	let ink: Vec = [0, 0, 0]
@@ -164,10 +171,10 @@ export function viewer(canvas: HTMLCanvasElement) {
 			layer.release()
 			measure()
 		},
-		focus({ model }: Layer, closeness = 1) {
+		focus({ model }: Layer, { closeness = 1, yaw, pitch }: View = ANGLED) {
 			const { center, radius } = reachOf([model])
 			pivot = center
-			Object.assign(camera, { distance: radius / Math.sin(FOV / 2) / closeness, target: [0, 0, 0] })
+			Object.assign(camera, { yaw, pitch, distance: radius / Math.sin(FOV / 2) / closeness, target: [0, 0, 0] })
 		},
 		pan(dx: number, dy: number) {
 			const scale = (2 * camera.distance * Math.tan(FOV / 2)) / Math.max(canvas.clientHeight, 1)

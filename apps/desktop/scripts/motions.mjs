@@ -8,7 +8,6 @@ const CLIPS = {
 	idle: "Idle_Loop",
 	talk: "Idle_Talking_Loop",
 	fold: "Idle_FoldArms_Loop",
-	phone: "Idle_TalkingPhone_Loop",
 	walk: "Walk_Loop",
 	formal: "Walk_Formal_Loop",
 	jog: "Jog_Fwd_Loop",

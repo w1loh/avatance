@@ -1,4 +1,4 @@
-import { viewer, type Projection, type Viewer, type ViewMode } from "~/utils/viewer"
+import { viewer, type Projection, type View, type Viewer, type ViewMode } from "~/utils/viewer"
 import type { Figure } from "./useModelMotion"
 
 export function useModelStage() {
@@ -31,12 +31,12 @@ export function useModelStage() {
 		view.setInk([r! / 255, g! / 255, b! / 255])
 		paint()
 	}
-	function add(figure: Omit<Figure, "layer">, leads: boolean, closeness?: number): Figure {
+	function add(figure: Omit<Figure, "layer">, leads: boolean, from?: View): Figure {
 		view ??= viewer(canvas!)
 		const added: Figure = { ...figure, layer: view.add(figure.model) }
 		motion.add(added, leads)
 		if (!count.value++) {
-			view.focus(added.layer, closeness)
+			view.focus(added.layer, from)
 			orbit.remember()
 		}
 		ink()
