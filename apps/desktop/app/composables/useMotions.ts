@@ -1,7 +1,7 @@
 import type { PackedRecording } from "~~/shared/types"
 import { arrange, MOTIONS, type Motion } from "~/utils/motions"
 import { shared } from "~/utils/once"
-import { loadKayKit, loadRecording, unpack, type Recording } from "~/utils/recording"
+import { loadBuiltin, unpack, type Recording } from "~/utils/recording"
 import type { MotionMessage, PackedMotion } from "~/workers/motion"
 
 export interface ListedMotion extends Motion {
@@ -40,8 +40,8 @@ function convert(file: File): Promise<PackedMotion[]> {
 const save = async (motions: PackedMotion[]) => (await api<{ ids: string[] }>("POST", "/motions", { motions })).ids
 const load = async (file: File) => save(await convert(file))
 
-function recordingOf({ id, own, pack }: ListedMotion): Promise<Recording> {
-	if (!own) return pack === "kaykit" ? loadKayKit(id) : loadRecording()
+function recordingOf({ id, own }: ListedMotion): Promise<Recording> {
+	if (!own) return loadBuiltin(id)
 	return shared(recordings, id, async () => unpack(id, await api<PackedRecording>("GET", `/motions/${id}`)))
 }
 

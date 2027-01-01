@@ -35,6 +35,8 @@ const look = (...uses: PrefabUse[]): PrefabLook => ({
 	materials: [material("赤"), material("青")],
 	clips: [],
 	joints: [],
+	reactions: [],
+	grafts: [],
 	synced: [],
 	dynamic: false,
 	missing: 0,

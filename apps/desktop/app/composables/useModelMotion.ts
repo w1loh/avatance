@@ -1,9 +1,11 @@
 import type { ListedMotion, MotionSource } from "~/composables/useMotions"
-import { adjust, frameOf, type Actor, type BoundClip, type Edits } from "~/utils/clip"
+import { isSameFrame, poseOf, type Actor, type BoundClip, type Edits, type Frame } from "~/utils/clip"
 import { follow, rigOf, type Rig } from "~/utils/humanoid"
 import { restPose } from "~/utils/matrix"
 import type { Model } from "~/utils/mesh"
 import { poseAt, spread } from "~/utils/pose"
+import type { Rule } from "~/utils/reaction"
+import { newReactor, type Reactor } from "~/utils/reactor"
 import type { Recording } from "~/utils/recording"
 import type { ModelStats } from "~/utils/stats"
 import type { Layer } from "~/utils/viewer"
@@ -15,13 +17,9 @@ export interface Figure {
 	model: Model
 	actors: Actor[]
 	clips: BoundClip[]
+	rules?: Rule[]
 	edits?: Edits
 	stats?: ModelStats
-}
-
-export function shownParts({ actors }: Figure, edits?: Edits): boolean[] {
-	const frame = frameOf(actors)
-	return (edits ? adjust(frame, actors, edits) : frame).shown
 }
 
 export function useModelMotion(paint: () => void, { listed, recordingOf }: MotionSource = useMotions()) {
@@ -33,13 +31,17 @@ export function useModelMotion(paint: () => void, { listed, recordingOf }: Motio
 	const playing = ref(false)
 	const chosenMotion = computed(() => listed.value.find(({ id }) => id === motion.value))
 	const chosenClip = computed(() => (clip.value === null ? undefined : clips.value[clip.value]))
-	const movingMotion = computed(() => !!chosenMotion.value && !chosenMotion.value.arm && !chosenMotion.value.still)
+	const movingMotion = computed(() => !!chosenMotion.value && !chosenMotion.value.still)
 	const movingClip = computed(() => (chosenClip.value?.length ?? 0) > STILL)
 	const moving = computed(() => movingMotion.value || movingClip.value)
 	const calm = matchMedia("(prefers-reduced-motion: reduce)")
 	const rigs = new Map<Figure, Rig | null>()
+	const frames = shallowReactive(new Map<Figure, Frame>())
+	let order: Figure[] = []
+	let react: Reactor | null = null
 	let lead: Figure | null = null
 	let recording: Recording | null = null
+	let recorded = Promise.resolve()
 	let time = 0
 	let last = 0
 	let frame = 0
@@ -50,7 +52,9 @@ export function useModelMotion(paint: () => void, { listed, recordingOf }: Motio
 		const pose = master && chosen ? poseAt(master, chosen, recording, time) : null
 		for (const figure of figures) {
 			const rig = rigs.get(figure)
-			figure.layer.setBones(pose && rig ? spread(rig, pose) : restPose(figure.model.bones.length))
+			figure.layer.setBones(
+				rig && (pose || rig.snaps.size) ? spread(rig, pose) : restPose(figure.model.bones.length),
+			)
 		}
 	}
 	async function record(chosen: ListedMotion) {
@@ -60,20 +64,33 @@ export function useModelMotion(paint: () => void, { listed, recordingOf }: Motio
 		applyMotion()
 		paint()
 	}
-	function dress(figure: Figure) {
-		const { layer, actors, edits } = figure
-		if (!actors.length) return
-		const own = figure === lead ? chosenClip.value : undefined
-		const length = own?.length ?? 0
-		const now = frameOf(actors, own, movingClip.value ? time % length : length)
-		layer.setFrame(edits ? adjust(now, actors, edits) : now)
+	function regroup() {
+		const worn = [...rigs.keys()].filter(({ actors }) => actors.length)
+		order = worn.sort((a, b) => Number(b === lead) - Number(a === lead))
+		react = order.length ? newReactor(order) : null
+		dress()
 	}
-	const applyClip = () => lead && dress(lead)
+	function dress() {
+		if (!react) return
+		const length = chosenClip.value?.length ?? 0
+		const posed = order.map((figure) =>
+			figure === lead
+				? poseOf(figure.actors, chosenClip.value, movingClip.value ? time % length : length)
+				: poseOf(figure.actors),
+		)
+		for (const [i, frame] of react(posed).frames.entries()) {
+			const figure = order[i]!
+			figure.layer.setFrame(frame)
+			if (playing.value && movingClip.value) continue
+			const before = frames.get(figure)
+			if (!before || !isSameFrame(before, frame)) frames.set(figure, frame)
+		}
+	}
 	function tick(now: number) {
 		time += Math.min((now - last) / 1000, 0.1)
 		last = now
 		if (movingMotion.value) applyMotion()
-		if (movingClip.value) applyClip()
+		if (movingClip.value) dress()
 		paint()
 		frame = requestAnimationFrame(tick)
 	}
@@ -91,19 +108,21 @@ export function useModelMotion(paint: () => void, { listed, recordingOf }: Motio
 		rigs.set(figure, rig ? follow(rig, figure.model.bones) : null)
 		if (leads) follows(figure)
 		else applyMotion([figure])
-		dress(figure)
+		regroup()
 	}
 	function remove(figure: Figure) {
 		rigs.delete(figure)
+		frames.delete(figure)
 		if (figure === lead) follows(null)
+		regroup()
 	}
 
 	watch([motion, clip], () => {
 		time = 0
 		const chosen = chosenMotion.value
-		if (chosen && !chosen.arm && !recording?.takes.has(chosen.id)) void record(chosen)
+		if (chosen && !recording?.takes.has(chosen.id)) recorded = record(chosen)
 		applyMotion()
-		applyClip()
+		dress()
 		paint()
 		playing.value = moving.value && !calm.matches
 	})
@@ -121,5 +140,10 @@ export function useModelMotion(paint: () => void, { listed, recordingOf }: Motio
 		rigs.clear()
 	})
 
-	return { add, remove, dress, clips, posable, motion, clip, playing, moving }
+	async function settled() {
+		await nextTick()
+		await recorded
+	}
+
+	return { add, remove, dress, settled, frames, clips, posable, motion, clip, playing, moving }
 }

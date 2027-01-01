@@ -235,7 +235,7 @@ onBeforeUnmount(() => stop?.())
 				<div>
 					<dt>ライセンス</dt>
 					<dd>
-						MIT License<a href="https://mit-license.org/">全文</a
+						MIT License<a href="https://github.com/w1loh/avatance/blob/main/LICENSE">全文</a
 						><a :href="withBase('/reference/about')">免責とライセンス</a
 						><a href="https://github.com/w1loh/avatance">GitHub</a>
 					</dd>

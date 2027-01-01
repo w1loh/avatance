@@ -58,7 +58,7 @@ unitypackage の中の FBX は、同じ unitypackage に含まれるマテリア
 
 unitypackage の中の prefab を選択すると、その prefab が使う FBX をまとめて表示します。色違いの prefab は、それぞれに指定されたマテリアルで表示します。prefab で非表示の部品は表示しません。すべての部品が非表示の場合は、すべて表示します。
 
-prefab に設定されたシェイプキーの値、部品の位置と大きさ、差し替えたメッシュも反映します。使用するモデルが同じ unitypackage に入っていない部品も表示の対象外です。衣装の prefab は多くの場合、衣装のみの表示になります。アバターに着せて確認する場合は[試着室](./fitting)を使用してください。
+prefab に設定されたシェイプキーの値、部品の位置と大きさ、差し替えたメッシュ、[Modular Avatar の設定](./fitting#modular-avatar-の設定)の一部も反映します。使用するモデルが同じ unitypackage に入っていない部品も表示の対象外です。衣装の prefab は多くの場合、衣装のみの表示になります。アバターに着せて確認する場合は[試着室](./fitting)を使用してください。
 
 下部にはポリゴン数やマテリアルスロットなどの[負荷の目安](./fitting#負荷の目安)を表示します。同期パラメーターは prefab を選択した場合のみ計算します。
 
@@ -66,7 +66,7 @@ prefab に設定されたシェイプキーの値、部品の位置と大きさ�
 
 ### 姿勢とアニメーション
 
-モデルの左下で姿勢と動きを選択できます。骨の名前から人型と判別できたモデルが対象です。「自然に立つ」「腰に手を当てる」などは静止した姿勢です。「待機」「歩行」「ダンス」「椅子に座る」などは繰り返し動きます。動きは Quaternius の [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) と Kay Lousberg の [KayKit Character Animations](https://kaylousberg.itch.io/kaykit-character-animations)（いずれも CC0）をアバターの体格に合わせたもので、VRChat での動きとは異なります。髪やスカートの揺れは再現しません。
+モデルの左下で姿勢と動きを選択できます。骨の名前から人型と判別できたモデルが対象です。「自然に立つ」「T ポーズ」は静止した姿勢です。「待機」「歩く」「走る」「椅子に座る」などは繰り返し動きます。動きは Kay Lousberg の [KayKit Character Animations](https://kaylousberg.itch.io/kaykit-character-animations)（CC0）をアバターの体格に合わせたもので、VRChat での動きとは異なります。髪やスカートの揺れは再現しません。
 
 prefab を選択した場合は、同じ unitypackage に入っているアニメーションも選択できます。一覧にはその prefab の部品に合うものだけを表示します。反映するのは表情などのシェイプキーと、部品の表示・非表示です。人型のポーズやダンスは、次の「モーション商品のプレビュー」で再生できます。そのほかの骨の動きとマテリアルの変化は反映しません。
 
@@ -85,7 +85,7 @@ prefab を選択した場合は、同じ unitypackage に入っているアニ�
 
 ### 動きのファイルの読み込み
 
-<AppShot name="files-motion" alt="アバターのプレビューを最大化し、腰に手を当てた姿勢で表示した画面。左下に「動きを読み込み」のボタン" />
+<AppShot name="files-motion" alt="アバターのプレビューを最大化し、手を振る動きを再生した画面。左下に「動きを読み込み」のボタン" />
 
 「動きを読み込み」を押すと、手持ちの動きのファイルをモデルに付けて再生できます。
 

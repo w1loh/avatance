@@ -1,69 +1,27 @@
-import type { Move } from "../../shared/types"
 import { scalar } from "../../shared/unity-clip"
+import { list, off, reference, REFERENCE, splitBlocks, toId, type Block, type Reference } from "../../shared/unity-yaml"
+import { changeComponents, componentOf } from "./modular/components"
+import { assignedList, declarationOf, reassignedList } from "./parameters"
 import {
-	list,
-	mixIds,
-	off,
-	reference,
-	REFERENCE,
-	splitBlocks,
-	toId,
-	type Block,
-	type Reference,
-} from "../../shared/unity-yaml"
-import { assignedList, declarationOf, reassignedList, type Declaration } from "./parameters"
-import { keyOf, newAliases, readHierarchy, type Frame, type Hierarchy } from "./transforms"
+	copyScene,
+	emptyScene,
+	isBare,
+	isFull,
+	liftScene,
+	MAX_COMPONENTS,
+	MAX_PIECES,
+	mergeScene,
+	type PrefabScene,
+} from "./prefab-scene"
+import { keyOf, newAliases, readHierarchy, type Hierarchy } from "./transforms"
 
 const MAX_DEPTH = 8
-const MAX_PIECES = 1024
-const MAX_ENTRIES = 200_000
 const OBJECT = "1"
 const FILTER = "33"
 const RENDERERS = new Set(["23", "137"])
 const INSTANCE = "1001"
 const BEHAVIOUR = "114"
 const STRIPPED_TAG = "EditorOnly"
-
-export interface Piece {
-	model: string
-	key: bigint
-	parents: bigint[]
-	base: bigint
-	renderer?: bigint
-	filter?: bigint
-	mesh?: bigint
-	node?: bigint
-	bones?: bigint[]
-}
-
-export interface PrefabScene {
-	shown: Map<bigint, boolean>
-	materials: Map<bigint, (string | undefined)[]>
-	names: Map<bigint, string>
-	weights: Map<bigint, (number | undefined)[]>
-	gone: Map<bigint, boolean>
-	frames: Map<bigint, Frame>
-	moves: Map<bigint, Move>
-	swaps: Map<bigint, Reference>
-	pieces: Piece[]
-	declarations: Declaration[]
-	list?: string
-	missing: number
-}
-
-const emptyScene = (): PrefabScene => ({
-	shown: new Map(),
-	materials: new Map(),
-	names: new Map(),
-	weights: new Map(),
-	gone: new Map(),
-	frames: new Map(),
-	moves: new Map(),
-	swaps: new Map(),
-	pieces: [],
-	declarations: [],
-	missing: 0,
-})
 
 function put<T>(into: Map<bigint, (T | undefined)[]>, id: bigint, slot: string, value: T | undefined) {
 	const slots = [...(into.get(id) ?? [])]
@@ -76,7 +34,9 @@ const CHANGE = new RegExp(
 )
 
 function modify(scene: PrefabScene, body: string) {
-	for (const change of body.split("- target:").slice(1)) {
+	const changes = body.split("- target:").slice(1)
+	scene.components = changeComponents(scene.components, changes)
+	for (const change of changes) {
 		const [, target, , property, slots, slot, value, object, material] = change.match(CHANGE) ?? []
 		if (!target) continue
 		const id = toId(target)
@@ -96,72 +56,6 @@ function modify(scene: PrefabScene, body: string) {
 		}
 	scene.list = reassignedList(body) ?? scene.list
 }
-
-const copy = (scene: PrefabScene): PrefabScene => ({
-	...scene,
-	shown: new Map(scene.shown),
-	materials: new Map(scene.materials),
-	names: new Map(scene.names),
-	weights: new Map(scene.weights),
-	gone: new Map(scene.gone),
-	moves: new Map(scene.moves),
-	swaps: new Map(scene.swaps),
-})
-
-function lift(scene: PrefabScene, instance: bigint, parents: bigint[], father: bigint): PrefabScene {
-	const up = (id: bigint) => mixIds(id, instance)
-	const rekey = <T>(map: Map<bigint, T>) => new Map([...map].map(([id, value]) => [up(id), value]))
-	const below = (id: bigint) => (id ? up(id) : father)
-	return {
-		shown: rekey(scene.shown),
-		materials: rekey(scene.materials),
-		names: rekey(scene.names),
-		weights: rekey(scene.weights),
-		gone: rekey(scene.gone),
-		moves: rekey(scene.moves),
-		swaps: rekey(scene.swaps),
-		frames: new Map(
-			[...scene.frames].map(([id, frame]) => [
-				up(id),
-				{ object: up(frame.object), father: below(frame.father), move: frame.move },
-			]),
-		),
-		declarations: scene.declarations.map((d) => ({ ...d, parents: [...d.parents.map(up), ...parents] })),
-		list: scene.list,
-		missing: scene.missing,
-		pieces: scene.pieces.map((piece) => ({
-			...piece,
-			key: up(piece.key),
-			parents: [...piece.parents.map(up), ...parents],
-			base: below(piece.base),
-			renderer: piece.renderer === undefined ? undefined : up(piece.renderer),
-			filter: piece.filter === undefined ? undefined : up(piece.filter),
-			node: piece.node === undefined ? undefined : up(piece.node),
-			bones: piece.bones?.map((id) => (id ? up(id) : id)),
-		})),
-	}
-}
-
-function merge(into: PrefabScene, from: PrefabScene) {
-	for (const [id, shown] of from.shown) into.shown.set(id, shown)
-	for (const [id, slots] of from.materials) into.materials.set(id, slots)
-	for (const [id, name] of from.names) into.names.set(id, name)
-	for (const [id, slots] of from.weights) into.weights.set(id, slots)
-	for (const [id, gone] of from.gone) into.gone.set(id, gone)
-	for (const [id, frame] of from.frames) into.frames.set(id, frame)
-	for (const [id, move] of from.moves) into.moves.set(id, move)
-	for (const [id, mesh] of from.swaps) into.swaps.set(id, mesh)
-	for (const declaration of from.declarations) into.declarations.push(declaration)
-	into.list ??= from.list
-	into.missing += from.missing
-	const room = MAX_PIECES - into.pieces.length
-	into.missing += Math.max(from.pieces.length - room, 0)
-	into.pieces.push(...from.pieces.slice(0, room))
-}
-
-const entries = ({ shown, materials, names, weights, gone, frames, moves, swaps, declarations }: PrefabScene) =>
-	[shown, materials, names, weights, gone, frames, moves, swaps].reduce((sum, { size }) => sum + size, 0) +
-	declarations.length
 
 function addRenderers(
 	scene: PrefabScene,
@@ -212,18 +106,23 @@ function addRenderers(
 	}
 }
 
-function addDeclarations(scene: PrefabScene, found: Block[], around: (object: bigint) => bigint[]) {
-	for (const { type, body } of found) {
+function addBehaviours(
+	scene: PrefabScene,
+	found: Block[],
+	around: (object: bigint) => bigint[],
+	resolve: (id: bigint) => bigint,
+) {
+	for (const block of found) {
+		const { type, body } = block
 		if (type !== BEHAVIOUR) continue
+		const component = scene.components.length < MAX_COMPONENTS ? componentOf(block, resolve) : null
+		if (component) scene.components.push(component)
 		scene.list ??= assignedList(body)
 		const declared = declarationOf(body)
 		if (declared)
 			scene.declarations.push({ ...declared, parents: around(reference(body, "m_GameObject")?.id ?? 0n) })
 	}
 }
-
-const isBare = (scene: PrefabScene) =>
-	!scene.pieces.length && !scene.declarations.length && !scene.list && !scene.missing
 
 export function readPrefab(
 	root: string,
@@ -244,103 +143,22 @@ export function readPrefab(
 		const tree = readHierarchy(found, resolve)
 		const scene = { ...emptyScene(), frames: tree.frames }
 		addRenderers(scene, found, tree, resolve)
-		addDeclarations(scene, found, tree.around)
+		addBehaviours(scene, found, tree.around, resolve)
 		for (const { type, id, body } of found) {
 			const source = type === INSTANCE ? reference(body, "m_SourcePrefab")?.guid : undefined
 			if (!source) continue
-			if (scene.pieces.length >= MAX_PIECES || entries(scene) >= MAX_ENTRIES) break
+			if (isFull(scene)) break
 			const base = load(source, [...trail, guid])
 			if (isBare(base)) continue
-			const own = copy(base)
+			const own = copyScene(base)
 			modify(own, body)
 			if (isModel(source))
 				own.pieces = own.pieces.map((p) => ({ ...p, parents: [...own.names.keys()].slice(0, 1) }))
 			const father = reference(body, "m_TransformParent")?.id ?? 0n
-			merge(scene, lift(own, id, tree.above(father), resolve(father)))
+			mergeScene(scene, liftScene(own, id, tree.above(father), resolve(father), resolve))
 		}
 		done.set(guid, scene)
 		return scene
 	}
 	return load(root, [])
-}
-
-export interface ModelUse {
-	model: string
-	mesh: string | null
-	path: string[]
-	off: number[]
-	enabled: boolean
-	hidden: string[]
-	gone: boolean
-	goneParts: string[]
-	materials: Record<string, (string | undefined)[]>
-	weights: Record<string, (number | undefined)[]>
-	key: string
-	base: bigint
-	node: bigint
-	bones: bigint[]
-	moves: Record<string, Move>
-	swaps: Record<string, Reference>
-}
-
-export const isGone = ({ gone }: PrefabScene, ids: (bigint | undefined)[]) =>
-	ids.some((id) => id !== undefined && gone.get(id))
-
-export function usesOf(scene: PrefabScene): ModelUse[] {
-	const { shown, materials, names, weights, gone, moves, swaps, frames, pieces } = scene
-	const visible = (id: bigint) => shown.get(id) !== false
-	const own = new Set(pieces.flatMap((p) => [p.renderer, p.filter, ...p.parents]))
-	const inherited = <T>(map: Map<bigint, T>) => [...map].filter(([id]) => !own.has(id))
-	const share = Math.floor(MAX_ENTRIES / Math.max(pieces.filter((p) => p.mesh === undefined).length, 1))
-	const hidden = inherited(shown)
-		.flatMap(([id, on]) => (on ? [] : [id]))
-		.slice(0, share)
-	const goneParts = inherited(gone)
-		.flatMap(([id, on]) => (on ? [id] : []))
-		.slice(0, share)
-	const changed = { materials: inherited(materials).slice(0, share), weights: inherited(weights).slice(0, share) }
-	const moved = [...moves].filter(([id]) => !frames.has(id)).slice(0, share)
-	const swapped = inherited(swaps).slice(0, share)
-	return pieces.map(({ model, key, base, parents, renderer, filter, mesh, node = 0n, bones = [] }) => {
-		const above = parents.toReversed()
-		const place = {
-			key: String(key),
-			base,
-			node,
-			bones,
-			path: above.map((id) => names.get(id) ?? ""),
-			off: above.flatMap((id, depth) => (visible(id) ? [] : [depth])),
-			enabled: renderer === undefined || visible(renderer),
-			gone: isGone(scene, [renderer, ...parents]),
-		}
-		if (mesh !== undefined && renderer !== undefined) {
-			const swap = swaps.get(renderer) ?? swaps.get(filter ?? 0n)
-			const id = String(swap?.id ?? mesh)
-			return {
-				...place,
-				model: swap ? (swap.guid ?? "") : model,
-				moves: {},
-				swaps: {},
-				mesh: id,
-				hidden: [],
-				goneParts: [],
-				materials: { [id]: materials.get(renderer) ?? [] },
-				weights: { [id]: weights.get(renderer) ?? [] },
-			}
-		}
-		const inner = (id: bigint) => String(mixIds(id, key))
-		const within = <T>(entries: [bigint, T][]) =>
-			Object.fromEntries(entries.map(([id, value]) => [inner(id), value]))
-		return {
-			...place,
-			model,
-			moves: within(moved),
-			swaps: within(swapped),
-			mesh: null,
-			hidden: hidden.map(inner),
-			goneParts: goneParts.map(inner),
-			materials: within(changed.materials),
-			weights: within(changed.weights),
-		}
-	})
 }

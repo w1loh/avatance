@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs"
 import { expect, it } from "vitest"
 import { MOTIONS } from "../app/utils/motions"
-import { loadKayKit } from "../app/utils/recording"
+import { loadBuiltin } from "../app/utils/recording"
 import { clipsOf } from "../server/lib/controller"
 import { Library } from "../server/lib/library"
 import { controllerMotions, modelFile } from "../server/lib/unity-assets"
@@ -59,10 +59,11 @@ it("互いを参照するブレンドツリーを一度だけたどる", () => {
 	expect(clipsOf(state(1, "Loop", "{fileID: 5}") + tree)).toEqual([{ state: "Loop", guid: guidOf(DANCE) }])
 })
 
-it("追加の動きをそれぞれの記録から読み込む", async () => {
-	for (const { id } of MOTIONS.filter(({ pack }) => pack)) {
-		const recording = await loadKayKit(id)
-		expect(recording.takes.get(id)!.frames).toBeGreaterThan(30)
+it("最初から入っている動きを、それぞれの記録から読み込む", async () => {
+	for (const { id, still } of MOTIONS) {
+		const recording = await loadBuiltin(id)
+		const { frames } = recording.takes.get(id)!
+		expect(still ? frames === 2 : frames > 20, id).toBe(true)
 		expect(recording.roles).toContain("hips")
 	}
 })

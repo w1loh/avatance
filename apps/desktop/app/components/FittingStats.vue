@@ -2,11 +2,12 @@
 import type { FittingState } from "~/composables/useFitting"
 
 const props = defineProps<{ fitting: FittingState }>()
-const { garments, figures } = props.fitting
+const { garments, figures, frames } = props.fitting
 const sources = computed(() =>
-	garments.value.flatMap(({ productId, edits }) => {
+	garments.value.flatMap(({ productId }) => {
 		const figure = figures.get(productId)
-		return figure?.stats ? [{ id: productId, stats: figure.stats, shown: shownParts(figure, edits) }] : []
+		const shown = figure && frames.get(figure)?.shown
+		return figure?.stats ? [{ id: productId, stats: figure.stats, shown }] : []
 	}),
 )
 </script>

@@ -8,7 +8,6 @@ const stage = useModelStage()
 const { motion, playing, moving } = stage.motion
 const mannequin = useMannequin(stage)
 const loading = ref(false)
-const openPage = (url: string) => attempt(() => api("POST", "/pages/open", { url }))
 
 async function add(files: File[]) {
 	loading.value = true
@@ -57,23 +56,9 @@ onMounted(async () => {
 					/>
 					<p class="note">
 						見本は {{ SAMPLE.maker }} の
-						<UButton
-							variant="link"
-							size="xs"
-							class="p-0"
-							:title="SAMPLE.page"
-							@click="openPage(SAMPLE.page)"
-							>{{ SAMPLE.title }}</UButton
-						>
+						<PageLink :url="SAMPLE.page">{{ SAMPLE.title }}</PageLink>
 						です。
-						<UButton
-							variant="link"
-							size="xs"
-							class="p-0"
-							:title="SAMPLE.license"
-							@click="openPage(SAMPLE.license)"
-							>CC0 1.0</UButton
-						>
+						<PageLink :url="SAMPLE.license">CC0 1.0</PageLink>
 						で公開されているモデルを同梱しています。動きを見やすくするため、飾りと一部の服を外し、インナーの形と色を変更しています。
 					</p>
 				</div>

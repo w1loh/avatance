@@ -18,6 +18,7 @@ let left = false
 onMounted(async () => {
 	stage.mount(canvas.value!)
 	await done
+	await stage.motion.settled()
 	if (!left) emit("done", figure.value && !problem.value ? stage.picture() : null)
 })
 onBeforeUnmount(() => {

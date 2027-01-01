@@ -7,7 +7,13 @@ const MAX_BITS = 32
 const EXPRESSION = { bool: "2" }
 const MODULAR = { none: "0", bool: "3" }
 
+export interface Known {
+	bool: boolean
+	value: number
+}
+
 export interface Declaration {
+	known: [name: string, Known][]
 	parents: bigint[]
 	synced: SyncedParameter[]
 	dynamic: boolean
@@ -56,14 +62,32 @@ const readModularParameters = (body: string): SyncedParameter[] =>
 		return [{ name, own: record.get("internalParameter") === "1", bits: bitsOf(record, type === MODULAR.bool) }]
 	})
 
-const MENU_ITEM = /^ {2}automaticValue: /m
-const UNSYNCED_ITEM = /^ {2}isSynced: 0|^ {4}type: 103\b/m
 const GENERATED = /class: VRCFury|ns: VF\.|asm: VRCFury/
 
+const defaultOf = (record: Map<string, string>) => Number(record.get("defaultValue")) || 0
+
+export const knownExpressions = (text: string): [string, Known][] =>
+	records(text).map((record) => [
+		record.get("name") ?? "",
+		{ bool: record.get("valueType") === EXPRESSION.bool, value: defaultOf(record) },
+	])
+
+const knownModular = (body: string): [string, Known][] =>
+	records(body).flatMap((record) => {
+		const type = record.get("syncType") ?? MODULAR.none
+		if (type === MODULAR.none || record.get("isPrefix") === "1") return []
+		const known = { bool: type === MODULAR.bool, value: defaultOf(record) }
+		return [record.get("nameOrPrefix"), record.get("remapTo")].flatMap((name): [string, Known][] =>
+			name ? [[name, known]] : [],
+		)
+	})
+
 export function declarationOf(body: string): Omit<Declaration, "parents"> | null {
-	const synced = /^ {2}- nameOrPrefix: /m.test(body) ? readModularParameters(body) : []
-	const dynamic = MENU_ITEM.test(body) ? !UNSYNCED_ITEM.test(body) : GENERATED.test(body)
-	return synced.length || dynamic ? { synced, dynamic } : null
+	const isModular = /^ {2}- nameOrPrefix: /m.test(body)
+	const dynamic = GENERATED.test(body)
+	if (!isModular && !dynamic) return null
+	const known = isModular ? knownModular(body) : []
+	return { synced: isModular ? readModularParameters(body) : [], known, dynamic }
 }
 
 const ASSIGNED = new RegExp(String.raw`^ {2}expressionParameters: ${REFERENCE}`, "m")

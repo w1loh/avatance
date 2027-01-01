@@ -3,7 +3,8 @@ import type { Actor, BoundClip } from "../utils/clip"
 import { matchLooks, type Look } from "../utils/looks"
 import { buffersOf, readModelStats, type Model } from "../utils/mesh"
 import { openUrl } from "../utils/open-url"
-import { readPrefabScene } from "../utils/prefab"
+import { readPrefabScene, type PrefabScene } from "../utils/prefab"
+import type { Rule } from "../utils/reaction"
 import type { ModelStats } from "../utils/stats"
 
 export interface ModelRequest {
@@ -16,7 +17,7 @@ export interface ModelRequest {
 export type ModelMessage =
 	| { type: "progress"; loaded: number; total: number }
 	| { type: "parsing" }
-	| { type: "model"; model: Model; stats: ModelStats; actors: Actor[]; clips: BoundClip[] }
+	| { type: "model"; model: Model; stats: ModelStats; actors: Actor[]; clips: BoundClip[]; rules: Rule[] }
 	| { type: "looks"; looks: [string, Look][] }
 	| { type: "textures"; done: number; total: number }
 	| { type: "texture"; index: number; image: ImageBitmap }
@@ -47,8 +48,11 @@ async function download(url: string, progress?: (loaded: number, total: number) 
 	return data
 }
 
-const sendModel = (model: Model, stats: ModelStats, actors: Actor[] = [], clips: BoundClip[] = []) =>
-	send({ type: "model", model, stats, actors, clips }, buffersOf(model))
+const sendModel = (
+	model: Model,
+	stats: ModelStats,
+	{ actors, clips, rules }: Pick<PrefabScene, "actors" | "clips" | "rules"> = { actors: [], clips: [], rules: [] },
+) => send({ type: "model", model, stats, actors, clips, rules }, buffersOf(model))
 
 async function sendLooks(id: string, looks: [string, Look][]) {
 	send({ type: "looks", looks })
@@ -97,9 +101,10 @@ async function showPrefab(address: Address, path: string) {
 			),
 		)
 	send({ type: "parsing" })
-	const { model, looks, actors, clips, stats: meshes, unread } = readPrefabScene(look, files)
+	const scene = readPrefabScene(look, files)
+	const { model, looks, stats: meshes, unread } = scene
 	const { synced, dynamic, missing } = look
-	sendModel(model, { meshes, synced, dynamic, missing: missing + unread }, actors, clips)
+	sendModel(model, { meshes, synced, dynamic, missing: missing + unread }, scene)
 	if (looks.length) await sendLooks(look.id, looks)
 }
 

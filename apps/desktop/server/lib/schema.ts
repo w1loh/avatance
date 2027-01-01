@@ -356,3 +356,7 @@ CREATE TABLE project_avatars (
 `)
 	syncRevisionTriggers(db)
 }
+
+export function addPictureVersion(db: DatabaseSync): void {
+	db.exec("ALTER TABLE project_avatars ADD COLUMN drawn_by TEXT")
+}

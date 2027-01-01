@@ -54,8 +54,8 @@ export function useModelStage(source?: MotionSource) {
 		count.value--
 		paint()
 	}
-	function dress(figure: Figure) {
-		motion.dress(figure)
+	function dress() {
+		motion.dress()
 		paint()
 	}
 

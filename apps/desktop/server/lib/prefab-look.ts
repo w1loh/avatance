@@ -1,10 +1,23 @@
-import { CLIP, MESH, MODEL, PREFAB, type ModelClip, type PrefabLook, type PrefabUse } from "../../shared/types"
+import {
+	CLIP,
+	MESH,
+	MODEL,
+	PREFAB,
+	type Effect,
+	type ModelClip,
+	type PrefabLook,
+	type PrefabUse,
+	type Reaction,
+} from "../../shared/types"
 import { parseClip } from "./clips"
 import { UserError } from "./errors"
 import { MATERIAL, MATERIAL_SIZE, withTextures } from "./looks"
 import { parseModelMeta } from "./model-meta"
-import { isParameterList, mergeParameters, readExpressionParameters } from "./parameters"
-import { isGone, readPrefab, usesOf, type ModelUse, type PrefabScene } from "./prefab"
+import { readModular } from "./modular/reactions"
+import { isParameterList, knownExpressions, mergeParameters, readExpressionParameters } from "./parameters"
+import { readPrefab } from "./prefab"
+import type { PrefabScene } from "./prefab-scene"
+import { isGone, usesOf, type ModelUse } from "./prefab-uses"
 import { newJoints } from "./transforms"
 import { readPathnames, readText, type Part, type Parts } from "./unitypackage"
 
@@ -71,6 +84,8 @@ const newTranslator =
 		weights: converted(weights, (values) => Array.from(values, (value) => value ?? null)),
 	})
 
+const isShown = ({ enabled, off }: ModelUse) => enabled && !off.length
+
 function pickModels(scene: PrefabScene, pathnames: Map<string, string>, metas: Map<string, string>) {
 	const isReadable = (guid: string | undefined) => {
 		const path = pathnames.get(guid ?? "") ?? ""
@@ -89,19 +104,35 @@ function pickModels(scene: PrefabScene, pathnames: Map<string, string>, metas: M
 	}
 }
 
-function syncedIn(scene: PrefabScene, lists: Map<string, string>): Pick<PrefabLook, "synced" | "dynamic"> {
+function readDeclared(scene: PrefabScene, lists: Map<string, string>) {
 	const declared = scene.declarations.filter(({ parents }) => !isGone(scene, parents))
 	const list = scene.list === undefined ? "" : lists.get(scene.list)
+	const known = new Map([...declared.flatMap((d) => d.known), ...knownExpressions(list ?? "")])
+	const { reactions, grafts, synced } = readModular(scene, known)
 	return {
+		reactions,
+		grafts,
 		synced: mergeParameters([
 			...readExpressionParameters(list ?? ""),
 			...declared.flatMap(({ synced }, i) => synced.map((p) => (p.own ? { ...p, name: `${i}:${p.name}` } : p))),
+			...synced,
 		]),
 		dynamic: list === undefined || declared.some((d) => d.dynamic),
 	}
 }
 
-const isShown = ({ enabled, off }: ModelUse) => enabled && !off.length
+const materialsIn = (reactions: Reaction<string>[]) =>
+	reactions.flatMap(({ effects }) =>
+		effects.flatMap((effect) => {
+			if (effect.kind === "material") return [effect.to]
+			return effect.kind === "swap" ? [effect.from, effect.to] : []
+		}),
+	)
+
+const placed = (effect: Effect<string>, indexOf: (guid: string | null) => number | null): Effect => {
+	if (effect.kind === "material") return { ...effect, to: indexOf(effect.to) }
+	return effect.kind === "swap" ? { ...effect, from: indexOf(effect.from), to: indexOf(effect.to) } : effect
+}
 
 export async function readPrefabLook(
 	each: Parts,
@@ -118,7 +149,9 @@ export async function readPrefabLook(
 		(guid) => MODEL.test(pathnames.get(guid) ?? ""),
 	)
 	const { models, uses, missing } = pickModels(scene, pathnames, sources.metas)
-	const needed = new Set<string | undefined>([
+	const { reactions, grafts, synced, dynamic } = readDeclared(scene, sources.lists)
+	const needed = new Set<string | null | undefined>([
+		...materialsIn(reactions),
 		...uses.flatMap((u) => Object.values(u.materials).flat()),
 		...[...models.values()].flatMap((m) => Object.values(m.remap)),
 	])
@@ -129,13 +162,19 @@ export async function readPrefabLook(
 		.sort((a, b) => rank(a) - rank(b))
 	const { materials, textures } = await withTextures(each, dir, pathnames, chosen)
 	const order = new Map(chosen.map(([guid], index) => [guid, index]))
-	const indexOf = (guid: string | undefined) => order.get(guid ?? "") ?? null
+	const indexOf = (guid: string | null | undefined) => order.get(guid ?? "") ?? null
 	const seats = new Map([...models.keys()].map((guid, index) => [guid, index]))
-	const { joints, seat } = newJoints(scene)
+	const { joints, seat, seatObject } = newJoints(scene)
 	const toUse = newTranslator(seats, seat, indexOf)
 	return {
 		look: {
-			...syncedIn(scene, sources.lists),
+			synced,
+			dynamic,
+			reactions: reactions.map((reaction) => ({
+				...reaction,
+				effects: reaction.effects.map((effect) => placed(effect, indexOf)),
+			})),
+			grafts: grafts.map(({ host, ...graft }) => ({ ...graft, joint: seatObject(host) })),
 			missing: scene.missing + missing,
 			materials,
 			clips: sources.clips.sort((a, b) => a.path.localeCompare(b.path, "ja")),

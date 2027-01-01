@@ -11,7 +11,7 @@ const ROWS: [RankedStat, string][] = [
 const TIP =
 	"prefab とモデルから数えた目安です。非表示の部品も VRChat の計算に含まれるため、合計に加えています。最適化ツールによる削減など、アップロード時の変更は反映しません。判定は項目ごとの基準で、アバター全体のランクではありません。読み取れない部品がある場合は、数の後ろに「〜」を付け、判定を表示しません。"
 const SYNC_TIP =
-	"VRChat の Expression Parameters と Modular Avatar のパラメーター設定から数えた目安です。「〜」は、VRCFury や Modular Avatar のメニューなど、アップロード時に増える設定があることを示します。"
+	"VRChat の Expression Parameters と Modular Avatar の設定から数えた目安です。「〜」は、VRCFury など、アップロード時に増える設定があることを示します。"
 const totals = computed(() => totalStats(props.sources))
 const count = (value: number, open: unknown) => `${value.toLocaleString("ja-JP")}${open ? "〜" : ""}`
 const ranks = (key: RankedStat) => {

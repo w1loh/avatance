@@ -48,11 +48,7 @@ export function useWornModels(stage: ModelStage) {
 		cancel(id)
 		detach(id)
 	}
-	function dress(id: string) {
-		const figure = figures.get(id)
-		if (figure) stage.dress(figure)
-	}
 	onBeforeUnmount(() => tickets.clear())
 
-	return { loadings, figures, has: (id: string) => tickets.has(id), put, remove, dress }
+	return { loadings, figures, has: (id: string) => tickets.has(id), put, remove }
 }

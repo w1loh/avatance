@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises"
 import { join } from "node:path"
+import { version } from "../../../package.json"
 import { MESH, MODEL, PREFAB, type PrefabLook, type ProjectAvatar } from "../../../shared/types"
 import { transaction } from "../db"
 import { UserError } from "../errors"
@@ -94,13 +95,13 @@ export class ProjectAvatars {
 	stored(id: string): ProjectAvatar[] {
 		return this.lib
 			.all(
-				"SELECT key, name, scene, active, saved, picture, pictured FROM project_avatars WHERE project_id = ? ORDER BY position",
+				"SELECT key, name, scene, active, saved, picture, pictured, drawn_by FROM project_avatars WHERE project_id = ? ORDER BY position",
 				id,
 			)
-			.map(({ active, pictured, ...row }) => ({
+			.map(({ active, pictured, drawn_by, ...row }) => ({
 				...row,
 				active: !!active,
-				fresh: !!row.picture && pictured === row.saved,
+				fresh: !!row.picture && pictured === row.saved && drawn_by === version,
 			})) as ProjectAvatar[]
 	}
 
@@ -135,9 +136,10 @@ export class ProjectAvatars {
 		if (!before) throw new UserError("アバターが見つかりません。", 404)
 		const name = await this.lib.thumbnails.save(image)
 		const kept = this.lib.run(
-			"UPDATE project_avatars SET picture = ?, pictured = ? WHERE project_id = ? AND key = ? AND picture IS ?",
+			"UPDATE project_avatars SET picture = ?, pictured = ?, drawn_by = ? WHERE project_id = ? AND key = ? AND picture IS ?",
 			name,
 			saved,
+			version,
 			id,
 			key,
 			before.picture,
