@@ -8,6 +8,7 @@ const props = defineProps<{
 	problem?: string
 	progress?: number | null
 	notice?: string | null
+	bare?: boolean
 }>()
 const { ready, camera, mode, projection, orbit, motion } = props.stage
 const canvas = useTemplateRef("canvas")
@@ -64,7 +65,7 @@ onMounted(() => props.stage.mount(canvas.value!))
 			<span v-if="problem || notice" class="loading" :role="problem ? 'alert' : 'status'">{{
 				problem || notice
 			}}</span>
-			<ModelMotion :motion="motion" />
+			<slot name="foot"><ModelMotion v-if="!bare" :motion="motion" /></slot>
 		</div>
 		<div v-else class="state" :role="problem ? 'alert' : 'status'">
 			<UProgress v-if="!problem" :model-value="progress ?? null" size="xs" :aria-label="label" />

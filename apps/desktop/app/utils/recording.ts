@@ -50,18 +50,23 @@ export function pack({ roles, limbs, takes }: Recording): PackedRecording {
 	return { roles, limbs, length, frames, data: btoa(text) }
 }
 
-let loaded: Promise<Recording> | undefined
-
-export function loadRecording(): Promise<Recording> {
-	loaded ??= import("../assets/motions.json").then(
-		(file) => readRecording(file.default),
-		(error) => {
-			loaded = undefined
+function once<T>(open: () => Promise<T>): () => Promise<T> {
+	let opened: Promise<T> | undefined
+	return () => {
+		opened ??= open().catch((error) => {
+			opened = undefined
 			throw error
-		},
-	)
-	return loaded
+		})
+		return opened
+	}
 }
+
+export const loadRecording = once(async () => readRecording((await import("../assets/motions.json")).default))
+const openKayKit = once(async () => {
+	const file: Record<string, PackedRecording> = (await import("../assets/kaykit.json")).default
+	return new Map(Object.entries(file).map(([id, packed]) => [id, unpack(id, packed)]))
+})
+export const loadKayKit = async (id: string) => (await openKayKit()).get(id)!
 
 export function snapshot({ roles }: Recording, { length, frames, values }: Take, time: number): Snapshot {
 	const at = ((time % length) / length) * (frames - 1)

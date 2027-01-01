@@ -4,6 +4,9 @@ import { copyFile, link, rm } from "node:fs/promises"
 import { join } from "node:path"
 import type { Readable } from "node:stream"
 import {
+	CLIP,
+	CONTROLLER,
+	type ControllerMotions,
 	IMPORTABLE,
 	MODEL,
 	PREFAB,
@@ -13,6 +16,7 @@ import {
 	type UnityPackageInfo,
 } from "../../shared/types"
 import { ZipReader } from "./archive"
+import { readControllerMotions } from "./controller"
 import { UserError } from "./errors"
 import { extract, safeName } from "./extract"
 import type { Library } from "./library"
@@ -132,7 +136,7 @@ export async function modelFile(
 	path: string,
 	source: string | undefined,
 ): Promise<{ dir: string; target: string }> {
-	if (!MODEL.test(path || file.name)) throw new UserError(UNVIEWABLE)
+	if (![MODEL, CLIP].some((kind) => kind.test(path || file.name))) throw new UserError(UNVIEWABLE)
 	if (source === undefined)
 		return inTempDir(lib, async (dir) => {
 			const blob = lib.store.blobPath(file.hash)
@@ -193,6 +197,16 @@ export async function prefabLook(
 			return { id: await keepLook(dir, textures), ...look }
 		}),
 	)
+}
+
+export async function controllerMotions(
+	lib: Library,
+	file: SourceFile,
+	path: string,
+	source: string | undefined,
+): Promise<ControllerMotions> {
+	if (!CONTROLLER.test(path) || source === undefined) throw new UserError(UNVIEWABLE)
+	return withPack(lib, file, source, (read) => readControllerMotions(packageParts(read), path))
 }
 
 export function lookTexture(id: string, index: number): string {

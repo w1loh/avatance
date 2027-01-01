@@ -2,22 +2,22 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-const HASH = "9d5610134b8b4330354262f803db81f7eb1160f2568992fa2922cf61ae6549be"
+const HASH = "eedd44f313915ebec25be135aa33c0844433b257324f0f07999a202914560518"
 const BLOB = join(process.env.LOCALAPPDATA || homedir(), "Avatance", "blobs", HASH.slice(0, 2), HASH)
-const TREE = ["MizunashiHiyori_20240922.unitypackage", "Assets", "Henge", "MizunashiHiyori_202409"]
-const PREFAB = "mizunashi2024_ClimbWear.prefab"
+const TREE = ["Akane_ver.1.0.unitypackage", "Assets", "minto_akayama", "AVATAR", "EX04_Akane", "Akane ver.1.0"]
+const PREFAB = "PC_Akane.prefab"
 
-export default async function hiyori({ b, call, up, crop, press, only }) {
+export default async function akane({ b, call, up, crop, press, only }) {
 	if (only.length && !only.some((name) => ["files-model", "files-motion"].includes(name))) return
 	if (!existsSync(BLOB)) {
-		console.error("水無ひより（https://booth.pm/ja/items/6120660）がないため、モデルの画像を撮影しませんでした。")
+		console.error("茜犬（https://booth.pm/ja/items/8861598）がないため、モデルの画像を撮影しませんでした。")
 		return
 	}
-	const name = "水無ひより"
-	const { hash } = await up("Henge_MizunashiHiyori_20240922.zip", readFileSync(BLOB))
+	const name = "茜犬"
+	const { hash } = await up("akane_ver1.0.zip", readFileSync(BLOB))
 	const { id } = await call("/releases", {
-		product: { name, shop: "HENGE", url: "https://booth.pm/ja/items/6120660" },
-		label: "20240922",
+		product: { name, shop: "山野重工赤山派閥独立支部", url: "https://booth.pm/ja/items/8861598" },
+		label: "ver1.0",
 		version: "1.0.0",
 		avatars: [],
 		files: [{ hash, kind: "unity" }],

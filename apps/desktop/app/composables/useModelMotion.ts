@@ -1,4 +1,4 @@
-import type { ListedMotion } from "~/composables/useMotions"
+import type { ListedMotion, MotionSource } from "~/composables/useMotions"
 import { adjust, frameOf, type Actor, type BoundClip, type Edits } from "~/utils/clip"
 import { follow, rigOf, type Rig } from "~/utils/humanoid"
 import { restPose } from "~/utils/matrix"
@@ -24,15 +24,14 @@ export function shownParts({ actors }: Figure, edits?: Edits): boolean[] {
 	return (edits ? adjust(frame, actors, edits) : frame).shown
 }
 
-export function useModelMotion(paint: () => void) {
-	const { motions, recordingOf } = useMotions()
+export function useModelMotion(paint: () => void, { listed, recordingOf }: MotionSource = useMotions()) {
 	const { tryRead } = useNotice()
 	const clips = shallowRef<BoundClip[]>([])
 	const posable = ref(false)
 	const motion = ref<string | null>(null)
 	const clip = ref<number | null>(null)
 	const playing = ref(false)
-	const chosenMotion = computed(() => motions.value.find(({ id }) => id === motion.value))
+	const chosenMotion = computed(() => listed.value.find(({ id }) => id === motion.value))
 	const chosenClip = computed(() => (clip.value === null ? undefined : clips.value[clip.value]))
 	const movingMotion = computed(() => !!chosenMotion.value && !chosenMotion.value.arm && !chosenMotion.value.still)
 	const movingClip = computed(() => (chosenClip.value?.length ?? 0) > STILL)
@@ -107,6 +106,9 @@ export function useModelMotion(paint: () => void) {
 		applyClip()
 		paint()
 		playing.value = moving.value && !calm.matches
+	})
+	watch(moving, (on) => {
+		if (!on) playing.value = false
 	})
 	watch(playing, (on) => {
 		cancelAnimationFrame(frame)

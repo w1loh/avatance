@@ -29,7 +29,7 @@ export function readMotions(file: string, data: Uint8Array): LoadedMotion[] {
 	const found = read(data)
 	if (!found.length) throw new Error("動きが入っていません。")
 	return found.map(([take, performance]) => ({
-		label: found.length > 1 && take ? `${name}（${take}）` : name,
+		label: found.length > 1 && take ? take : name,
 		still: performance.length <= 0.1,
 		recording: record(performance),
 	}))

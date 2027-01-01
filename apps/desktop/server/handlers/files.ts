@@ -9,6 +9,7 @@ import { UserError } from "../lib/errors"
 import { copyOut, decodeText, safeName } from "../lib/extract"
 import {
 	assetPackage,
+	controllerMotions,
 	lookTexture,
 	modelFile,
 	modelLook,
@@ -77,6 +78,7 @@ export default (route: Route) => {
 	})
 	route("get", "/files/:hash/model/look", (event) => modelLook(...modelQuery(event)))
 	route("get", "/files/:hash/prefab", (event) => prefabLook(...modelQuery(event)))
+	route("get", "/files/:hash/controller", (event) => controllerMotions(...modelQuery(event)))
 	route("get", "/model/looks/:look/:index", async (event) => {
 		const file = lookTexture(
 			z.uuid().parse(getRouterParam(event, "look")),

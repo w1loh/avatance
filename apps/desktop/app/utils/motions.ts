@@ -10,6 +10,7 @@ export interface Motion {
 	label: string
 	arm?: Arm
 	still?: boolean
+	pack?: "kaykit"
 }
 
 export const MOTIONS: Motion[] = [
@@ -18,6 +19,7 @@ export const MOTIONS: Motion[] = [
 	{ id: "waist", label: "腰に手を当てる", arm: { upper: [0.7, -0.75, -0.2], lower: [-0.75, -0.5, 0.35] } },
 	{ id: "cheer", label: "両手を上げる", arm: { upper: [0.45, 1, 0], lower: [0.15, 1, 0.05] } },
 	{ id: "idle", label: "待機" },
+	{ id: "wave", label: "手を振る", pack: "kaykit" },
 	{ id: "talk", label: "会話" },
 	{ id: "fold", label: "腕を組む" },
 	{ id: "walk", label: "歩行" },
@@ -27,6 +29,7 @@ export const MOTIONS: Motion[] = [
 	{ id: "sit", label: "椅子に座る" },
 	{ id: "chat", label: "座って会話" },
 	{ id: "crouch", label: "しゃがむ" },
+	{ id: "lie", label: "寝転ぶ", pack: "kaykit" },
 ]
 
 export function arrange<T extends { id: string }>(motions: T[], order: string[]): T[] {

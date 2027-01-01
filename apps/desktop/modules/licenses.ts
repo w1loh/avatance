@@ -104,6 +104,24 @@ export default defineNuxtModule({
 					["Universal Animation Library 2", "https://quaternius.com/packs/universalanimationlibrary2.html"],
 				] as const)
 					add({ name, version: "Standard", license: "CC0-1.0", url }, own("universal-animation-library"))
+				add(
+					{
+						name: "KayKit Character Animations",
+						version: "1.1",
+						license: "CC0-1.0",
+						url: "https://kaylousberg.itch.io/kaykit-character-animations",
+					},
+					own("kaykit"),
+				)
+				add(
+					{
+						name: "茜犬-Akane-",
+						version: "1.0",
+						license: "CC0-1.0",
+						url: "https://booth.pm/ja/items/8861598",
+					},
+					own("akane"),
+				)
 
 				for (const dir of dirs) {
 					const pkg = readJson(join(dir, "package.json"))

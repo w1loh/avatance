@@ -273,6 +273,14 @@ export const IMAGE_TYPES: Record<string, string> = {
 export const extensionOf = (path: string) => /\.([^./\\]+)$/.exec(path)?.[1]!.toLowerCase() ?? ""
 export const MODEL = /\.fbx$/i
 export const PREFAB = /\.prefab$/i
+export const CLIP = /\.anim$/i
+export const CONTROLLER = /\.controller$/i
+
+export interface ControllerMotions {
+	clips: { state: string; path: string }[]
+	others: number
+	missing: number
+}
 
 export interface FittingPrefab {
 	releaseId: string | null

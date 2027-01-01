@@ -1,7 +1,8 @@
 import { viewer, type Projection, type View, type Viewer, type ViewMode } from "~/utils/viewer"
 import type { Figure } from "./useModelMotion"
+import type { MotionSource } from "./useMotions"
 
-export function useModelStage() {
+export function useModelStage(source?: MotionSource) {
 	const mode = ref<ViewMode>("color")
 	const projection = ref<Projection>("iso")
 	const camera = shallowRef({ yaw: 0, pitch: 0 })
@@ -10,7 +11,7 @@ export function useModelStage() {
 	let view: Viewer | undefined
 	let frame = 0
 	const orbit = useOrbit(() => (count.value ? view : undefined), paint)
-	const motion = useModelMotion(paint)
+	const motion = useModelMotion(paint, source)
 
 	function paint() {
 		frame ||= requestAnimationFrame(() => {

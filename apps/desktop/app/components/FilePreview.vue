@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MODEL, PREFAB } from "~~/shared/types"
+import { CLIP, CONTROLLER, MODEL, PREFAB } from "~~/shared/types"
 import type { FileNode } from "~/composables/useFileTree"
 
 const props = defineProps<{ node: FileNode }>()
@@ -41,7 +41,14 @@ const model = computed(
 		!props.node.nested &&
 		(MODEL.test(props.node.name) || (props.node.pack !== null && PREFAB.test(props.node.name))),
 )
-const previewable = computed(() => (!!image.value && !broken.value) || text.value !== null || model.value)
+const motion = computed(
+	() =>
+		!props.node.nested &&
+		(CLIP.test(props.node.name) || (props.node.pack !== null && CONTROLLER.test(props.node.name))),
+)
+const previewable = computed(
+	() => (!!image.value && !broken.value) || text.value !== null || model.value || motion.value,
+)
 const isDoc = computed(() => props.node.pack === null && props.node.file.inspection.docs.includes(props.node.path))
 
 onMounted(async () => {
@@ -93,6 +100,7 @@ onMounted(async () => {
 		/>
 		<pre v-else-if="text !== null">{{ text }}</pre>
 		<ModelPreview v-else-if="model" :node="node" />
+		<MotionPreview v-else-if="motion" :node="node" />
 		<div v-else class="blank">
 			<UIcon :name="node.icon" /><span v-if="!isExpandable(node)">プレビュー非対応</span>
 		</div>

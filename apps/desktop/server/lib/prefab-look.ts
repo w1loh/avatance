@@ -1,4 +1,4 @@
-import { MODEL, PREFAB, type ModelClip, type PrefabLook, type PrefabUse } from "../../shared/types"
+import { CLIP, MODEL, PREFAB, type ModelClip, type PrefabLook, type PrefabUse } from "../../shared/types"
 import { parseClip } from "./clips"
 import { UserError } from "./errors"
 import { MATERIAL, MATERIAL_SIZE, withTextures } from "./looks"
@@ -11,14 +11,13 @@ const MAX_MODELS = 32
 const PREFAB_SIZE = 64 * 1024 * 1024
 export const NESTED_SIZE = 16 * 1024 * 1024
 export const META_SIZE = 4 * 1024 * 1024
-const CLIP = /\.anim$/i
 const CLIP_SIZE = 4 * 1024 * 1024
 const MAX_CLIP_KEYS = 1_000_000
 export const LIST = /\.asset$/i
 export const LIST_SIZE = 1024 * 1024
 const SOURCE_TOTAL = 128 * 1024 * 1024
 
-async function readPathnames(each: Parts): Promise<Map<string, string>> {
+export async function readPathnames(each: Parts): Promise<Map<string, string>> {
 	const pathnames = new Map<string, string>()
 	await each(async (guid, part, body) => {
 		if (part === "pathname") pathnames.set(guid, firstLine(await readText(body)))

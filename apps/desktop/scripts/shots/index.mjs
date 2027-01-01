@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url"
 import { gzipSync } from "node:zlib"
 import { pack } from "tar-stream"
 import { ZipFile } from "yazl"
+import akane from "./akane.mjs"
 import { browser, sleep } from "./browser.mjs"
 import { showCredits, worldCredits } from "./credits.mjs"
-import hiyori from "./hiyori.mjs"
 import { vn3Pdf } from "./license.mjs"
 import { assets, guidOf } from "./model.mjs"
 import { makeProjects } from "./projects.mjs"
@@ -738,15 +738,15 @@ try {
 	})
 	await call("/motions/layout", { hide: "spread" })
 	await b.sleep(2500)
-	await b.tab("姿勢と動き")
-	await b.sleep(400)
+	await b.tab("モーションプレビュー")
+	await b.sleep(2500)
 	await crop("motions", ".prefs", { pad: 18 })
 	await crop("app-version", ".app-name", { pad: 10, py: 6, rings: [".app-version"] })
 	await b.click("About", "button.justify-between")
 	await b.sleep(2500)
 	await shot("about")
 
-	await hiyori({ b, call, up, crop, press, only })
+	await akane({ b, call, up, crop, press, only })
 	await seller({ b, O, root, dataDir, call, up, mk, shot, crop, save, draw, size, maskFolder })
 
 	if (!dry) {

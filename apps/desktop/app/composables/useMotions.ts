@@ -1,11 +1,16 @@
 import type { PackedRecording } from "~~/shared/types"
 import { arrange, MOTIONS, type Motion } from "~/utils/motions"
-import { loadRecording, unpack, type Recording } from "~/utils/recording"
+import { loadKayKit, loadRecording, unpack, type Recording } from "~/utils/recording"
 import type { MotionMessage, PackedMotion } from "~/workers/motion"
 
 export interface ListedMotion extends Motion {
 	own: boolean
 	hidden: boolean
+}
+
+export interface MotionSource {
+	listed: Readonly<Ref<ListedMotion[]>>
+	recordingOf: (motion: ListedMotion) => Promise<Recording>
 }
 
 const MAX_SIZE = 256 * 1024 * 1024
@@ -20,7 +25,8 @@ const listed = computed<ListedMotion[]>(() => {
 })
 const motions = computed(() => listed.value.filter(({ hidden }) => !hidden))
 
-function read(file: File): Promise<PackedMotion[]> {
+function convert(file: File): Promise<PackedMotion[]> {
+	if (file.size > MAX_SIZE) return Promise.reject(new ApiError("ファイルが大きすぎます。"))
 	const worker = new Worker(new URL("../workers/motion.ts", import.meta.url), { type: "module" })
 	const { promise, resolve, reject } = Promise.withResolvers<PackedMotion[]>()
 	worker.onerror = () => reject(new ApiError("ファイルを読み取れませんでした。"))
@@ -30,13 +36,11 @@ function read(file: File): Promise<PackedMotion[]> {
 	return promise.finally(() => worker.terminate())
 }
 
-async function load(file: File): Promise<string[]> {
-	if (file.size > MAX_SIZE) throw new ApiError("ファイルが大きすぎます。")
-	return (await api<{ ids: string[] }>("POST", "/motions", { motions: await read(file) })).ids
-}
+const save = async (motions: PackedMotion[]) => (await api<{ ids: string[] }>("POST", "/motions", { motions })).ids
+const load = async (file: File) => save(await convert(file))
 
-function recordingOf({ id, own }: ListedMotion): Promise<Recording> {
-	if (!own) return loadRecording()
+function recordingOf({ id, own, pack }: ListedMotion): Promise<Recording> {
+	if (!own) return pack === "kaykit" ? loadKayKit(id) : loadRecording()
 	let found = recordings.get(id)
 	if (!found) {
 		found = api<PackedRecording>("GET", `/motions/${id}`).then((packed) => unpack(id, packed))
@@ -65,6 +69,8 @@ async function removeMotion({ id, label }: ListedMotion) {
 export const useMotions = () => ({
 	listed,
 	motions,
+	convert,
+	save,
 	load,
 	recordingOf,
 	arrangeMotions,
