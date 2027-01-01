@@ -1,6 +1,6 @@
 import type { SyncedParameter } from "../../shared/types"
 import { scalar } from "../../shared/unity-clip"
-import { REFERENCE } from "./unity-yaml"
+import { REFERENCE } from "../../shared/unity-yaml"
 
 const DEFAULT_BITS = 8
 const MAX_BITS = 32

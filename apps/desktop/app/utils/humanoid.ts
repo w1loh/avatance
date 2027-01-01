@@ -1,5 +1,5 @@
-import type { FbxBone } from "./fbx"
 import type { Vec } from "./matrix"
+import type { Bone } from "./model-file"
 
 export const SIDES = ["L", "R"] as const
 export type Side = (typeof SIDES)[number]
@@ -56,29 +56,33 @@ function roleOf(name: string, upLeg: boolean): Role | undefined {
 }
 
 export interface Rig {
-	bones: FbxBone[]
+	bones: Bone[]
 	roles: (Role | undefined)[]
 	joints: Map<Role, Vec>
 	left: Vec
 }
 
-function rolesOf(bones: FbxBone[]) {
+function rolesOf(bones: Bone[]) {
 	const upLeg = bones.some(({ name }) => /up_?leg/i.test(name))
 	return bones.map(({ name }) => roleOf(name, upLeg))
 }
 
-export const follow = ({ joints, left }: Rig, bones: FbxBone[]): Rig => ({ bones, roles: rolesOf(bones), joints, left })
+export const follow = ({ joints, left }: Rig, bones: Bone[]): Rig => ({ bones, roles: rolesOf(bones), joints, left })
 
-export function rigOf(bones: FbxBone[]): Rig | null {
+export function rigOf(bones: Bone[]): Rig | null {
 	const roles = rolesOf(bones)
 	const groups = new Map<number, Map<Role, Vec>>()
-	const groupOf: number[] = []
-	bones.forEach(({ parent, position }, i) => {
-		groupOf[i] = parent <= 0 ? i : groupOf[parent]!
+	const topOf = (bone: number) => {
+		let at = bone
+		for (let steps = 0; bones[at]!.parent > 0 && steps < bones.length; steps++) at = bones[at]!.parent
+		return at
+	}
+	bones.forEach(({ position }, i) => {
 		const role = roles[i]
 		if (!role) return
-		const group = groups.get(groupOf[i]!) ?? new Map<Role, Vec>()
-		groups.set(groupOf[i]!, group)
+		const top = topOf(i)
+		const group = groups.get(top) ?? new Map<Role, Vec>()
+		groups.set(top, group)
 		if (!group.has(role)) group.set(role, position)
 	})
 	const joints = [...groups.values()].sort((a, b) => b.size - a.size)[0]

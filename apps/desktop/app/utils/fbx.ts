@@ -1,31 +1,8 @@
 import { parseBinary, parseText, type FBXNode } from "fbx-parser"
-import { readShapes, readSkin, type Shape, type Skin } from "./deform"
+import { readShapes, readSkin } from "./deform"
 import { child, key, nameOf, values } from "./fbx-node"
 import { chain, identity, multiply, rotation, scaling, transform, translation, type Mat, type Vec } from "./matrix"
-
-export interface FbxMesh {
-	geometry: FBXNode
-	matrix: Mat
-	path: string[]
-	materials: string[]
-	order: number[]
-	node: number
-	skin: Skin | null
-	shapes: Shape[]
-}
-
-export interface FbxBone {
-	name: string
-	parent: number
-	position: Vec
-}
-
-export interface Fbx {
-	meshes: FbxMesh[]
-	bones: FbxBone[]
-	collapsed: boolean
-	unit: number
-}
+import type { FileBone, ModelFile, MeshSurface } from "./model-file"
 
 function properties(node: FBXNode) {
 	const map = new Map<string, number[]>()
@@ -153,13 +130,14 @@ export function openScene(data: Uint8Array) {
 }
 
 export const bonesOf = ({ order, seats, models, parentOf }: ReturnType<typeof openScene>, world: (id: string) => Mat) =>
-	order.map((id): FbxBone => ({
+	order.map((id): FileBone => ({
 		name: nameOf(models.get(id)!, "Model"),
 		parent: seats.get(parentOf(id) ?? "") ?? -1,
 		position: transform(world(id), 0, 0, 0),
+		world: world(id),
 	}))
 
-export function openFbx(data: Uint8Array): Fbx {
+export function openFbx(data: Uint8Array): ModelFile {
 	const scene = openScene(data)
 	const { models, geometries, settings, up, seats, parentOf, linked, slots } = scene
 	const world = scene.worlds()
@@ -173,26 +151,48 @@ export function openFbx(data: Uint8Array): Fbx {
 	return {
 		meshes: [...geometries].map(([id, geometry]) => {
 			const owner = parentOf(id)
+			const surface = surfaceOf(geometry)
 			return {
-				geometry,
+				surface,
 				matrix: owner === undefined ? up : multiply(world(owner), geometric(models.get(owner)!)),
 				path: pathOf(owner),
 				node: seats.get(owner ?? "") ?? -1,
 				skin: readSkin(id, linked, (bone) => seats.get(bone)),
 				shapes: readShapes(id, linked),
 				materials: (owner !== undefined && slots.get(owner)) || [""],
-				order: [...new Set(assignments(geometry))],
+				order: [...new Set(Array.from(surface.slots))],
 			}
 		}),
 		bones: bonesOf(scene, world),
 		collapsed: [...models.keys()].filter((id) => parentOf(id) === undefined).length === 1,
+		named: false,
 		unit: unit > 0 ? unit : 1,
 	}
 }
 
-export function assignments(geometry: FBXNode): number[] {
+function uvReader(geometry: FBXNode) {
+	const layer = child(geometry, "LayerElementUV")
+	const uvs = values(child(layer, "UV"))
+	const indices = values(child(layer, "UVIndex"))
+	const byCorner = String(child(layer, "MappingInformationType")?.props[0]) === "ByPolygonVertex"
+	const indexed = String(child(layer, "ReferenceInformationType")?.props[0]) === "IndexToDirect"
+	return (vertex: number, corner: number): [number, number] => {
+		const slot = byCorner ? corner : vertex
+		const u = indexed ? (indices[slot] ?? 0) : slot
+		return [uvs[u * 2] ?? 0, uvs[u * 2 + 1] ?? 0]
+	}
+}
+
+function assignments(geometry: FBXNode): number[] {
 	const layer = child(geometry, "LayerElementMaterial")
 	const assigned = values(child(layer, "Materials"))
 	const same = String(child(layer, "MappingInformationType")?.props[0] ?? "AllSame") === "AllSame"
 	return same ? [assigned[0] ?? 0] : assigned
 }
+
+const surfaceOf = (geometry: FBXNode): MeshSurface => ({
+	points: values(child(geometry, "Vertices")),
+	corners: values(child(geometry, "PolygonVertexIndex")),
+	slots: assignments(geometry),
+	uvOf: uvReader(geometry),
+})

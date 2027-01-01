@@ -344,3 +344,15 @@ export function addAvatars(db: DatabaseSync): void {
 		else if (fresh.length) update.run(JSON.stringify([...same.aliases, ...fresh]), same.id)
 	}
 }
+
+export function addSceneAvatars(db: DatabaseSync): void {
+	db.exec(`
+CREATE TABLE project_avatars (
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, key TEXT NOT NULL,
+  name TEXT NOT NULL, scene TEXT NOT NULL, active INTEGER NOT NULL, position INTEGER NOT NULL,
+  saved INTEGER NOT NULL, picture TEXT, pictured INTEGER,
+  PRIMARY KEY (project_id, key)
+) STRICT;
+`)
+	syncRevisionTriggers(db)
+}

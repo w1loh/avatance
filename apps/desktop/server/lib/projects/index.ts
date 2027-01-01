@@ -265,6 +265,7 @@ export class Projects {
 			packages: saved?.scan.packages.filter((p) => !known.has(p.name)) ?? [],
 			unknown: saved?.scan.unknown ?? [],
 			placed: saved?.scan.placed ?? [],
+			avatars: this.avatars.stored(id),
 			shared: saved?.scan.shared ?? 0,
 			error: this.errors.get(id) ?? null,
 			scanning: this.jobs.has(id),
@@ -357,7 +358,12 @@ export class Projects {
 		await this.find(id)
 		if (this.jobs.has(id)) return
 		this.errors.delete(id)
-		await this.run(id, (place, progress) => this.scanner.scan(place, progress)).catch((error) => {
+		await this.run(id, async (place, progress) => {
+			await this.scanner.scan(place, progress)
+			if ((await kindOf(place.path)) === "world") return
+			progress.stage("シーンのアバターを確認", 100, 100, 1)
+			await this.avatars.list(id).catch(() => {})
+		}).catch((error) => {
 			this.errors.set(id, error instanceof UserError ? error.message : "照合に失敗しました。")
 			if (!(error instanceof UserError)) throw error
 		})

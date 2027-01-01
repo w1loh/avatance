@@ -8,6 +8,7 @@ import {
 	CONTROLLER,
 	type ControllerMotions,
 	IMPORTABLE,
+	MESH,
 	MODEL,
 	PREFAB,
 	type ModelLook,
@@ -136,7 +137,7 @@ export async function modelFile(
 	path: string,
 	source: string | undefined,
 ): Promise<{ dir: string; target: string }> {
-	if (![MODEL, CLIP].some((kind) => kind.test(path || file.name))) throw new UserError(UNVIEWABLE)
+	if (![MODEL, MESH, CLIP].some((kind) => kind.test(path || file.name))) throw new UserError(UNVIEWABLE)
 	if (source === undefined)
 		return inTempDir(lib, async (dir) => {
 			const blob = lib.store.blobPath(file.hash)

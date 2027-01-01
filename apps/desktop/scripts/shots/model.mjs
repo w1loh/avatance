@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { unityId } from "../../app/utils/prefab.ts"
+import { unityId } from "../../app/utils/unity-id.ts"
 import { fbx, mesh } from "./fbx.mjs"
 
 export const guidOf = (text) => createHash("md5").update(text).digest("hex")

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ProjectAvatar } from "~~/shared/types"
 
-const props = defineProps<{ projectId: string; name: string }>()
+const props = defineProps<{ projectId: string; name: string; chosen?: string }>()
 const emit = defineEmits<{ close: [] }>()
 const { tryRead } = useNotice()
 const avatars = shallowRef<ProjectAvatar[] | null>(null)
@@ -26,7 +26,7 @@ onMounted(async () => {
 	const found = await tryRead(() => api<ProjectAvatar[]>("GET", `/projects/${props.projectId}/avatars`))
 	if (!found.ok) return emit("close")
 	avatars.value = found.value
-	key.value = found.value[0]?.key ?? ""
+	key.value = (found.value.find((a) => a.key === props.chosen) ?? found.value[0])?.key ?? ""
 })
 </script>
 

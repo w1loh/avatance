@@ -9,18 +9,21 @@ const ROWS: [RankedStat, string][] = [
 	["slots", "マテリアルスロット"],
 ]
 const TIP =
-	"prefab と FBX から数えた目安です。非表示の部品も VRChat の計算に含まれるため、合計に加えています。最適化ツールによる削減や、Unity での変更は反映しません。「〜」は、読み取れない部品があるため実際の値が大きくなる可能性を示します。判定は項目ごとの基準で、アバター全体のランクではありません。"
+	"prefab とモデルから数えた目安です。非表示の部品も VRChat の計算に含まれるため、合計に加えています。最適化ツールによる削減など、アップロード時の変更は反映しません。判定は項目ごとの基準で、アバター全体のランクではありません。読み取れない部品がある場合は、数の後ろに「〜」を付け、判定を表示しません。"
 const SYNC_TIP =
 	"VRChat の Expression Parameters と Modular Avatar のパラメーター設定から数えた目安です。「〜」は、VRCFury や Modular Avatar のメニューなど、アップロード時に増える設定があることを示します。"
 const totals = computed(() => totalStats(props.sources))
-const count = (value: number, open: boolean) => `${value.toLocaleString("ja-JP")}${open ? "〜" : ""}`
+const count = (value: number, open: unknown) => `${value.toLocaleString("ja-JP")}${open ? "〜" : ""}`
+const ranks = (key: RankedStat) => {
+	const { missing, [key]: value } = totals.value
+	return missing ? { pc: "—", mobile: "—" } : { pc: rankOf(key, "pc", value), mobile: rankOf(key, "mobile", value) }
+}
 const rows = computed(() =>
 	ROWS.map(([key, label]) => ({
 		key,
 		label,
 		value: count(totals.value[key], totals.value.missing),
-		pc: rankOf(key, "pc", totals.value[key]),
-		mobile: rankOf(key, "mobile", totals.value[key]),
+		...ranks(key),
 	})),
 )
 const over = computed(() => totals.value.bits > SYNC_LIMIT)
@@ -28,6 +31,9 @@ const over = computed(() => totals.value.bits > SYNC_LIMIT)
 
 <template>
 	<div class="stats">
+		<p v-if="totals.missing" class="problem" role="status">
+			{{ totals.missing }}個の部品を読み取れないため、表示と数に含めていません。実際の値は大きくなります。
+		</p>
 		<table>
 			<thead>
 				<tr>

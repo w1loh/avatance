@@ -28,7 +28,7 @@ const ICONS: [RegExp, string][] = [
 	[/\.(png|jpe?g|tga|psd|clip|webp|gif|bmp|exr|hdr|tiff?)$/i, "i-lucide-file-image"],
 	[/\.(cs|dll|asmdef|asmref|shader|hlsl|cginc)$/i, "i-lucide-file-code"],
 	[/\.(anim|controller)$/i, "i-lucide-person-standing"],
-	[/\.(fbx|blend\d?|obj|prefab|vrm|unity)$/i, "i-lucide-file-box"],
+	[/\.(fbx|omochi|blend\d?|obj|prefab|vrm|unity)$/i, "i-lucide-file-box"],
 ]
 const iconOf = (name: string) => ICONS.find(([pattern]) => pattern.test(name))?.[1] ?? "i-lucide-file"
 

@@ -1,6 +1,6 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { afterEach, beforeEach, expect, it } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { readModelStats } from "../app/utils/mesh"
 import { readPrefabScene } from "../app/utils/prefab"
 import { rankOf, totalStats, type ModelStats } from "../app/utils/stats"
@@ -8,7 +8,7 @@ import { Library } from "../server/lib/library"
 import { declarationOf, mergeParameters, readExpressionParameters } from "../server/lib/parameters"
 import { ProjectAvatars } from "../server/lib/projects/avatars"
 import { prefabLook } from "../server/lib/unity-assets"
-import { fbx, figure, guidOf, stream, tempDir, unityPackage } from "./fixtures"
+import { dataUrl, fbx, figure, guidOf, stream, tempDir, unityPackage, webp } from "./fixtures"
 
 let dir: string
 let lib: Library
@@ -78,14 +78,14 @@ it("合計では、同じ名前のパラメーターを1つに数える", () => 
 			{ name: "B", own, bits: 8 },
 		],
 		dynamic: false,
-		missing: own,
+		missing: own ? 2 : 0,
 	})
 	expect(
 		totalStats([
 			{ id: "a", stats: stats(true), shown: [false, true] },
 			{ id: "b", stats: stats(true) },
 		]),
-	).toEqual({ triangles: 60, visible: 40, skinned: 4, basic: 2, slots: 12, bits: 17, missing: true, dynamic: false })
+	).toEqual({ triangles: 60, visible: 40, skinned: 4, basic: 2, slots: 12, bits: 17, missing: 4, dynamic: false })
 	expect(
 		totalStats([
 			{ id: "a", stats: stats(false) },
@@ -218,10 +218,21 @@ ${instance(800, MODEL).replace("{fileID: 0}", "{fileID: 900}")}`),
 	write("Assets/Loop.unity", yaml(instance(5, loop[0])))
 	const avatars = new ProjectAvatars(lib, async (id) => ({ id, path: project }))
 	const found = await avatars.list("p")
-	expect(found).toEqual([
+	expect(found).toMatchObject([
 		{ key: "Assets/Main.unity#700", name: "本番", scene: "Assets/Main.unity", active: true },
 		{ key: "Assets/Main.unity#600", name: "予備", scene: "Assets/Main.unity", active: false },
 	])
+	const [main, spare] = found
+	await avatars.setPicture("p", main!.key, main!.saved, dataUrl(webp("a")))
+	await avatars.setPicture("p", spare!.key, spare!.saved - 1, dataUrl(webp("b")))
+	const kept = await avatars.list("p")
+	expect(kept.map((a) => [!!a.picture, a.fresh])).toEqual([
+		[true, true],
+		[true, false],
+	])
+	await avatars.setPicture("p", spare!.key, spare!.saved, dataUrl(webp("c")))
+	expect(existsSync(lib.thumbnails.path(kept[1]!.picture!))).toBe(false)
+	await expect(avatars.setPicture("p", "none", 0, dataUrl(webp("d")))).rejects.toThrow("見つかりません")
 	const look = await avatars.look("p", found[0]!.key)
 	expect(look.models.map((m) => m.path)).toEqual([MODEL])
 	expect(readPrefabScene(look, [fbx()]).stats[0]).toMatchObject({ copies: 2 })
@@ -231,4 +242,8 @@ ${instance(800, MODEL).replace("{fileID: 0}", "{fileID: 900}")}`),
 	await expect(avatars.model("p", "Assets/secret.txt")).rejects.toThrow("見つかりません")
 	await expect(avatars.model("p", "../outside.fbx")).rejects.toThrow("見つかりません")
 	await expect(avatars.look("p", "Assets/Main.unity#1")).rejects.toThrow("見つかりません")
+	rmSync(join(project, "Assets/Main.unity"))
+	rmSync(join(project, "Assets/Main.unity.meta"))
+	expect(await avatars.list("p")).toEqual([])
+	await vi.waitFor(() => expect(existsSync(lib.thumbnails.path(kept[0]!.picture!))).toBe(false))
 })

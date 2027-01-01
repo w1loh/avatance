@@ -1,8 +1,6 @@
-import type { FBXNode } from "fbx-parser"
 import { strongest, type Shape } from "./deform"
-import { assignments, openFbx, type FbxBone, type FbxMesh } from "./fbx"
-import { child, values } from "./fbx-node"
-import { transform, type Mat, type Vec } from "./matrix"
+import { direction, identity, transform, type Mat, type Vec } from "./matrix"
+import { openModel, type Bone, type FileMesh } from "./model-file"
 import { statOf, type MeshStat } from "./stats"
 
 export interface Part {
@@ -31,7 +29,7 @@ export interface Model {
 	triangles: Uint32Array
 	meshes: MeshSpan[]
 	parts: Part[]
-	bones: FbxBone[]
+	bones: Bone[]
 	min: Vec
 	max: Vec
 }
@@ -44,7 +42,7 @@ export interface Builder {
 	triangles: number[]
 	meshes: MeshSpan[]
 	parts: { name: string; mesh: number; points: number[]; uvs: number[] }[]
-	bones: FbxBone[]
+	bones: Bone[]
 }
 
 export const newBuilder = (): Builder => ({
@@ -58,7 +56,7 @@ export const newBuilder = (): Builder => ({
 	bones: [],
 })
 
-export function addBones(out: Builder, bones: FbxBone[], size = 1): number {
+export function addBones(out: Builder, bones: Bone[], size = 1): number {
 	if (!out.bones.length) out.bones.push({ name: "", parent: -1, position: [0, 0, 0] })
 	const base = out.bones.length
 	for (const { name, parent, position } of bones.slice(0, MAX_BONES - base))
@@ -70,58 +68,68 @@ export function addBones(out: Builder, bones: FbxBone[], size = 1): number {
 	return base
 }
 
-function uvReader(geometry: FBXNode) {
-	const layer = child(geometry, "LayerElementUV")
-	const uvs = values(child(layer, "UV"))
-	const indices = values(child(layer, "UVIndex"))
-	const byCorner = String(child(layer, "MappingInformationType")?.props[0]) === "ByPolygonVertex"
-	const indexed = String(child(layer, "ReferenceInformationType")?.props[0]) === "IndexToDirect"
-	return (vertex: number, corner: number): [number, number] => {
-		const slot = byCorner ? corner : vertex
-		const u = indexed ? (indices[slot] ?? 0) : slot
-		return [uvs[u * 2] ?? 0, uvs[u * 2 + 1] ?? 0]
+const materialReader = (slots: ArrayLike<number>, names: string[]) => (polygon: number) =>
+	names[(slots.length === 1 ? slots[0] : slots[polygon]) ?? 0] ?? names[0]!
+
+function blend(held: [number, number][], moves: Mat[]): Mat {
+	const out = new Float64Array(16)
+	for (const [joint, weight] of held) {
+		const move = moves[joint] ?? identity()
+		for (let i = 0; i < 16; i++) out[i] = out[i]! + move[i]! * weight
 	}
+	return out
 }
 
-function materialReader(geometry: FBXNode, names: string[]) {
-	const assigned = assignments(geometry)
-	return (polygon: number) => names[(assigned.length === 1 ? assigned[0] : assigned[polygon]) ?? 0] ?? names[0]!
-}
-
-function addPoints(out: Builder, { geometry, matrix, node, skin }: FbxMesh, bones: number, size: number): number {
-	const vertices = values(child(geometry, "Vertices"))
+function addPoints(
+	out: Builder,
+	{ surface, matrix, node, skin }: FileMesh,
+	bones: number,
+	size: number,
+	moves: Mat[] | null,
+) {
+	const blends: Mat[] = []
+	const vertices = surface.points
 	const count = Math.floor(vertices.length / 3)
 	const seat = (joint: number) => (joint >= 0 && joint + bones < out.bones.length ? joint + bones : 0)
 	const own: [number, number][] = [[node, 1]]
 	for (let i = 0; i < count; i++) {
 		const place = transform(matrix, vertices[i * 3]!, vertices[i * 3 + 1]!, vertices[i * 3 + 2]!)
-		out.positions.push(place[0] * size, place[1] * size, place[2] * size)
 		const joints = skin?.joints[i]
 		const held = joints ? strongest(joints, skin!.weights[i]!) : own
+		const scaled = place.map((v) => v * size) as Vec
+		if (moves) blends[i] = blend(held, moves)
+		out.positions.push(...(moves ? transform(blends[i]!, ...scaled) : scaled))
 		const amounts = [0, 1, 2, 3].map((k) => Math.round((held[k]?.[1] ?? 0) * 255))
 		amounts[0]! += 255 - amounts.reduce((sum, amount) => sum + amount, 0)
 		for (let k = 0; k < 4; k++) out.joints.push(seat(held[k]?.[0] ?? -1))
 		out.weights.push(...amounts)
 	}
-	return count
+	return { count, blends }
 }
 
-const placeShape = ({ name, points, deltas }: Shape, matrix: Mat, base: number, size: number): Shape => {
-	const [ox, oy, oz] = transform(matrix, 0, 0, 0)
+const placeShape = ({ name, points, deltas }: Shape, matrix: Mat, base: number, size: number, blends: Mat[]): Shape => {
 	const moved = new Float32Array(deltas.length)
 	for (let i = 0; i + 2 < deltas.length; i += 3) {
-		const [x, y, z] = transform(matrix, deltas[i]!, deltas[i + 1]!, deltas[i + 2]!)
-		moved.set([(x - ox) * size, (y - oy) * size, (z - oz) * size], i)
+		const delta = direction(matrix, deltas[i]!, deltas[i + 1]!, deltas[i + 2]!).map((v) => v * size) as Vec
+		const blended = blends[points[i / 3]!]
+		moved.set(blended ? direction(blended, ...delta) : delta, i)
 	}
 	return { name, points: points.map((p) => p + base), deltas: moved }
 }
 
-export function addMesh(out: Builder, mesh: FbxMesh, names: string[], bones: number, size = 1) {
-	const { geometry, matrix } = mesh
+export function addMesh(
+	out: Builder,
+	mesh: FileMesh,
+	names: string[],
+	bones: number,
+	size = 1,
+	moves: Mat[] | null = null,
+) {
+	const { surface, matrix } = mesh
 	const base = out.positions.length / 3
 	const lines = out.lines.length
 	const triangles = out.triangles.length
-	const count = addPoints(out, mesh, bones, size)
+	const { count, blends } = addPoints(out, mesh, bones, size, moves)
 	const target: Target = {
 		out,
 		base,
@@ -129,10 +137,10 @@ export function addMesh(out: Builder, mesh: FbxMesh, names: string[], bones: num
 		mesh: out.meshes.length,
 		parts: new Map(),
 		seen: new Set(),
-		uvOf: uvReader(geometry),
+		uvOf: surface.uvOf,
 	}
-	const materialOf = materialReader(geometry, names)
-	const polygons = values(child(geometry, "PolygonVertexIndex"))
+	const materialOf = materialReader(surface.slots, names)
+	const polygons = surface.corners
 	let face: number[] = []
 	let corners: number[] = []
 	let broken = false
@@ -154,7 +162,7 @@ export function addMesh(out: Builder, mesh: FbxMesh, names: string[], bones: num
 		points: [base, count],
 		lines: [lines, out.lines.length - lines],
 		triangles: [triangles, out.triangles.length - triangles],
-		shapes: mesh.shapes.map((shape) => placeShape(shape, matrix, base, size)),
+		shapes: mesh.shapes.map((shape) => placeShape(shape, matrix, base, size, blends)),
 	})
 }
 
@@ -239,9 +247,9 @@ export const buffersOf = (model: Model) => [
 
 export function readModelStats(data: Uint8Array): { model: Model; stats: MeshStat[] } {
 	const out = newBuilder()
-	const fbx = openFbx(data)
-	const bones = addBones(out, fbx.bones)
-	const stats = fbx.meshes.map((mesh) => {
+	const file = openModel(data)
+	const bones = addBones(out, file.bones)
+	const stats = file.meshes.map((mesh) => {
 		addMesh(out, mesh, mesh.materials, bones)
 		return statOf(mesh, trianglesOf(out))
 	})

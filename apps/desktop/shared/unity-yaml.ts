@@ -1,7 +1,9 @@
 const MASK = (1n << 63n) - 1n
 export const REFERENCE = String.raw`\{fileID: (-?\d{1,20})(?:,\s+guid: ([0-9a-f]{32}))?[^{}]{0,200}\}`
 
-export const toId = (value: string) => BigInt(value) & MASK
+export const TRANSFORMS = new Set(["4", "224"])
+
+export const toId = (value: string | bigint) => BigInt(value) & MASK
 export const mixIds = (a: bigint, b: bigint) => (a ^ b) & MASK
 
 export interface Reference {

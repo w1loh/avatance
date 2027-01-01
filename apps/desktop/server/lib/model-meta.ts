@@ -1,7 +1,7 @@
 import { scalar } from "../../shared/unity-clip"
-import { toId } from "./unity-yaml"
+import { toId } from "../../shared/unity-yaml"
 
-const NAMED = new Set(["1", "23", "43", "137"])
+const NAMED = new Set(["1", "4", "23", "33", "43", "137"])
 
 export interface ModelMeta {
 	scale: number

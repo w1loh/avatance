@@ -74,6 +74,12 @@ export default (route: Route) => {
 	})
 	const pathQuery = (event: H3Event) => z.string().min(1).max(4096).parse(getQuery(event).path)
 	route("get", "/projects/:id/avatars", (event) => useApp().projects.avatars.list(param(event)))
+	route("post", "/projects/:id/avatars/picture", async (event) => {
+		const { key, saved, image } = z
+			.object({ key: z.string().min(1).max(4096), saved: z.number().int(), image: z.string() })
+			.parse(await readJson(event))
+		await useApp().projects.avatars.setPicture(param(event), key, saved, image)
+	})
 	route("get", "/projects/:id/prefab", (event) => useApp().projects.avatars.look(param(event), pathQuery(event)))
 	route("get", "/projects/:id/model", async (event) =>
 		sendModel(event, await useApp().projects.avatars.model(param(event), pathQuery(event))),

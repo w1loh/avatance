@@ -1,6 +1,6 @@
-import type { FbxBone } from "../fbx"
 import { rigOf, SIDES, type Role } from "../humanoid"
 import type { Mat, Vec } from "../matrix"
+import type { Bone } from "../model-file"
 import { legOf } from "../pose"
 import { inverse, rotate, times, turnOf, unit, type Quat } from "../quaternion"
 import { UNIT, type Recording } from "../recording"
@@ -13,7 +13,7 @@ export interface Performance {
 }
 
 export interface Skeleton {
-	bones: FbxBone[]
+	bones: Bone[]
 	rest: (bone: number) => Mat
 	length: number
 	at: (time: number) => (bone: number) => Mat
@@ -33,7 +33,7 @@ const minus = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const placeOf = (m: Mat): Vec => [m[12]!, m[13]!, m[14]!]
 
 export function perform({ bones, rest, length, at }: Skeleton): Performance {
-	const above: FbxBone = { name: "", parent: -1, position: [0, 0, 0] }
+	const above: Bone = { name: "", parent: -1, position: [0, 0, 0] }
 	const rig = rigOf([above, ...bones.map((bone) => ({ ...bone, parent: bone.parent + 1 }))])
 	if (!rig) throw new Error("人型の骨が見つかりません。")
 	const { joints, left } = rig

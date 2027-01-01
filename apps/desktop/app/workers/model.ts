@@ -81,7 +81,7 @@ async function showModel(address: Address, path: string) {
 	send({ type: "parsing" })
 	const { model, stats: meshes } = readModelStats(data)
 	const names = [...new Set(model.parts.map((p) => p.name))]
-	sendModel(model, { meshes, synced: [], dynamic: false, missing: false })
+	sendModel(model, { meshes, synced: [], dynamic: false, missing: 0 })
 	const look = await pending
 	if (names.length && look?.id) await sendLooks(look.id, [...matchLooks(names, look.materials)])
 }
@@ -97,9 +97,9 @@ async function showPrefab(address: Address, path: string) {
 			),
 		)
 	send({ type: "parsing" })
-	const { model, looks, actors, clips, stats: meshes } = readPrefabScene(look, files)
+	const { model, looks, actors, clips, stats: meshes, unread } = readPrefabScene(look, files)
 	const { synced, dynamic, missing } = look
-	sendModel(model, { meshes, synced, dynamic, missing: missing > 0 }, actors, clips)
+	sendModel(model, { meshes, synced, dynamic, missing: missing + unread }, actors, clips)
 	if (looks.length) await sendLooks(look.id, looks)
 }
 

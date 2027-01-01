@@ -116,6 +116,7 @@ export interface ProjectDetail {
 	packages: { name: string; displayName: string; version: string; author?: string; url?: string }[]
 	unknown: { name: string; files: number }[]
 	placed: { folder: string; files: number }[]
+	avatars: ProjectAvatar[]
 	shared: number
 	error: string | null
 	scanning: boolean
@@ -125,6 +126,9 @@ export interface ProjectAvatar {
 	name: string
 	scene: string
 	active: boolean
+	saved: number
+	picture: string | null
+	fresh: boolean
 }
 export interface CreditProduct {
 	productId: string
@@ -271,7 +275,8 @@ export const IMAGE_TYPES: Record<string, string> = {
 	bmp: "image/bmp",
 }
 export const extensionOf = (path: string) => /\.([^./\\]+)$/.exec(path)?.[1]!.toLowerCase() ?? ""
-export const MODEL = /\.fbx$/i
+export const MODEL = /\.(fbx|omochi)$/i
+export const MESH = /\.(asset|mesh)$/i
 export const PREFAB = /\.prefab$/i
 export const CLIP = /\.anim$/i
 export const CONTROLLER = /\.controller$/i
@@ -310,7 +315,28 @@ export interface ModelLook {
 	materials: LookMaterial[]
 }
 
+export type MoveKey = `${"p" | "r" | "s"}${"x" | "y" | "z"}` | "rw"
+export type Move = Partial<Record<MoveKey, number>>
+
+export interface PrefabJoint {
+	name: string
+	parent: number | null
+	link: string | null
+	move: Move
+}
+
+export interface MeshSwap {
+	model: number | null
+	mesh: string
+}
+
 export interface PrefabUse {
+	key: string
+	bones: number[]
+	node: number | null
+	base: number | null
+	moves: Record<string, Move>
+	swaps: Record<string, MeshSwap>
 	mesh: string | null
 	path: string[]
 	off: number[]
@@ -356,6 +382,7 @@ export interface PrefabLook {
 	missing: number
 	materials: LookMaterial[]
 	models: PrefabModel[]
+	joints: PrefabJoint[]
 	clips: ModelClip[]
 }
 
