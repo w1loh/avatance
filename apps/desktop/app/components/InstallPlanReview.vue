@@ -50,10 +50,6 @@ const changes = computed(() => [
 		<dt>追加</dt>
 		<dd>{{ counts.add }}件{{ counts.add ? `（${formatSize(plan.size)}）` : "" }}</dd>
 	</dl>
-	<p v-if="plan.hasScripts" class="banner">
-		プログラムを含む素材です。Unity
-		でプロジェクトを開くと、プログラムが動作します。信頼可能な販売者のもののみ導入してください。
-	</p>
 	<p v-if="counts.conflict" class="problem">
 		同じ場所に別の素材があるため、導入は不可能です。「衝突」のファイルを Unity で移動または削除してください。
 	</p>

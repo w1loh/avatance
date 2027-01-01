@@ -1,7 +1,8 @@
-import { viewer, type Projection, type Viewer, type ViewMode } from "~/utils/viewer"
+import { viewer, type Projection, type View, type Viewer, type ViewMode } from "~/utils/viewer"
 import type { Figure } from "./useModelMotion"
+import type { MotionSource } from "./useMotions"
 
-export function useModelStage() {
+export function useModelStage(source?: MotionSource) {
 	const mode = ref<ViewMode>("color")
 	const projection = ref<Projection>("iso")
 	const camera = shallowRef({ yaw: 0, pitch: 0 })
@@ -10,7 +11,7 @@ export function useModelStage() {
 	let view: Viewer | undefined
 	let frame = 0
 	const orbit = useOrbit(() => (count.value ? view : undefined), paint)
-	const motion = useModelMotion(paint)
+	const motion = useModelMotion(paint, source)
 
 	function paint() {
 		frame ||= requestAnimationFrame(() => {
@@ -31,12 +32,12 @@ export function useModelStage() {
 		view.setInk([r! / 255, g! / 255, b! / 255])
 		paint()
 	}
-	function add(figure: Omit<Figure, "layer">, leads: boolean, closeness?: number): Figure {
+	function add(figure: Omit<Figure, "layer">, leads: boolean, from?: View): Figure {
 		view ??= viewer(canvas!)
 		const added: Figure = { ...figure, layer: view.add(figure.model) }
 		motion.add(added, leads)
 		if (!count.value++) {
-			view.focus(added.layer, closeness)
+			view.focus(added.layer, from)
 			orbit.remember()
 		}
 		ink()

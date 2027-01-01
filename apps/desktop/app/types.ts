@@ -1,4 +1,13 @@
-import type { IndexSource, MigrationSource, Package, Product, ProjectUse, Release, SourceFile } from "~~/shared/types"
+import type {
+	IndexSource,
+	MigrationSource,
+	Package,
+	Product,
+	ProjectUse,
+	Release,
+	ReleaseNote,
+	SourceFile,
+} from "~~/shared/types"
 
 export type View =
 	| "all"
@@ -12,7 +21,7 @@ export type View =
 	| "seller"
 	| "about"
 	| "settings"
-export type SettingsTab = "general" | "alcom" | "link" | "labels" | "avatars" | "other"
+export type SettingsTab = "general" | "alcom" | "link" | "labels" | "avatars" | "motions" | "other"
 export type PanelTab = "detail" | "versions"
 
 export interface ProductDetail {
@@ -49,6 +58,10 @@ export interface ReleaseRow {
 	inspection: SourceFile["inspection"]
 	kind: "unity" | "archive"
 	entries: string[]
+}
+export interface ChangeEntry extends ReleaseNote {
+	newer: boolean
+	badge: string
 }
 export type Outcome<T> = { ok: true; value: T } | { ok: false; value?: undefined }
 export type Tone = "ok" | "warn" | "info" | "muted"

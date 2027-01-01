@@ -421,7 +421,9 @@ it("姿勢と動きを人型に反映し、足を床にそろえる", () => {
 	expect(steps[11]![0]).toBeGreaterThan(30)
 	expect(steps[0]![1]).toBeGreaterThan(0)
 	expect(steps[11]![1]).toBeLessThan(0)
-	expect([...recording.takes.keys()].sort()).toEqual(MOTIONS.flatMap(({ id, arm }) => (arm ? [] : [id])).sort())
+	expect([...recording.takes.keys()].sort()).toEqual(
+		MOTIONS.flatMap(({ id, arm, pack }) => (arm || pack ? [] : [id])).sort(),
+	)
 	for (const [id, take] of recording.takes) {
 		const samples = Array.from({ length: 24 }, (_, i) => posed(id, (take.length * i) / 24))
 		expect(samples.every(({ values }) => values.every(Number.isFinite))).toBe(true)

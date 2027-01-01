@@ -1,10 +1,12 @@
+import type { PackedRecording } from "../../shared/types"
 import type { Role } from "./humanoid"
 import { fromQuaternion, type Mat, type Vec } from "./matrix"
+import { once } from "./once"
 
 interface Source {
 	roles: string[]
 	limbs: Record<string, number[]>
-	clips: Record<string, { length: number; frames: number; data: string }>
+	clips: Record<string, Pick<PackedRecording, "length" | "frames" | "data">>
 }
 
 export interface Take {
@@ -25,6 +27,7 @@ export interface Snapshot {
 }
 
 export const UNIT = 8192
+const CHUNK = 8192
 
 function takeOf({ length, frames, data }: Source["clips"][string]): Take {
 	const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
@@ -37,18 +40,23 @@ export const readRecording = ({ roles, limbs, clips }: Source): Recording => ({
 	takes: new Map(Object.entries(clips).map(([id, clip]) => [id, takeOf(clip)])),
 })
 
-let loaded: Promise<Recording> | undefined
+export const unpack = (id: string, { roles, limbs, ...clip }: PackedRecording): Recording =>
+	readRecording({ roles, limbs, clips: { [id]: clip } })
 
-export function loadRecording(): Promise<Recording> {
-	loaded ??= import("../assets/motions.json").then(
-		(file) => readRecording(file.default),
-		(error) => {
-			loaded = undefined
-			throw error
-		},
-	)
-	return loaded
+export function pack({ roles, limbs, takes }: Recording): PackedRecording {
+	const [{ length, frames, values }] = [...takes.values()] as [Take]
+	const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength)
+	let text = ""
+	for (let i = 0; i < bytes.length; i += CHUNK) text += String.fromCharCode(...bytes.subarray(i, i + CHUNK))
+	return { roles, limbs, length, frames, data: btoa(text) }
 }
+
+export const loadRecording = once(async () => readRecording((await import("../assets/motions.json")).default))
+const openKayKit = once(async () => {
+	const file: Record<string, PackedRecording> = (await import("../assets/kaykit.json")).default
+	return new Map(Object.entries(file).map(([id, packed]) => [id, unpack(id, packed)]))
+})
+export const loadKayKit = async (id: string) => (await openKayKit()).get(id)!
 
 export function snapshot({ roles }: Recording, { length, frames, values }: Take, time: number): Snapshot {
 	const at = ((time % length) / length) * (frames - 1)

@@ -7,6 +7,7 @@ import { pipeline } from "node:stream/promises"
 import { createGunzip, createGzip } from "node:zlib"
 import { extract, pack, type Header } from "tar-stream"
 import { UserError } from "./errors"
+import { PROGRAM_SIZE, readProgram, SOURCE_CODE, UNREAD, type Program } from "./programs"
 
 const MAX_TOTAL = 32 * 1024 ** 3
 const MAX_ENTRIES = 600_000
@@ -55,9 +56,12 @@ export interface UnityAsset {
 
 export type Part = "asset" | "asset.meta" | "pathname"
 
+export type PartHandler = (guid: string, part: Part, body: Readable, size: number) => Promise<void>
+export type Parts = (handle: PartHandler) => Promise<void>
+
 export async function eachPart(
 	source: Readable,
-	handle: (guid: string, part: Part, body: Readable, size: number) => Promise<void>,
+	handle: PartHandler,
 	onRead?: (size: number) => void,
 	budget = newBudget(),
 ): Promise<void> {
@@ -98,6 +102,11 @@ export async function eachPart(
 		throw new UserError("unitypackage の読み取りに失敗しました。破損の可能性があります。")
 	}
 }
+
+export const packageParts =
+	(read: () => Promise<Readable>): Parts =>
+	async (handle) =>
+		eachPart(await read(), handle)
 
 export async function readText(body: Readable, limit = MAX_PATHNAME): Promise<string> {
 	const chunks: Buffer[] = []
@@ -158,6 +167,14 @@ export async function scanPackage(
 	}
 }
 
+export async function readPathnames(each: Parts): Promise<Map<string, string>> {
+	const pathnames = new Map<string, string>()
+	await each(async (guid, part, body) => {
+		if (part === "pathname") pathnames.set(guid, firstLine(await readText(body)))
+	})
+	return pathnames
+}
+
 export const listPathnames = async (source: Readable, budget = newBudget()): Promise<string[]> =>
 	(await scanPackage(source, budget)).pathnames
 
@@ -198,14 +215,22 @@ export async function mergePackages(sources: PackageSource[], target: string): P
 	])
 }
 
-export async function indexAssets(
-	source: Readable,
-	onRead?: (size: number) => void,
-): Promise<{ guid: string; path: string; size: number; sha256: string }[]> {
-	const assets = new Map<string, { path?: string; size?: number; sha256?: string }>()
+interface IndexedAsset {
+	guid: string
+	path: string
+	size: number
+	sha256: string
+	program: Program | null
+}
+
+const programOf = (path: string, program: Program | null = null) =>
+	SOURCE_CODE.test(path) ? (program ?? UNREAD) : null
+
+export async function indexAssets(source: Readable, onRead?: (size: number) => void): Promise<IndexedAsset[]> {
+	const assets = new Map<string, Partial<IndexedAsset>>()
 	await eachPart(
 		source,
-		async (guid, part, body) => {
+		async (guid, part, body, length) => {
 			if (part === "asset.meta") return
 			const asset = assets.get(guid) ?? {}
 			assets.set(guid, asset)
@@ -214,17 +239,20 @@ export async function indexAssets(
 				return
 			}
 			const digest = createHash("sha256")
+			const kept: Buffer[] = []
 			let size = 0
 			for await (const chunk of body) {
 				digest.update(chunk as Buffer)
 				size += (chunk as Buffer).length
+				if (length <= PROGRAM_SIZE) kept.push(chunk as Buffer)
 			}
-			Object.assign(asset, { size, sha256: digest.digest("hex") })
+			const program = length <= PROGRAM_SIZE ? readProgram(Buffer.concat(kept)) : null
+			Object.assign(asset, { size, sha256: digest.digest("hex"), program })
 		},
 		onRead,
 	)
-	return [...assets].flatMap(([guid, { path, size, sha256 }]) =>
-		path && sha256 ? [{ guid, path, size: size!, sha256 }] : [],
+	return [...assets].flatMap(([guid, { path, size, sha256, program }]) =>
+		path && sha256 ? [{ guid, path, size: size!, sha256, program: programOf(path, program) }] : [],
 	)
 }
 

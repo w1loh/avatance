@@ -13,6 +13,8 @@ import {
 	addLicenses,
 	rereadLicenses,
 	addPlacement,
+	addMotions,
+	addPrograms,
 	addProjectAssets,
 	addProjectMarks,
 	addSets,
@@ -38,6 +40,8 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
 	addHidden,
 	addAvatars,
 	addCreditExtras,
+	addPrograms,
+	addMotions,
 ]
 const LATEST = BASE + MIGRATIONS.length
 

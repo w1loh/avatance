@@ -9,10 +9,12 @@ const ARROWS: Record<string, [number, number]> = {
 const TURN = 0.01
 const TURN_KEY = 0.15
 const PAN_KEY = 20
+const LEFT = 0
 
 export function useOrbit(viewer: () => Viewer | undefined, paint: () => void) {
 	let start: Viewer["camera"] | undefined
-	let drag: { x: number; y: number } | null = null
+	let drag: { x: number; y: number; pans: boolean } | null = null
+	const pointed = ref(false)
 
 	const copy = (camera: Viewer["camera"]) => ({ ...camera, target: [...camera.target] as typeof camera.target })
 	function remember() {
@@ -42,15 +44,16 @@ export function useOrbit(viewer: () => Viewer | undefined, paint: () => void) {
 	}
 
 	function down(event: PointerEvent) {
+		pointed.value = true
 		if (!viewer()) return
-		drag = { x: event.clientX, y: event.clientY }
+		drag = { x: event.clientX, y: event.clientY, pans: event.button !== LEFT }
 		;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
 	}
 	function move(event: PointerEvent) {
 		if (!drag) return
 		const [dx, dy] = [event.clientX - drag.x, event.clientY - drag.y]
-		drag = { x: event.clientX, y: event.clientY }
-		if (event.shiftKey) pan(dx, dy)
+		drag = { ...drag, x: event.clientX, y: event.clientY }
+		if (drag.pans || event.shiftKey) pan(dx, dy)
 		else turn(dx * TURN, dy * TURN)
 	}
 	function up() {
@@ -69,8 +72,12 @@ export function useOrbit(viewer: () => Viewer | undefined, paint: () => void) {
 		else if (arrow && event.shiftKey) pan(arrow[0] * PAN_KEY, arrow[1] * PAN_KEY)
 		else if (arrow) turn(arrow[0] * TURN_KEY, arrow[1] * TURN_KEY)
 		else return
+		pointed.value = false
 		event.preventDefault()
 	}
+	function blur() {
+		pointed.value = false
+	}
 
-	return { remember, look, reset, down, move, up, zoom, key }
+	return { pointed, remember, look, reset, down, move, up, zoom, key, blur }
 }

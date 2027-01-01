@@ -1206,7 +1206,12 @@
 		.badge {
 			margin-left: 8px;
 		}
+		.document {
+			max-width: 760px;
+			padding: 0 0 0 22px;
+		}
 	}
+
 	.avatar-entry .license {
 		flex: none;
 		max-width: 45%;
@@ -1240,6 +1245,7 @@
 			height: 28px;
 		}
 	}
+
 	.pref-items li {
 		display: flex;
 		align-items: center;
@@ -1654,7 +1660,7 @@
 	}
 	.model {
 		position: relative;
-		background: var(--chrome);
+		background: light-dark(#f0f0ef, #3d3d3d);
 		color: var(--text);
 		canvas {
 			display: block;
@@ -1665,7 +1671,10 @@
 			&:active {
 				cursor: grabbing;
 			}
-			&:focus-visible {
+			&.pointed {
+				outline: none;
+			}
+			&:focus-visible:not(.pointed) {
 				outline: 2px solid var(--text);
 				outline-offset: -2px;
 			}
@@ -1675,6 +1684,7 @@
 			top: 8px;
 			left: 8px;
 			display: flex;
+			align-items: center;
 			gap: 6px;
 			button:not([aria-pressed="true"]) {
 				background: var(--chrome);
@@ -1794,7 +1804,11 @@
 		}
 		.layers {
 			overflow-y: auto;
-			> li {
+			.stats {
+				padding: 8px 10px;
+				border-bottom: 1px solid var(--line);
+			}
+			> ul > li {
 				display: grid;
 				grid-template-columns: minmax(0, 1fr);
 				gap: 6px;
@@ -2120,20 +2134,6 @@
 		}
 		.fold-body {
 			padding: 4px 0 8px 22px;
-		}
-	}
-	.release-notes {
-		display: grid;
-		gap: 6px;
-		padding-left: 22px;
-		overflow-wrap: anywhere;
-		h4 {
-			margin-top: 4px;
-			font-weight: 600;
-		}
-		ul {
-			padding-left: 1.2em;
-			list-style: disc;
 		}
 	}
 	.file-name {

@@ -6,15 +6,18 @@ const { room, garments, leadId } = props.fitting
 </script>
 
 <template>
-	<ul class="layers" aria-label="着用中の商品">
-		<template v-if="room">
-			<FittingLayer
-				v-for="garment in garments"
-				:key="garment.productId"
-				:fitting="fitting"
-				:garment="garment"
-				:leads="garment.productId === leadId"
-			/>
-		</template>
-	</ul>
+	<div class="layers">
+		<FittingStats :fitting="fitting" />
+		<ul aria-label="着用中の商品">
+			<template v-if="room">
+				<FittingLayer
+					v-for="garment in garments"
+					:key="garment.productId"
+					:fitting="fitting"
+					:garment="garment"
+					:leads="garment.productId === leadId"
+				/>
+			</template>
+		</ul>
+	</div>
 </template>

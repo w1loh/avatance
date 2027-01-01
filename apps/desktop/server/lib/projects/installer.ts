@@ -9,7 +9,7 @@ import { digestOf } from "../hash"
 import type { Library } from "../library"
 import { backupFolder, place, planPlacement, type Placement } from "../placement"
 import type { ProgressLog } from "../progress"
-import { extractAssets, SCRIPT, type UnityAsset } from "../unitypackage"
+import { extractAssets, type UnityAsset } from "../unitypackage"
 import { readGuids, readPackages } from "./files"
 
 type Pick = { hash: string; entries: string[] | null }
@@ -222,7 +222,6 @@ export class Installer {
 					id: draft.id,
 					leftover,
 					size: items.reduce((n, i) => n + (i.kind === "add" ? i.size : 0), 0),
-					hasScripts: items.some((i) => i.kind !== "same" && SCRIPT.test(i.path)),
 					items: items
 						.filter((i) => i.kind !== "folder")
 						.map(({ path, kind }) => ({ path, kind }))

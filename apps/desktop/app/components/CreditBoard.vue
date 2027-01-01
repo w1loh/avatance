@@ -2,7 +2,7 @@
 import type { BoardLayout } from "~~/shared/board"
 import type { Figure } from "~/composables/useModelMotion"
 
-const CLOSENESS = 1.5
+const FRONT = { yaw: 0, pitch: 0.12, closeness: 1.5 }
 const props = defineProps<{ title: string; rows: CreditRow[] }>()
 const colors = useBoardColors()
 const stage = useModelStage()
@@ -33,7 +33,7 @@ async function refresh() {
 		if (mine !== turn) return
 		if (!figure) {
 			paint = newPainter(next, measure, mark)
-			figure = stage.add({ model: boardModel(next), actors: [], clips: [] }, false, CLOSENESS)
+			figure = stage.add({ model: boardModel(next), actors: [], clips: [] }, false, FRONT)
 		}
 		figure.layer.setLooks(boardLooks(next))
 		layout.value = next
@@ -88,11 +88,12 @@ defineExpose({
 .credit-board {
 	display: grid;
 	gap: 8px;
-	:deep(.model) {
-		height: 420px;
-		overflow: hidden;
-		border: 1px solid var(--line);
-		border-radius: 2px;
-	}
+}
+.credit-board > .model {
+	background: var(--chrome);
+	height: 420px;
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 2px;
 }
 </style>

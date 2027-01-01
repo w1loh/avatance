@@ -3,6 +3,7 @@ import { ZipReader } from "./archive"
 import { transaction } from "./db"
 import { UserError } from "./errors"
 import type { Library } from "./library"
+import type { Program } from "./programs"
 import type { ProgressLog } from "./progress"
 import type { Asset } from "./projects/judge"
 import { indexAssets } from "./unitypackage"
@@ -37,7 +38,7 @@ export class AssetIndex {
 		)
 		for (const { hash, name, inspection } of files) {
 			progress.log(name)
-			const rows: (Asset & { path: string })[] = []
+			const rows: (Asset & { path: string; program: Program | null })[] = []
 			const path = this.lib.store.blobPath(hash)
 			const read = (size: number) => progress.advance(size)
 			try {
@@ -60,7 +61,7 @@ export class AssetIndex {
 				progress.log(error.message)
 			}
 			transaction(this.lib.db, () => {
-				for (const row of rows)
+				for (const row of rows) {
 					this.lib.run(
 						"INSERT OR REPLACE INTO asset_index (hash, entry, guid, path, size, sha256) VALUES (?, ?, ?, ?, ?, ?)",
 						hash,
@@ -70,6 +71,14 @@ export class AssetIndex {
 						row.size,
 						row.sha256,
 					)
+					if (row.program)
+						this.lib.run(
+							"INSERT OR REPLACE INTO programs (sha256, auto, powers) VALUES (?, ?, ?)",
+							row.sha256,
+							JSON.stringify(row.program.auto),
+							JSON.stringify(row.program.powers),
+						)
+				}
 				this.lib.run("UPDATE source_files SET indexed = 1 WHERE hash = ?", hash)
 			})
 		}

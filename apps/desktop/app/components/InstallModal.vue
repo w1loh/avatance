@@ -119,6 +119,7 @@ onBeforeUnmount(() => {
 						duplicates === null ? "重複を確認しています。" : ""
 					}}
 				</p>
+				<p v-if="checking" class="note" role="status">必要なパッケージとプログラムを確認しています。</p>
 				<InstallCheckNotes :check="check" />
 				<p v-if="request.skipped?.length" class="note">
 					{{ request.skipped.join("、") }}は含めていません。Packages の商品は VCC・ALCOM で追加してください。

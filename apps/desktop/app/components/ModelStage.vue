@@ -8,9 +8,13 @@ const props = defineProps<{
 	problem?: string
 	progress?: number | null
 	notice?: string | null
+	bare?: boolean
 }>()
 const { ready, camera, mode, projection, orbit, motion } = props.stage
+const { pointed } = orbit
 const canvas = useTemplateRef("canvas")
+const HELP =
+	"ドラッグか矢印キーで回転、右ドラッグか Shift を押しながらの操作で移動、ホイールで拡大縮小、ダブルクリックか Home キーで元に戻します。"
 const PROJECTIONS = [
 	["iso", "平行投影"],
 	["persp", "透視投影"],
@@ -24,11 +28,15 @@ onMounted(() => props.stage.mount(canvas.value!))
 			ref="canvas"
 			:tabindex="ready ? 0 : -1"
 			role="img"
-			:aria-label="`${name} の形状。ドラッグか矢印キーで回転、Shift を押しながらで移動、ホイールで拡大縮小、ダブルクリックか Home キーで元に戻します`"
+			:aria-label="`${name} の形状。${HELP}`"
+			:class="{ pointed }"
 			@pointerdown="orbit.down"
 			@pointermove="orbit.move"
 			@pointerup="orbit.up"
 			@pointercancel="orbit.up"
+			@mousedown.middle.prevent
+			@contextmenu.prevent
+			@blur="orbit.blur"
 			@wheel.prevent="orbit.zoom"
 			@dblclick="orbit.reset"
 			@keydown="orbit.key"
@@ -58,13 +66,14 @@ onMounted(() => props.stage.mount(canvas.value!))
 				@click="mode = mode === 'wire' ? 'color' : 'wire'"
 				>ワイヤーフレーム</UButton
 			>
+			<HelpTip :text="HELP" />
 		</div>
 		<ViewGizmo v-if="ready" :angle="camera" @look="orbit.look" />
 		<div v-if="ready" class="foot">
 			<span v-if="problem || notice" class="loading" :role="problem ? 'alert' : 'status'">{{
 				problem || notice
 			}}</span>
-			<ModelMotion :motion="motion" />
+			<slot name="foot"><ModelMotion v-if="!bare" :motion="motion" /></slot>
 		</div>
 		<div v-else class="state" :role="problem ? 'alert' : 'status'">
 			<UProgress v-if="!problem" :model-value="progress ?? null" size="xs" :aria-label="label" />

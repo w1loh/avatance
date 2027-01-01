@@ -3,6 +3,7 @@ import { strongest, type Shape } from "./deform"
 import { assignments, openFbx, type FbxBone, type FbxMesh } from "./fbx"
 import { child, values } from "./fbx-node"
 import { transform, type Mat, type Vec } from "./matrix"
+import { statOf, type MeshStat } from "./stats"
 
 export interface Part {
 	name: string
@@ -157,6 +158,8 @@ export function addMesh(out: Builder, mesh: FbxMesh, names: string[], bones: num
 	})
 }
 
+export const trianglesOf = (out: Builder) => out.meshes.at(-1)!.triangles[1] / 3
+
 interface Target {
 	out: Builder
 	base: number
@@ -234,10 +237,15 @@ export const buffersOf = (model: Model) => [
 	...model.meshes.flatMap((mesh) => mesh.shapes.flatMap((shape) => [shape.points.buffer, shape.deltas.buffer])),
 ]
 
-export function readModel(data: Uint8Array): Model {
+export function readModelStats(data: Uint8Array): { model: Model; stats: MeshStat[] } {
 	const out = newBuilder()
 	const fbx = openFbx(data)
 	const bones = addBones(out, fbx.bones)
-	for (const mesh of fbx.meshes) addMesh(out, mesh, mesh.materials, bones)
-	return finish(out)
+	const stats = fbx.meshes.map((mesh) => {
+		addMesh(out, mesh, mesh.materials, bones)
+		return statOf(mesh, trianglesOf(out))
+	})
+	return { model: finish(out), stats }
 }
+
+export const readModel = (data: Uint8Array): Model => readModelStats(data).model

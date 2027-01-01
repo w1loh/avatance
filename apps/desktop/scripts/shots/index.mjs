@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url"
 import { gzipSync } from "node:zlib"
 import { pack } from "tar-stream"
 import { ZipFile } from "yazl"
+import akane from "./akane.mjs"
 import { browser, sleep } from "./browser.mjs"
 import { showCredits, worldCredits } from "./credits.mjs"
 import { vn3Pdf } from "./license.mjs"
@@ -410,17 +411,6 @@ try {
 	await b.sleep(700)
 	await shot("files")
 	await crop("files-doc", ".modal")
-	for (const name of [".unitypackage", "Assets", "セーラー服セット"]) {
-		await b.run(
-			`[...document.querySelectorAll('[role=treeitem][aria-expanded=false]')].find(e => e.textContent.trim().startsWith(${JSON.stringify(name)}) || e.textContent.includes(${JSON.stringify(name)}) && ${JSON.stringify(name)}.startsWith('.'))?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`,
-		)
-		await b.sleep(900)
-	}
-	await b.run(
-		`[...document.querySelectorAll('[role=treeitem]')].find(e => e.textContent.trim().startsWith('Model.fbx')).click()`,
-	)
-	await b.sleep(1500)
-	await crop("files-model", ".modal")
 	await closeModal()
 	await open("猫耳ヘッドホン")
 	await b.sleep(400)
@@ -739,11 +729,24 @@ try {
 	await b.tab("アバター辞書")
 	await b.sleep(400)
 	await crop("dictionary", ".prefs", { pad: 18, h: 420 })
+	await call("/motions", {
+		motions: ["手を振る", "お辞儀"].map((name) => ({
+			name,
+			still: false,
+			recording: { roles: ["hips"], limbs: {}, length: 1, frames: 2, data: "A".repeat(38) + "==" },
+		})),
+	})
+	await call("/motions/layout", { hide: "spread" })
+	await b.sleep(2500)
+	await b.tab("モーションプレビュー")
+	await b.sleep(2500)
+	await crop("motions", ".prefs", { pad: 18 })
 	await crop("app-version", ".app-name", { pad: 10, py: 6, rings: [".app-version"] })
 	await b.click("About", "button.justify-between")
 	await b.sleep(2500)
 	await shot("about")
 
+	await akane({ b, call, up, crop, press, only })
 	await seller({ b, O, root, dataDir, call, up, mk, shot, crop, save, draw, size, maskFolder })
 
 	if (!dry) {

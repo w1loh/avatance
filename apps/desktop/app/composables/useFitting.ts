@@ -1,12 +1,11 @@
 import type { Fitting, FittingItem, FittingPrefab } from "~~/shared/types"
 import { newEdits, type Edits } from "~/utils/clip"
+import { prefabRequest, samePrefab } from "~/utils/prefab-request"
 import type { ModelStage } from "./useModelStage"
 import type { Garment } from "./useOutfit"
 
 const MAX_WORN = 8
 
-const samePrefab = (a: FittingPrefab, b: FittingPrefab) =>
-	a.hash === b.hash && a.package === b.package && a.path === b.path
 const garmentOf = (item: FittingItem): Garment => ({ ...item, prefab: item.prefabs[0]!, edits: newEdits() })
 
 function renew(garment: Garment | undefined, item: FittingItem): Garment {
@@ -25,9 +24,9 @@ export function useFitting(stage: ModelStage) {
 	const leadId = computed(() => room.value?.avatar?.productId)
 	const worn = computed(() => new Set(garments.value.map((g) => g.productId)))
 
-	function show({ productId, prefab: { hash, package: pack, path }, edits }: Garment) {
+	function show({ productId, prefab, edits }: Garment) {
 		models.put(productId, {
-			request: { base: `/api/files/${hash}`, path, pack, prefab: true },
+			request: prefabRequest(prefab),
 			leads: productId === leadId.value,
 			edits,
 		})

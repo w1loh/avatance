@@ -9,6 +9,7 @@ import { UserError } from "../lib/errors"
 import { copyOut, decodeText, safeName } from "../lib/extract"
 import {
 	assetPackage,
+	controllerMotions,
 	lookTexture,
 	modelFile,
 	modelLook,
@@ -21,7 +22,6 @@ import {
 import type { Route } from "../utils/route"
 
 const MAX_VIEW = 64 * 1024 * 1024
-const MAX_MODEL = 256 * 1024 * 1024
 const TOO_LARGE = "ファイルが大きすぎます。"
 
 export default (route: Route) => {
@@ -70,11 +70,7 @@ export default (route: Route) => {
 		const { dir, target } = await modelFile(...modelQuery(event))
 		const clean = () => rm(dir, { recursive: true, force: true }).catch(() => {})
 		try {
-			const { size } = await stat(target)
-			if (size > MAX_MODEL) throw new UserError(TOO_LARGE)
-			const stream = createReadStream(target).on("close", () => void clean())
-			event.node.res.once("close", () => stream.destroy())
-			return sendSized(event, stream, size, "application/octet-stream")
+			return await sendModel(event, target, () => void clean())
 		} catch (error) {
 			await clean()
 			throw error
@@ -82,6 +78,7 @@ export default (route: Route) => {
 	})
 	route("get", "/files/:hash/model/look", (event) => modelLook(...modelQuery(event)))
 	route("get", "/files/:hash/prefab", (event) => prefabLook(...modelQuery(event)))
+	route("get", "/files/:hash/controller", (event) => controllerMotions(...modelQuery(event)))
 	route("get", "/model/looks/:look/:index", async (event) => {
 		const file = lookTexture(
 			z.uuid().parse(getRouterParam(event, "look")),

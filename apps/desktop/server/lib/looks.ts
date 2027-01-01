@@ -1,12 +1,11 @@
 import { join } from "node:path"
-import type { Readable } from "node:stream"
 import type { LookMaterial } from "../../shared/types"
-import { eachPart, firstLine, readText, writeBody } from "./unitypackage"
+import { firstLine, readText, writeBody, type Parts } from "./unitypackage"
 
 export const MATERIAL_SIZE = 1024 * 1024
 const MATERIAL_TOTAL = 64 * 1024 * 1024
 export const MATERIAL = /\.mat$/i
-const TEXTURE = /\.(png|jpe?g)$/i
+export const TEXTURE = /\.(png|jpe?g)$/i
 const MAX_TEXTURES = 64
 const MAX_TEXTURE = 64 * 1024 * 1024
 const TEXTURE_TOTAL = 512 * 1024 * 1024
@@ -31,13 +30,12 @@ export function parseMaterial(name: string, text: string): Omit<LookMaterial, "t
 	}
 }
 
-export type Read = () => Promise<Readable>
 type Textured = { materials: LookMaterial[]; textures: string[] }
 
 const materialName = (pathname: string) => pathname.replace(/^.*\//, "").replace(MATERIAL, "")
 
 export async function withTextures(
-	read: Read,
+	each: Parts,
 	dir: string,
 	pathnames: Map<string, string>,
 	bodies: [guid: string, text: string][],
@@ -50,7 +48,7 @@ export async function withTextures(
 	const textures: string[] = []
 	let written = 0
 	if (wanted.size)
-		await eachPart(await read(), async (guid, part, body, size) => {
+		await each(async (guid, part, body, size) => {
 			const index = wanted.get(guid)
 			if (part !== "asset" || index === undefined || written + size > TEXTURE_TOTAL) return
 			written += size
@@ -68,11 +66,11 @@ export async function withTextures(
 	}
 }
 
-export async function readMaterials(read: Read, dir: string): Promise<Textured> {
+export async function readMaterials(each: Parts, dir: string): Promise<Textured> {
 	const pathnames = new Map<string, string>()
 	const bodies = new Map<string, string>()
 	let kept = 0
-	await eachPart(await read(), async (guid, part, body, size) => {
+	await each(async (guid, part, body, size) => {
 		if (part === "pathname") pathnames.set(guid, firstLine(await readText(body)))
 		else if (part === "asset" && size <= MATERIAL_SIZE && kept + size <= MATERIAL_TOTAL) {
 			kept += size
@@ -80,5 +78,5 @@ export async function readMaterials(read: Read, dir: string): Promise<Textured> 
 		}
 	})
 	const materials = [...bodies].filter(([guid]) => MATERIAL.test(pathnames.get(guid) ?? ""))
-	return withTextures(read, dir, pathnames, materials)
+	return withTextures(each, dir, pathnames, materials)
 }

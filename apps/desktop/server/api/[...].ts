@@ -2,6 +2,7 @@ import files from "../handlers/files"
 import fitting from "../handlers/fitting"
 import indexes from "../handlers/indexes"
 import labels from "../handlers/labels"
+import motions from "../handlers/motions"
 import products from "../handlers/products"
 import projects from "../handlers/projects"
 import releases from "../handlers/releases"
@@ -15,7 +16,7 @@ const router = createRouter()
 const route: Route = (method, path, run) => {
 	router[method](path, handle(run))
 }
-for (const register of [system, files, projects, products, labels, sets, releases, indexes, seller, fitting])
+for (const register of [system, files, projects, products, labels, motions, sets, releases, indexes, seller, fitting])
 	register(route)
 router.use(
 	"/**",

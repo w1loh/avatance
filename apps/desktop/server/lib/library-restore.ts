@@ -33,8 +33,8 @@ function copy(db: DatabaseSync, table: string, where = "TRUE", fixed: Record<str
 }
 
 function keepSettings(db: DatabaseSync): void {
-	for (const table of ["settings", ...SELLER.toReversed()]) db.exec(`DELETE FROM main.${table}`)
-	for (const table of ["settings", ...SELLER]) copy(db, table)
+	for (const table of ["settings", "motions", ...SELLER.toReversed()]) db.exec(`DELETE FROM main.${table}`)
+	for (const table of ["settings", "motions", ...SELLER]) copy(db, table)
 }
 
 function keepIndexes(db: DatabaseSync): void {
