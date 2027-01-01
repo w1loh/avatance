@@ -634,10 +634,7 @@ it.each(["assets-only", "assets"] as const)(
 			projects.installer.plan(id, [{ packageId: source.packageId, version, hash, entry: "衣装.unitypackage" }])
 		await expect(ask("1.0.0")).rejects.toThrow("見つかりません")
 		const plan = await ask("2.0.0")
-		expect([kinds(plan), plan.hasScripts]).toEqual([
-			{ "Assets/S/a.cs": "old", "Assets/S/b.png": "same", "Assets/S/c.png": "add" },
-			true,
-		])
+		expect(kinds(plan)).toEqual({ "Assets/S/a.cs": "old", "Assets/S/b.png": "same", "Assets/S/c.png": "add" })
 		expect(await projects.installer.install(id, plan.id, "old")).toMatchObject({ added: 1, replaced: 1 })
 		expect(readFileSync(join(root, "Assets/S/a.cs"), "utf8")).toBe("2")
 		await projects.start(id)
@@ -789,16 +786,16 @@ it("導入前に、必要なパッケージの不足と導入済みのバリエ�
 	const id = projectId(root)
 	const refs = [first, second].map((p) => ({ releaseId: p.releases[0]!.id }))
 	const needs = [{ name: "jp.example.shader", label: "jp.example.shader", range: ">=1.7.0", version: null }]
-	expect(await projects.check(id, refs)).toEqual({ needs, variants: [] })
+	expect(await projects.check(id, refs)).toEqual({ needs, variants: [], programs: null })
 
 	for (const [path, body] of Object.entries(files("甲"))) write(`p/${path}`, body)
 	for (const path of Object.keys(files("甲")))
 		write(`p/${path}.meta`, `fileFormatVersion: 2\nguid: ${guidOf(path)}\n`)
 	write("p/Packages/vpm-manifest.json", JSON.stringify({ locked: { "jp.example.shader": { version: "1.7.0" } } }))
 	await projects.start(id)
-	expect(await projects.check(id, refs.slice(1))).toEqual({ needs: [], variants: ["甲用"] })
-	expect(await projects.check(id, refs.slice(0, 1))).toEqual({ needs: [], variants: [] })
-	expect(await projects.check(id, refs)).toEqual({ needs: [], variants: [] })
+	expect(await projects.check(id, refs.slice(1))).toEqual({ needs: [], variants: ["甲用"], programs: null })
+	expect(await projects.check(id, refs.slice(0, 1))).toEqual({ needs: [], variants: [], programs: null })
+	expect(await projects.check(id, refs)).toEqual({ needs: [], variants: [], programs: null })
 
 	const [release] = second.releases
 	const input = { releaseId: release!.id, hash: release!.files[0]!.hash, entry: "衣装.unitypackage" }

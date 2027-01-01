@@ -69,6 +69,25 @@ export interface PackageNeed {
 export interface InstallCheck {
 	needs: PackageNeed[]
 	variants: string[]
+	programs: ProgramReport | null
+}
+export const AUTO_KINDS = ["load", "import", "scene", "build"] as const
+export const POWER_KINDS = ["network", "process", "outside", "registry", "load", "hidden", "unread"] as const
+export type AutoKind = (typeof AUTO_KINDS)[number]
+export type PowerKind = (typeof POWER_KINDS)[number]
+export interface ProgramPaths {
+	count: number
+	paths: string[]
+	fresh: boolean
+}
+export interface ProgramFinding<T extends AutoKind | PowerKind> extends ProgramPaths {
+	kind: T
+}
+export interface ProgramReport {
+	total: number
+	auto: ProgramFinding<AutoKind>[]
+	powers: ProgramFinding<PowerKind>[]
+	opaque: ProgramPaths
 }
 export const hasUpdate = (item: Pick<ProjectItem, "newer" | "place" | "duplicate">) =>
 	!!item.newer && !(item.place === "assets" && item.duplicate)
@@ -100,6 +119,12 @@ export interface ProjectDetail {
 	shared: number
 	error: string | null
 	scanning: boolean
+}
+export interface ProjectAvatar {
+	key: string
+	name: string
+	scene: string
+	active: boolean
 }
 export interface CreditProduct {
 	productId: string
@@ -138,7 +163,6 @@ export interface InstallPlan {
 	items: InstallItem[]
 	leftover: string[]
 	size: number
-	hasScripts: boolean
 }
 export interface InstallResult {
 	added: number
@@ -284,6 +308,8 @@ export interface PrefabUse {
 	off: number[]
 	enabled: boolean
 	hidden: string[]
+	gone: boolean
+	goneParts: string[]
 	materials: Record<string, (number | null)[]>
 	weights: Record<string, (number | null)[]>
 }
@@ -309,8 +335,17 @@ export interface PrefabModel {
 	uses: PrefabUse[]
 }
 
+export interface SyncedParameter {
+	name: string
+	own: boolean
+	bits: number
+}
+
 export interface PrefabLook {
 	id: string
+	synced: SyncedParameter[]
+	dynamic: boolean
+	missing: number
 	materials: LookMaterial[]
 	models: PrefabModel[]
 	clips: ModelClip[]

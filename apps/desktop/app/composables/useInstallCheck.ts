@@ -1,18 +1,19 @@
 import type { Ref } from "vue"
 import type { InstallCheck } from "~~/shared/types"
-import type { InstallableRelease } from "~/utils/releases"
+import type { InstallableRelease, UnitySource } from "~/utils/releases"
 
-const NONE: InstallCheck = { needs: [], variants: [] }
+const NONE: InstallCheck = { needs: [], variants: [], programs: null }
 
 export function useInstallCheck(
 	project: Readonly<Ref<string>>,
-	chosen: Readonly<Ref<{ release: InstallableRelease }[]>>,
+	chosen: Readonly<Ref<{ release: InstallableRelease; source: UnitySource }[]>>,
 ) {
 	const { tryRead } = useNotice()
 	const check = shallowRef(NONE)
 	const checking = ref(false)
 	const releases = computed(() => [...new Set(chosen.value.map(({ release }) => release))])
-	const key = computed(() => [project.value, ...releases.value.map((r) => JSON.stringify(r.target))].join("\n"))
+	const sources = computed(() => chosen.value.map(({ source: { hash, entry } }) => ({ hash, entry })))
+	const key = computed(() => JSON.stringify([project.value, releases.value.map((r) => r.target), sources.value]))
 	let latest = 0
 	watch(key, async () => {
 		const id = ++latest
@@ -22,6 +23,7 @@ export function useInstallCheck(
 		const found = await tryRead(() =>
 			api<InstallCheck>("POST", `/projects/${project.value}/check`, {
 				items: releases.value.map((r) => r.target),
+				sources: sources.value,
 			}),
 		)
 		if (id !== latest) return

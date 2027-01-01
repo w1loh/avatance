@@ -21,6 +21,7 @@ import { LISTED } from "../library/rules"
 import { isDrivePath } from "../paths"
 import { isLocked } from "../placement"
 import { NO_PROGRESS, ProgressLog } from "../progress"
+import { ProjectAvatars } from "./avatars"
 import { readObject, readPackages } from "./files"
 import { Installer } from "./installer"
 import { ItemBuilder } from "./items"
@@ -28,6 +29,7 @@ import type { Scan } from "./judge"
 import { alcomProjects } from "./listed"
 import { Overview } from "./overview"
 import { precheck, type ReleaseRef } from "./precheck"
+import type { Entry } from "./programs"
 import { Remover } from "./remover"
 import { Scanner } from "./scanner"
 import { Watcher } from "./watcher"
@@ -87,6 +89,7 @@ export const projectId = (path: string) => sha256(projectKey(path)).slice(0, 16)
 export class Projects {
 	readonly installer: Installer
 	readonly remover: Remover
+	readonly avatars: ProjectAvatars
 	private readonly scanner: Scanner
 	private readonly builder: ItemBuilder
 	readonly overview: Overview
@@ -107,6 +110,7 @@ export class Projects {
 		this.overview = new Overview(lib, this.builder)
 		this.installer = new Installer(lib, this)
 		this.remover = new Remover(lib, this)
+		this.avatars = new ProjectAvatars(lib, (id) => this.find(id))
 	}
 
 	get busy(): boolean {
@@ -271,10 +275,10 @@ export class Projects {
 		return this.overview.of(id)?.all ?? []
 	}
 
-	async check(id: string, refs: ReleaseRef[]): Promise<InstallCheck> {
+	async check(id: string, refs: ReleaseRef[], entries: Entry[] = []): Promise<InstallCheck> {
 		const { path } = await this.find(id)
 		const installed = new Map((await readPackages(path)).map((p) => [p.name, p.version]))
-		return precheck({ lib: this.lib, builder: this.builder, items: this.used(id), installed }, refs)
+		return precheck({ lib: this.lib, builder: this.builder, items: this.used(id), installed }, refs, entries)
 	}
 
 	files(id: string, packageId: string): ProjectFile[] {

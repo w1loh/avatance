@@ -13,13 +13,20 @@ export interface Block {
 	type: string
 	id: bigint
 	body: string
+	stripped: boolean
 }
 
-export function* blocks(text: string): Generator<Block> {
+export function splitBlocks(text: string): Block[] {
 	const heads = [...text.matchAll(/^--- !u!(\d+) &(-?\d{1,20})( stripped)?/gm)]
-	for (const [i, head] of heads.entries())
-		if (!head[3]) yield { type: head[1]!, id: toId(head[2]!), body: text.slice(head.index, heads[i + 1]?.index) }
+	return heads.map((head, i) => ({
+		type: head[1]!,
+		id: toId(head[2]!),
+		stripped: !!head[3],
+		body: text.slice(head.index, heads[i + 1]?.index),
+	}))
 }
+
+export const blocks = (text: string) => splitBlocks(text).filter((block) => !block.stripped)
 
 const references = (text: string): Reference[] =>
 	[...text.matchAll(new RegExp(REFERENCE, "g"))].map(([, id, guid]) => ({ id: toId(id!), guid }))

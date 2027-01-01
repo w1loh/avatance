@@ -2,7 +2,8 @@ import type { PrefabLook, PrefabModel, PrefabUse } from "../../shared/types"
 import { bindClips, frameOf, type Actor, type BoundClip } from "./clip"
 import { openFbx, type Fbx, type FbxMesh } from "./fbx"
 import { matchLooks, type Look } from "./looks"
-import { addBones, addMesh, finish, newBuilder, type Model } from "./mesh"
+import { addBones, addMesh, finish, newBuilder, trianglesOf, type Model } from "./mesh"
+import { statOf, type MeshStat } from "./stats"
 import { xxhash64 } from "./xxhash"
 
 const ROOT = "//RootNode"
@@ -41,6 +42,7 @@ interface Casting {
 	mesh: FbxMesh
 	slots: (number | null)[]
 	actor: Actor
+	copies: number
 }
 
 function castOf(mesh: FbxMesh, use: PrefabUse, identity: Identity): Casting | null {
@@ -53,6 +55,7 @@ function castOf(mesh: FbxMesh, use: PrefabUse, identity: Identity): Casting | nu
 	return {
 		mesh,
 		slots: use.materials[id] ?? [],
+		copies: use.gone || [...objects, ...renderers].some((o) => use.goneParts.includes(o)) ? 0 : 1,
 		actor: {
 			path: use.mesh === null ? [...root, ...below] : root,
 			off: [...use.off, ...hidden],
@@ -66,6 +69,7 @@ function castOf(mesh: FbxMesh, use: PrefabUse, identity: Identity): Casting | nu
 const plain = (mesh: FbxMesh): Casting => ({
 	mesh,
 	slots: [],
+	copies: 1,
 	actor: {
 		path: ["", ...mesh.path],
 		off: [],
@@ -82,7 +86,8 @@ function castIn({ meshes, collapsed }: Fbx, { ids, uses }: PrefabModel): Casting
 	return meshes.flatMap((mesh, i) => {
 		const casts = uses.flatMap((use) => castOf(mesh, use, identities[i]!) ?? [])
 		const seen = casts.find(({ actor }) => actor.enabled && !actor.off.length)
-		return seen ?? casts[0] ?? []
+		const cast = seen ?? casts[0]
+		return cast ? { ...cast, copies: casts.reduce((n, c) => n + c.copies, 0) } : []
 	})
 }
 
@@ -91,6 +96,7 @@ export interface PrefabScene {
 	looks: [string, Look][]
 	actors: Actor[]
 	clips: BoundClip[]
+	stats: MeshStat[]
 }
 
 export function readPrefabScene(look: PrefabLook, files: Uint8Array[]): PrefabScene {
@@ -98,6 +104,7 @@ export function readPrefabScene(look: PrefabLook, files: Uint8Array[]): PrefabSc
 	const out = newBuilder()
 	const looks = new Map<string, Look>()
 	const actors: Actor[] = []
+	const stats: MeshStat[] = []
 	const guessed = new Map<string, number>()
 	const guess = (name: string) => {
 		const index = guessed.get(name) ?? materials.findIndex((m) => m === matchLooks([name], materials).get(name))
@@ -108,7 +115,7 @@ export function readPrefabScene(look: PrefabLook, files: Uint8Array[]): PrefabSc
 		const fbx = openFbx(files[i]!)
 		const size = fbx.unit * model.scale
 		const bones = addBones(out, fbx.bones, size)
-		for (const { mesh, slots, actor } of castIn(fbx, model)) {
+		for (const { mesh, slots, actor, copies } of castIn(fbx, model)) {
 			const names = mesh.materials.map((name, at) => {
 				const index = slots[mesh.order.indexOf(at)] ?? model.remap[name] ?? guess(name)
 				const found = materials[index]
@@ -118,6 +125,7 @@ export function readPrefabScene(look: PrefabLook, files: Uint8Array[]): PrefabSc
 			})
 			addMesh(out, mesh, names, bones, size)
 			actors.push(actor)
+			stats.push(statOf(mesh, trianglesOf(out), slots.length, copies))
 		}
 	})
 	if (!frameOf(actors).shown.some(Boolean))
@@ -127,5 +135,6 @@ export function readPrefabScene(look: PrefabLook, files: Uint8Array[]): PrefabSc
 		looks: [...looks],
 		actors,
 		clips: bindClips(look.clips, actors),
+		stats,
 	}
 }

@@ -31,10 +31,10 @@ export function useModelLoader(stage: ModelStage) {
 			problem.value = message
 			stop()
 		}
-		function place({ model, actors, clips }: Extract<ModelMessage, { type: "model" }>) {
+		function place({ model, stats, actors, clips }: Extract<ModelMessage, { type: "model" }>) {
 			if (!model.lines.length) return fail("表示できる形状がありません")
 			try {
-				figure.value = stage.add({ model, actors, clips, edits }, leads)
+				figure.value = stage.add({ model, stats, actors, clips, edits }, leads)
 				coloring.value = "色を読み込んでいます"
 				placed?.(figure.value)
 			} catch (error) {

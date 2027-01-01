@@ -16,4 +16,5 @@ defineProps<{ check: InstallCheck }>()
 			check.variants.join("」「")
 		}}」を導入済みです。共通のファイルを上書きすると、今回選択した内容に置き換わります。
 	</p>
+	<ProgramNotes v-if="check.programs" :report="check.programs" />
 </template>

@@ -5,6 +5,7 @@ import type { Model } from "~/utils/mesh"
 import { MOTIONS } from "~/utils/motions"
 import { poseAt, spread } from "~/utils/pose"
 import { loadRecording, type Recording } from "~/utils/recording"
+import type { ModelStats } from "~/utils/stats"
 import type { Layer } from "~/utils/viewer"
 
 const STILL = 0.1
@@ -15,6 +16,12 @@ export interface Figure {
 	actors: Actor[]
 	clips: BoundClip[]
 	edits?: Edits
+	stats?: ModelStats
+}
+
+export function shownParts({ actors }: Figure, edits?: Edits): boolean[] {
+	const frame = frameOf(actors)
+	return (edits ? adjust(frame, actors, edits) : frame).shown
 }
 
 export function useModelMotion(paint: () => void) {

@@ -1,4 +1,5 @@
 import { PackageId, Sha256 } from "@avatance/shared"
+import type { H3Event } from "h3"
 import { z } from "zod"
 import { CREDIT_EXTRA_LIMITS } from "../../shared/types"
 import { Id } from "../lib/ids"
@@ -71,6 +72,12 @@ export default (route: Route) => {
 		projects.start(param(event)).catch(logError)
 		return result
 	})
+	const pathQuery = (event: H3Event) => z.string().min(1).max(4096).parse(getQuery(event).path)
+	route("get", "/projects/:id/avatars", (event) => useApp().projects.avatars.list(param(event)))
+	route("get", "/projects/:id/prefab", (event) => useApp().projects.avatars.look(param(event), pathQuery(event)))
+	route("get", "/projects/:id/model", async (event) =>
+		sendModel(event, await useApp().projects.avatars.model(param(event), pathQuery(event))),
+	)
 	route("get", "/projects/:id/credits", async (event) => {
 		const { lib, projects } = useApp()
 		const id = param(event)
@@ -85,12 +92,15 @@ export default (route: Route) => {
 	route("post", "/projects/:id/watch", (event) => useApp().projects.watch(param(event)))
 	route("post", "/projects/:id/unity", (event) => useApp().projects.openUnity(param(event)))
 	route("get", "/projects/:id/state", async (event) => ({ state: await useApp().projects.state(param(event)) }))
-	route("post", "/projects/:id/check", async (event) =>
-		useApp().projects.check(
-			param(event),
-			z.object({ items: z.array(ReleaseRef).min(1).max(200) }).parse(await readJson(event)).items,
-		),
-	)
+	route("post", "/projects/:id/check", async (event) => {
+		const { items, sources } = z
+			.object({
+				items: z.array(ReleaseRef).min(1).max(200),
+				sources: z.array(Picked.pick({ hash: true, entry: true })).max(200),
+			})
+			.parse(await readJson(event))
+		return useApp().projects.check(param(event), items, sources)
+	})
 	route("post", "/projects/:id/plan", async (event) =>
 		useApp().projects.installer.plan(
 			param(event),

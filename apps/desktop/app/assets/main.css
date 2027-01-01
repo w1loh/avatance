@@ -1794,7 +1794,11 @@
 		}
 		.layers {
 			overflow-y: auto;
-			> li {
+			.stats {
+				padding: 8px 10px;
+				border-bottom: 1px solid var(--line);
+			}
+			> ul > li {
 				display: grid;
 				grid-template-columns: minmax(0, 1fr);
 				gap: 6px;

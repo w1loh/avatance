@@ -1,8 +1,9 @@
 import type { ModelLook, PrefabLook } from "../../shared/types"
 import type { Actor, BoundClip } from "../utils/clip"
 import { matchLooks, type Look } from "../utils/looks"
-import { buffersOf, readModel, type Model } from "../utils/mesh"
+import { buffersOf, readModelStats, type Model } from "../utils/mesh"
 import { readPrefabScene } from "../utils/prefab"
+import type { ModelStats } from "../utils/stats"
 
 export interface ModelRequest {
 	base: string
@@ -14,7 +15,7 @@ export interface ModelRequest {
 export type ModelMessage =
 	| { type: "progress"; loaded: number; total: number }
 	| { type: "parsing" }
-	| { type: "model"; model: Model; actors: Actor[]; clips: BoundClip[] }
+	| { type: "model"; model: Model; stats: ModelStats; actors: Actor[]; clips: BoundClip[] }
 	| { type: "looks"; looks: [string, Look][] }
 	| { type: "textures"; done: number; total: number }
 	| { type: "texture"; index: number; image: ImageBitmap }
@@ -52,8 +53,8 @@ async function download(url: string, progress?: (loaded: number, total: number) 
 	return data
 }
 
-const sendModel = (model: Model, actors: Actor[] = [], clips: BoundClip[] = []) =>
-	send({ type: "model", model, actors, clips }, buffersOf(model))
+const sendModel = (model: Model, stats: ModelStats, actors: Actor[] = [], clips: BoundClip[] = []) =>
+	send({ type: "model", model, stats, actors, clips }, buffersOf(model))
 
 async function sendLooks(id: string, looks: [string, Look][]) {
 	send({ type: "looks", looks })
@@ -84,9 +85,9 @@ async function showModel(address: Address, path: string) {
 		.catch(() => null)
 	const data = await download(address("model", path), (loaded, total) => send({ type: "progress", loaded, total }))
 	send({ type: "parsing" })
-	const model = readModel(data)
+	const { model, stats: meshes } = readModelStats(data)
 	const names = [...new Set(model.parts.map((p) => p.name))]
-	sendModel(model)
+	sendModel(model, { meshes, synced: [], dynamic: false, missing: false })
 	const look = await pending
 	if (names.length && look?.id) await sendLooks(look.id, [...matchLooks(names, look.materials)])
 }
@@ -102,8 +103,9 @@ async function showPrefab(address: Address, path: string) {
 			),
 		)
 	send({ type: "parsing" })
-	const { model, looks, actors, clips } = readPrefabScene(look, files)
-	sendModel(model, actors, clips)
+	const { model, looks, actors, clips, stats: meshes } = readPrefabScene(look, files)
+	const { synced, dynamic, missing } = look
+	sendModel(model, { meshes, synced, dynamic, missing: missing > 0 }, actors, clips)
 	if (looks.length) await sendLooks(look.id, looks)
 }
 

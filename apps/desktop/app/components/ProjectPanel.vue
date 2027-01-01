@@ -39,6 +39,7 @@ const unknown = computed(
 const blank = computed(() => ({ projectId: props.id }))
 const naming = ref(false)
 const crediting = ref(false)
+const inspecting = ref(false)
 const actions = useProjectActions()
 const { create } = useSets()
 const more = computed(() => [
@@ -129,6 +130,13 @@ async function openUnity() {
 							:disabled="blocked || detail?.project.running"
 							@click="openUnity"
 							>Unity で開く</UButton
+						></UTooltip
+					>
+					<UTooltip
+						v-if="detail && detail.project.kind !== 'world'"
+						text="保存済みのシーンのアバターを表示し、ポリゴン数や同期パラメーターを数えます。"
+						><UButton icon="i-lucide-gauge" :disabled="blocked" @click="inspecting = true"
+							>アバターの負荷</UButton
 						></UTooltip
 					>
 					<AssetsInstallButton variant="solid" :disabled="blocked" :request="blank" />
@@ -251,6 +259,12 @@ async function openUnity() {
 			@close="naming = false"
 		/>
 		<LazyCreditModal v-if="crediting" :project-id="id" @close="crediting = false" />
+		<LazyProjectAvatarModal
+			v-if="inspecting && detail"
+			:project-id="id"
+			:name="detail.project.name"
+			@close="inspecting = false"
+		/>
 	</section>
 </template>
 

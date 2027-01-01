@@ -1,7 +1,10 @@
+import { createReadStream } from "node:fs"
+import { stat } from "node:fs/promises"
 import type { Readable } from "node:stream"
 import { BoothId, Sha256 } from "@avatance/shared"
 import type { H3Event } from "h3"
 import { z } from "zod"
+import { UserError } from "../lib/errors"
 import { Id } from "../lib/ids"
 
 export type Route = (
@@ -26,4 +29,14 @@ export const sendSized = (event: H3Event, stream: Readable, size: number, type?:
 	if (type) setHeader(event, "content-type", type)
 	setHeader(event, "content-length", size)
 	return sendStream(event, stream)
+}
+
+const MAX_MODEL = 256 * 1024 * 1024
+
+export async function sendModel(event: H3Event, path: string, closed = () => {}) {
+	const { size } = await stat(path)
+	if (size > MAX_MODEL) throw new UserError("ファイルが大きすぎます。")
+	const stream = createReadStream(path).on("close", closed)
+	event.node.res.once("close", () => stream.destroy())
+	return sendSized(event, stream, size, "application/octet-stream")
 }
