@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { ProjectSummary } from "~~/shared/types"
 
+const SCANNING = "プロジェクトと起動状況を確認しています"
 const { installRequest } = useRequests()
 const { tryRead } = useNotice()
 const request = installRequest.value!
 const projects = shallowRef<ProjectSummary[]>([])
+const scanning = ref(true)
 const project = ref(request.projectId ?? "")
 const target = computed(() => projects.value.find((p) => p.id === project.value))
 const selection = useInstallSelection()
@@ -42,6 +44,7 @@ onMounted(async () => {
 		addProduct(id, choice?.releaseId ?? request.releaseId, choice?.entries ?? request.entries)
 	}
 	const found = await tryRead(() => api<{ projects: ProjectSummary[] }>("GET", "/projects?running=1"))
+	scanning.value = false
 	if (!found.ok) return
 	projects.value = found.value.projects.filter((p) => !p.missing)
 	const running = projects.value.filter((p) => p.running)
@@ -61,15 +64,22 @@ onBeforeUnmount(() => {
 				</p>
 				<FieldRow label="導入先"
 					><USelectMenu
-						v-model="project"
+						:model-value="target?.id"
 						class="w-full"
 						:items="projectItems"
 						value-key="value"
 						:filter-fields="['label', 'description']"
-						placeholder="プロジェクトを選択"
+						:loading="scanning"
+						:placeholder="scanning ? SCANNING : 'プロジェクトを選択'"
 						:search-input="{ placeholder: 'プロジェクトを検索' }"
 						aria-label="導入先"
-				/></FieldRow>
+						:aria-busy="scanning"
+						@update:model-value="project = $event ?? ''"
+						><template #empty>{{
+							scanning ? SCANNING : "該当するプロジェクトはありません。"
+						}}</template></USelectMenu
+					></FieldRow
+				>
 				<ul v-if="rows.length" class="files bundle">
 					<InstallGroupRow
 						v-for="g in rows"
