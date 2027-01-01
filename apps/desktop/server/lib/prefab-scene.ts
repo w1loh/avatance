@@ -1,6 +1,7 @@
 import type { Move } from "../../shared/types"
 import { mixIds, type Reference } from "../../shared/unity-yaml"
 import { liftComponent, type Component } from "./modular/components"
+import { countOf } from "./modular/fields"
 import type { Declaration } from "./parameters"
 import type { Frame } from "./transforms"
 
@@ -113,7 +114,7 @@ export const isFull = (scene: PrefabScene) =>
 	scene.pieces.length >= MAX_PIECES ||
 	MAPS.reduce((sum, key) => sum + scene[key].size, scene.frames.size) +
 		scene.declarations.length +
-		scene.components.length >=
+		scene.components.reduce((sum, { fields }) => sum + countOf(fields), 0) >=
 		MAX_ENTRIES
 
 export const isBare = (scene: PrefabScene) =>

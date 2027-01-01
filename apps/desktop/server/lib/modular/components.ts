@@ -1,5 +1,5 @@
 import { reference, REFERENCE, toId, type Block } from "../../../shared/unity-yaml"
-import { readFields, type Fields, type Link } from "./fields"
+import { readFields, resize, type Fields, type Link } from "./fields"
 
 const KINDS = {
 	"2db441f589c3407bb6fb5f02ff8ab541": "shapes",
@@ -34,21 +34,33 @@ const CHANGE = new RegExp(
 	String.raw`^ *${REFERENCE}\s+propertyPath: '?([\w.[\]]+)'?\r?\n +value: ?([\s\S]*?)\r?\n +objectReference: ${REFERENCE}`,
 )
 
+const SIZE = /^(.+)\.Array\.size$/
+
 export function changeComponents(components: Component[], changes: string[]): Component[] {
 	if (!components.length) return components
 	const changed = new Map(components.map((component) => [component.id, component]))
-	const copied = new Set<bigint>()
-	for (const change of changes) {
-		const [, target, , path, value, id, guid] = change.match(CHANGE) ?? []
-		const at = target ? toId(target) : 0n
-		const component = changed.get(at)
-		if (!component) continue
+	const copied = new Map<bigint, Fields>()
+	const fieldsOf = (id: bigint) => {
+		const component = changed.get(id)
+		if (!component) return undefined
+		const known = copied.get(id)
+		if (known) return known
 		const { values, links } = component.fields
-		const fields = copied.has(at) ? component.fields : { values: new Map(values), links: new Map(links) }
-		copied.add(at)
-		changed.set(at, { ...component, fields })
-		if (links.has(path!) || guid || id !== "0") fields.links.set(path!, { id: toId(id!), guid, outer: !guid })
-		else fields.values.set(path!, value!)
+		const fields = { values: new Map(values), links: new Map(links) }
+		copied.set(id, fields)
+		changed.set(id, { ...component, fields })
+		return fields
+	}
+	const found = changes.flatMap((change) => {
+		const [, target, , path, value, id, guid] = change.match(CHANGE) ?? []
+		const fields = target && fieldsOf(toId(target))
+		return fields ? [{ fields, path: path!, value: value!, id: toId(id!), guid, list: path!.match(SIZE)?.[1] }] : []
+	})
+	for (const { fields, list, value } of found) if (list) resize(fields, list, Number(value) || 0)
+	for (const { fields, path, value, id, guid, list } of found) {
+		if (list) continue
+		if (guid || id || fields.links.has(path)) fields.links.set(path, { id, guid, outer: !guid })
+		else fields.values.set(path, value)
 	}
 	return [...changed.values()]
 }

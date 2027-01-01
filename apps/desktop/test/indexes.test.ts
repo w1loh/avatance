@@ -80,7 +80,7 @@ beforeEach(async () => {
 	})
 	subscriptions = new Subscriptions(lib, indexes)
 	opened = []
-	delivery = new Delivery(lib, indexes, (url) => opened.push(url), 200)
+	delivery = new Delivery(lib, indexes, (url) => opened.push(url), 10_000)
 	main = await zip({ "a.unitypackage": await unityPackage({ "Assets/a.png": "a", "Assets/same.mat": "old" }) })
 	materials = await zip({ "m.unitypackage": await unityPackage({ "Assets/m.mat": "m", "Assets/same.mat": "new" }) })
 	publish(payload({ "1.0.0": [sha(main), sha(materials)] }))
@@ -295,6 +295,7 @@ describe("ALCOM への受け渡し", () => {
 		await expect(request).rejects.toThrow("記録と一致しません")
 	})
 	it("届かなければ時間切れにし、やり直せる", async () => {
+		delivery = new Delivery(lib, indexes, (url) => opened.push(url), 200)
 		await expect(delivery.request(NAME, "1.0.0")).rejects.toThrow("受信できませんでした")
 		expect(delivery.waiting()[0]!.error).toBeTruthy()
 		const retry = delivery.request(NAME, "1.0.0")

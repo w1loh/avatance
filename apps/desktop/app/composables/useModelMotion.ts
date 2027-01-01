@@ -1,10 +1,11 @@
 import type { ListedMotion, MotionSource } from "~/composables/useMotions"
-import { poseOf, type Actor, type BoundClip, type Edits, type Frame } from "~/utils/clip"
+import { isSameFrame, poseOf, type Actor, type BoundClip, type Edits, type Frame } from "~/utils/clip"
 import { follow, rigOf, type Rig } from "~/utils/humanoid"
 import { restPose } from "~/utils/matrix"
 import type { Model } from "~/utils/mesh"
 import { poseAt, spread } from "~/utils/pose"
-import { newReactor, type Reactor, type Rule } from "~/utils/reaction"
+import type { Rule } from "~/utils/reaction"
+import { newReactor, type Reactor } from "~/utils/reactor"
 import type { Recording } from "~/utils/recording"
 import type { ModelStats } from "~/utils/stats"
 import type { Layer } from "~/utils/viewer"
@@ -77,8 +78,11 @@ export function useModelMotion(paint: () => void, { listed, recordingOf }: Motio
 				: poseOf(figure.actors),
 		)
 		for (const [i, frame] of react(posed).frames.entries()) {
-			order[i]!.layer.setFrame(frame)
-			if (!(playing.value && movingClip.value)) frames.set(order[i]!, frame)
+			const figure = order[i]!
+			figure.layer.setFrame(frame)
+			if (playing.value && movingClip.value) continue
+			const before = frames.get(figure)
+			if (!before || !isSameFrame(before, frame)) frames.set(figure, frame)
 		}
 	}
 	function tick(now: number) {

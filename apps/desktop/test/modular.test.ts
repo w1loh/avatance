@@ -6,7 +6,7 @@ import { identity, translation } from "../app/utils/matrix"
 import type { Bone } from "../app/utils/model-file"
 import { spread } from "../app/utils/pose"
 import { readPrefabScene } from "../app/utils/prefab"
-import { newReactor, restOf, type Wearer } from "../app/utils/reaction"
+import { newReactor, restOf, type Wearer } from "../app/utils/reactor"
 import { Library } from "../server/lib/library"
 import { itemsAt, numberAt, readFields, textAt } from "../server/lib/modular/fields"
 import { prefabLook } from "../server/lib/unity-assets"
@@ -124,6 +124,30 @@ it("prefab の上書きで変えた設定と、参照先の部品を使う", asy
 		change(390, OUTFIT, `${data}.Object.targetObject`, "", "{fileID: 200}") + change(390, OUTFIT, "m_inverted", 0)
 	const moved = await load({ [OUTFIT]: outfit, [AVATAR]: outer(edits) })
 	expect(restIn([moved.scene])).toEqual([{ Body: 10, Coat: 0, Dress: 0, Inner: 0 }])
+})
+
+it("prefab の上書きで増やした項目は、直前の項目を引き継いで変更だけを反映する", async () => {
+	const outfit = yaml(
+		spot(100, "Outfit", 0) + part(300, "Dress", 101) + component(390, 300, "shapes", shape("Outfit/Dress", 30)),
+	)
+	const grow = (size: number) =>
+		change(390, OUTFIT, "m_shapes.Array.data[1].Object.referencePath", "Body") +
+		change(390, OUTFIT, "m_shapes.Array.size", size) +
+		change(390, OUTFIT, "m_shapes.Array.data[0].Value", 50)
+	const outer = (size: number) => ({
+		[OUTFIT]: outfit,
+		[AVATAR]: avatar(instance(900, OUTFIT, grow(size), 101)),
+	})
+	const two = await load(outer(2))
+	expect(restIn([two.scene])).toEqual([{ Body: 30, Coat: 0, Dress: 50 }])
+	const many = await load(outer(1e9))
+	expect(many.look.reactions[0]!.effects).toHaveLength(1024)
+})
+
+it("閉じない文字列や長い値があっても、読み取りが止まらない", () => {
+	const text = `  a: "${`x\n${"    y".repeat(50)}\n`.repeat(10_000)}`
+	const { values } = readFields(text)
+	expect(values.get("a")!.length).toBeLessThan(10_000)
 })
 
 it("Object Toggle と、その結果で変わる設定を順に反映する", async () => {

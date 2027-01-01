@@ -14,6 +14,10 @@ export interface Frame {
 	weights: number[][]
 }
 
+const isSame = <T>(a: T[], b: T[]) => a.length === b.length && a.every((value, i) => value === b[i])
+export const isSameFrame = (a: Frame, b: Frame) =>
+	isSame(a.shown, b.shown) && a.weights.every((weights, i) => isSame(weights, b.weights[i] ?? []))
+
 type Track = { actor: number; keys: ClipCurve["keys"] } & (
 	| { kind: "object"; depth: number }
 	| { kind: "renderer" }

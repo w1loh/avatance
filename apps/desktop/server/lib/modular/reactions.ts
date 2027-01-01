@@ -2,6 +2,7 @@ import type { Effect, EffectTarget, Graft, Place, Reaction } from "../../../shar
 import { slopeOf } from "../../../shared/unity-clip"
 import type { Known } from "../parameters"
 import type { PrefabScene } from "../prefab-scene"
+import { MAX_PARENTS, transformsOf } from "../transforms"
 import type { Component, Kind } from "./components"
 import { flagAt, itemsAt, numberAt, textAt, type Fields } from "./fields"
 import { isChosen, menuItemOf, menuParameters, type MenuItem } from "./menus"
@@ -29,19 +30,20 @@ const BONES = [
 type Found = Place & { objects: bigint[] }
 
 function newLocator({ frames, names, shown }: PrefabScene) {
-	const transforms = new Map([...frames].map(([id, { object }]) => [object, id]))
-	return (start: bigint): Found => {
+	const transforms = transformsOf(frames)
+	const known = new Map<bigint, Found>()
+	const find = (start: bigint): Found => {
 		const objects: bigint[] = []
 		const seen = new Set<bigint>()
 		let below: string | null = null
-		for (let at = start; !seen.has(at);) {
+		for (let at = start; !seen.has(at) && seen.size < MAX_PARENTS;) {
 			seen.add(at)
 			const transform = transforms.get(at)
 			if (transform === undefined) {
 				below = String(at)
 				break
 			}
-			objects.unshift(at)
+			objects.push(at)
 			const { father } = frames.get(transform)!
 			if (!father) break
 			const above = frames.get(father)
@@ -51,12 +53,18 @@ function newLocator({ frames, names, shown }: PrefabScene) {
 			}
 			at = above.object
 		}
+		objects.reverse()
 		return {
 			objects,
 			names: objects.map((id) => names.get(id) ?? ""),
 			off: objects.flatMap((id, depth) => (shown.get(id) === false ? [depth] : [])),
 			below,
 		}
+	}
+	return (start: bigint): Found => {
+		const found = known.get(start) ?? find(start)
+		known.set(start, found)
+		return found
 	}
 }
 

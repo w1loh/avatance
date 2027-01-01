@@ -38,8 +38,8 @@ function valuesOf(items: MenuItem[]): number[] {
 		value: numberAt(fields, "Control.value"),
 	}))
 	const used = new Set(list.filter((item) => !item.auto).map((item) => Math.trunc(item.value)))
+	let value = 1
 	const next = () => {
-		let value = 1
 		while (used.has(value)) value++
 		used.add(value)
 		return value

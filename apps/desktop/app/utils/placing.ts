@@ -54,8 +54,7 @@ function rotationOf(m: Mat): Mat {
 function upright(m: Mat): Mat {
 	const [x, z] = [m[0]!, m[2]!]
 	const size = Math.hypot(x, z)
-	const out = Float64Array.from(m)
-	out.set([0, 0, 0], 12)
+	const out = rotationOf(m)
 	if (size < Math.abs(m[1]!)) return out
 	const turn = identity()
 	turn.set([x / size, 0, -z / size], 0)

@@ -1,7 +1,7 @@
 import type { Move, MoveKey, PrefabJoint } from "../../shared/types"
 import { mixIds, reference, TRANSFORMS, type Block } from "../../shared/unity-yaml"
 
-const MAX_PARENTS = 256
+export const MAX_PARENTS = 256
 const PARTS = [
 	["p", "m_LocalPosition", "xyz"],
 	["r", "m_LocalRotation", "xyzw"],
@@ -79,6 +79,8 @@ interface Placed {
 	names: Map<bigint, string>
 }
 
+export const transformsOf = (frames: Map<bigint, Frame>) => new Map([...frames].map(([id, { object }]) => [object, id]))
+
 export function newJoints({ frames, moves, names }: Placed) {
 	const joints: PrefabJoint[] = []
 	const seats = new Map<bigint, number>()
@@ -98,6 +100,6 @@ export function newJoints({ frames, moves, names }: Placed) {
 		}
 		return seats.get(start)!
 	}
-	const transforms = new Map([...frames].map(([id, { object }]) => [object, id]))
+	const transforms = transformsOf(frames)
 	return { joints, seat, seatObject: (object: bigint) => seat(transforms.get(object) ?? object) }
 }

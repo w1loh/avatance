@@ -5,7 +5,8 @@ import { matchLooks, type Look } from "./looks"
 import { addBones, addMesh, finish, newBuilder, trianglesOf, type Model } from "./mesh"
 import { openModel, type ModelFile } from "./model-file"
 import { newPlacer } from "./placing"
-import { dyed, restOf, rulesOf, type Rule } from "./reaction"
+import { dyed, rulesOf, type Rule } from "./reaction"
+import { restOf } from "./reactor"
 import { seatIn, seatsOf, settle, swappedSeats, type Seating, type Seats } from "./seating"
 import { statOf, type MeshStat } from "./stats"
 
@@ -81,9 +82,13 @@ export function readPrefabScene(look: PrefabLook, data: Uint8Array[]): PrefabSce
 	const { placer, roles, seatings, unread } = castAll(look, files)
 	const actors = roles.map(({ cast }) => cast.actor)
 	const rules = rulesOf(look.reactions, placer.spotAt)
-	const isHidden = !restOf([{ actors, rules }]).frames[0]!.shown.some(Boolean)
-	if (isHidden) for (const actor of actors) Object.assign(actor, { off: [], enabled: true })
-	const dye = dyed(actors, rules)
+	const rest = () => restOf([{ actors, rules }])
+	let { frames, active } = rest()
+	if (!frames[0]!.shown.some(Boolean)) {
+		for (const actor of actors) Object.assign(actor, { off: [], enabled: true })
+		;({ frames, active } = rest())
+	}
+	const dye = dyed(actors[0]?.path[0] ?? "", active)
 	const out = newBuilder()
 	const looks = new Map<string, Look>()
 	const guessed = new Map<string, number>()
@@ -115,7 +120,7 @@ export function readPrefabScene(look: PrefabLook, data: Uint8Array[]): PrefabSce
 		return statOf(mesh, trianglesOf(out), slots.length, copies)
 	})
 	return {
-		model: finish(out, restOf([{ actors, rules }]).frames[0]!.shown),
+		model: finish(out, frames[0]!.shown),
 		looks: [...looks],
 		actors,
 		clips: bindClips(look.clips, actors),
