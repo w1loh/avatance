@@ -35,6 +35,10 @@ export function useCreditExtras(projectId: string) {
 		})
 	}
 	const add = () => entries.value.push({ id: ++ids, name: "", by: "", url: "" })
+	function edit(id: number, change: Partial<CreditExtra>) {
+		const entry = entries.value.find((e) => e.id === id)
+		if (entry) Object.assign(entry, change)
+	}
 	const remove = (id: number) => {
 		entries.value = entries.value.filter((e) => e.id !== id)
 	}
@@ -44,5 +48,5 @@ export function useCreditExtras(projectId: string) {
 	})
 	onBeforeUnmount(save)
 
-	return { entries, extras, load, add, remove }
+	return { entries, extras, load, add, edit, remove }
 }

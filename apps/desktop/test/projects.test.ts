@@ -346,7 +346,9 @@ it("一覧に更新の件数、アバター、お気に入り、メモを示す"
 	expect((await projects.list()).projects[0]).toMatchObject({ favorite: false, note: "撮影用" })
 	const extras = [{ name: "波の音", by: "架空の作者", url: "" }]
 	expect(projects.extras(id)).toEqual([])
+	const { projects: before } = lib.revisions()
 	await projects.mark(id, { extras })
+	expect(lib.revisions().projects).toBe(before)
 	await projects.start(id)
 	expect(credits(lib, await projects.detail(id), projects.used(id), projects.extras(id)).extras).toEqual(extras)
 	expect((await projects.list()).projects[0]).toMatchObject({ note: "撮影用" })

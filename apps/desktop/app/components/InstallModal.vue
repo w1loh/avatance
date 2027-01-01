@@ -17,7 +17,7 @@ const { duplicates, mode, plan, replace, busy, problem, counts, writes, start, i
 	target,
 	selection,
 )
-const check = useInstallCheck(project, selection.chosen)
+const { check, checking } = useInstallCheck(project, selection.chosen)
 const projectItems = computed(() =>
 	projects.value.map((p) => ({
 		label: p.running ? `${p.name}（起動中）` : p.name,
@@ -176,7 +176,7 @@ onBeforeUnmount(() => {
 				:icon="request.guids ? 'i-lucide-list-checks' : 'i-lucide-folder-input'"
 				variant="solid"
 				:loading="busy === 'send'"
-				:disabled="!!busy || !target || !pairs.length"
+				:disabled="!!busy || !target || !pairs.length || checking || !duplicates"
 				@click="start"
 				>{{ request.guids ? "内容を確認" : "導入" }}</UButton
 			>

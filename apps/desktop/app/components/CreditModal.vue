@@ -10,7 +10,7 @@ const copy = useCopy()
 const credits = shallowRef<Credits | null>(null)
 const rows = computed(() => (credits.value ? creditRows(credits.value) : []))
 const { marked, markedIds, allMarked, mark, toggleAll } = useMarked(() => rows.value.map((r) => r.key))
-const { entries, extras, load, add, remove } = useCreditExtras(props.projectId)
+const { entries, extras, load, add, edit, remove } = useCreditExtras(props.projectId)
 const chosen = computed(() => [...rows.value.filter((r) => markedIds.value.has(r.key)), ...extraRows(extras.value)])
 const dropped = computed(() => rows.value.filter((r) => r.credit === "required" && !markedIds.value.has(r.key)))
 const board = useTemplateRef<{ build: () => Promise<Board> }>("board")
@@ -48,7 +48,7 @@ async function send() {
 					<CreditList class="found" :rows="rows" :marked="markedIds" @mark="mark" />
 				</template>
 				<p v-else class="note">照合で見つかった商品やパッケージはありません。</p>
-				<CreditExtras :entries="entries" @add="add" @remove="remove" />
+				<CreditExtras :entries="entries" @add="add" @edit="edit" @remove="remove" />
 			</div>
 			<div class="preview">
 				<CreditBoard ref="board" :title="subtitle.trim()" :rows="chosen" />

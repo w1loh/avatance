@@ -22,7 +22,7 @@ export const creditSections = (rows: CreditRow[]) =>
 		(s) => s.rows.length,
 	)
 
-export const creditRows = (credits: Credits): CreditRow[] => [
+export const creditRows = (credits: Pick<Credits, "products" | "packages">): CreditRow[] => [
 	...credits.products.map((p) => ({
 		key: p.productId,
 		kind: "asset" as const,
@@ -54,7 +54,7 @@ export const extraRows = (extras: CreditExtra[]): CreditRow[] =>
 
 export const isSdk = (row: CreditRow) => row.key.startsWith("pkg:com.vrchat.")
 
-const escapeText = (text: string) => text.replace(/([\\[\]*_`])/g, "\\$1")
+const escapeText = (text: string) => text.replace(/([\\[\]*_`<])/g, "\\$1")
 const escapeUrl = (url: string) =>
 	url.replace(/[()\s]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`)
 
