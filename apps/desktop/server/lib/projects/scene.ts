@@ -1,4 +1,5 @@
-import { off, reference, scalar, splitBlocks, type Block } from "../unity-yaml"
+import { scalar } from "../../../shared/unity-clip"
+import { off, reference, splitBlocks, type Block } from "../unity-yaml"
 
 export interface SceneRoot {
 	id: string

@@ -89,6 +89,7 @@ defineExpose({
 	display: grid;
 	gap: 8px;
 	:deep(.model) {
+		background: var(--chrome);
 		height: 420px;
 		overflow: hidden;
 		border: 1px solid var(--line);

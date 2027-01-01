@@ -1,4 +1,5 @@
-import { scalar, toId } from "./unity-yaml"
+import { scalar } from "../../shared/unity-clip"
+import { toId } from "./unity-yaml"
 
 const NAMED = new Set(["1", "23", "43", "137"])
 

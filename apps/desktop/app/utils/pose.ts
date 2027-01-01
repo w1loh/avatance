@@ -21,7 +21,7 @@ interface Fit {
 	starts: Map<Role, Mat>
 	grounds: Map<Take, number>
 }
-const fits = new WeakMap<Rig["joints"], Fit>()
+const fits = new WeakMap<Recording, WeakMap<Rig["joints"], Fit>>()
 
 function facing([x, , z]: Vec): { to: Mat; from: Mat } {
 	const to = identity()
@@ -33,12 +33,13 @@ function facing([x, , z]: Vec): { to: Mat; from: Mat } {
 	return { to, from }
 }
 
-function between({ joints }: Rig, a: Role, b: Role): Vec {
+function between({ joints }: Pick<Rig, "joints">, a: Role, b: Role): Vec {
 	const [p, q] = [joints.get(a), joints.get(b)]
 	return p && q ? [q[0] - p[0], q[1] - p[1], q[2] - p[2]] : [0, 0, 0]
 }
 
-function legOf(rig: Rig): number {
+export function legOf(joints: Rig["joints"]): number {
+	const rig = { joints }
 	const lengths = SIDES.map(
 		(side) =>
 			Math.hypot(...between(rig, `upperLeg${side}`, `lowerLeg${side}`)) +
@@ -93,8 +94,11 @@ function hold(rig: Rig, { upper, lower }: Arm): Map<Role, Mat> {
 	)
 }
 
-function fitOf(rig: Rig, { limbs }: Recording): Fit {
-	const known = fits.get(rig.joints)
+function fitOf(rig: Rig, recording: Recording): Fit {
+	const { limbs } = recording
+	const own = fits.get(recording) ?? new WeakMap<Rig["joints"], Fit>()
+	fits.set(recording, own)
+	const known = own.get(rig.joints)
 	if (known) return known
 	const { to, from } = facing(rig.left)
 	const straight = (role: Role, next: Role) => {
@@ -113,8 +117,8 @@ function fitOf(rig: Rig, { limbs }: Recording): Fit {
 			]
 		}),
 	)
-	const fit = { leg: legOf(rig), to, from, starts, grounds: new Map() }
-	fits.set(rig.joints, fit)
+	const fit = { leg: legOf(rig.joints), to, from, starts, grounds: new Map() }
+	own.set(rig.joints, fit)
 	return fit
 }
 

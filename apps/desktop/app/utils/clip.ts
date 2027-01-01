@@ -1,4 +1,5 @@
 import type { ClipCurve, ModelClip } from "../../shared/types"
+import { seek } from "./seek"
 
 export interface Actor {
 	path: string[]
@@ -54,8 +55,7 @@ export const bindClips = (clips: ModelClip[], actors: Actor[]): BoundClip[] =>
 		.filter(({ tracks }) => tracks.length)
 
 export function valueAt(keys: ClipCurve["keys"], time: number): number {
-	let at = 0
-	while (at + 4 < keys.length && keys[at + 4]! <= time) at += 4
+	const at = seek(keys.length / 4, (i) => keys[i * 4]!, time) * 4
 	const [start, from, , out] = keys.slice(at, at + 4) as [number, number, number | null, number | null]
 	if (at + 4 >= keys.length || time <= start) return from
 	const [end, to, into] = keys.slice(at + 4, at + 7) as [number, number, number | null]

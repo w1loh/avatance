@@ -9,6 +9,7 @@ export interface Motion {
 	id: string
 	label: string
 	arm?: Arm
+	still?: boolean
 }
 
 export const MOTIONS: Motion[] = [

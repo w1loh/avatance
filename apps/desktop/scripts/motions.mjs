@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
+import { inverse, times, unit } from "../app/utils/quaternion.ts"
 import { UNIT } from "../app/utils/recording.ts"
 
 const FPS = 30
@@ -30,16 +31,8 @@ for (const side of ["L", "R"])
 	for (const [role, bone] of Object.entries(LIMBS)) BONES[role + side] = `${bone}_${side.toLowerCase()}`
 const ROLES = Object.keys(BONES)
 
-const times = ([ax, ay, az, aw], [bx, by, bz, bw]) => [
-	aw * bx + ax * bw + ay * bz - az * by,
-	aw * by - ax * bz + ay * bw + az * bx,
-	aw * bz + ax * by - ay * bx + az * bw,
-	aw * bw - ax * bx - ay * by - az * bz,
-]
-const inverse = ([x, y, z, w]) => [-x, -y, -z, w]
 const turn = (q, v) => times(times(q, [...v, 0]), inverse(q)).slice(0, 3)
 const minus = (a, b) => a.map((v, i) => v - b[i])
-const unit = (v) => v.map((n) => n / Math.hypot(...v))
 
 function open(path) {
 	const file = readFileSync(path)

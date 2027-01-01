@@ -2,7 +2,6 @@ import { adjust, frameOf, type Actor, type BoundClip, type Edits } from "~/utils
 import { follow, rigOf, type Rig } from "~/utils/humanoid"
 import { restPose } from "~/utils/matrix"
 import type { Model } from "~/utils/mesh"
-import { MOTIONS } from "~/utils/motions"
 import { poseAt, spread } from "~/utils/pose"
 import { loadRecording, type Recording } from "~/utils/recording"
 import type { ModelStats } from "~/utils/stats"
@@ -25,14 +24,15 @@ export function shownParts({ actors }: Figure, edits?: Edits): boolean[] {
 }
 
 export function useModelMotion(paint: () => void) {
+	const { motions } = useMotionFiles()
 	const clips = shallowRef<BoundClip[]>([])
 	const posable = ref(false)
 	const motion = ref<string | null>(null)
 	const clip = ref<number | null>(null)
 	const playing = ref(false)
-	const chosenMotion = computed(() => MOTIONS.find(({ id }) => id === motion.value))
+	const chosenMotion = computed(() => motions.value.find(({ id }) => id === motion.value))
 	const chosenClip = computed(() => (clip.value === null ? undefined : clips.value[clip.value]))
-	const movingMotion = computed(() => !!chosenMotion.value && !chosenMotion.value.arm)
+	const movingMotion = computed(() => !!chosenMotion.value && !chosenMotion.value.arm && !chosenMotion.value.still)
 	const movingClip = computed(() => (chosenClip.value?.length ?? 0) > STILL)
 	const moving = computed(() => movingMotion.value || movingClip.value)
 	const calm = matchMedia("(prefers-reduced-motion: reduce)")
@@ -45,7 +45,9 @@ export function useModelMotion(paint: () => void) {
 
 	function applyMotion(figures: Iterable<Figure> = rigs.keys()) {
 		const master = lead && rigs.get(lead)
-		const pose = master && chosenMotion.value ? poseAt(master, chosenMotion.value, recording, time) : null
+		const chosen = chosenMotion.value
+		const source = chosen && "recording" in chosen ? chosen.recording : recording
+		const pose = master && chosen ? poseAt(master, chosen, source, time) : null
 		for (const figure of figures) {
 			const rig = rigs.get(figure)
 			figure.layer.setBones(pose && rig ? spread(rig, pose) : restPose(figure.model.bones.length))
@@ -96,7 +98,7 @@ export function useModelMotion(paint: () => void) {
 
 	watch([motion, clip], () => {
 		time = 0
-		if (movingMotion.value && !recording) void record()
+		if (movingMotion.value && !recording && !("recording" in chosenMotion.value!)) void record()
 		applyMotion()
 		applyClip()
 		paint()

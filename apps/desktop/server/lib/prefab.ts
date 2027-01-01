@@ -1,5 +1,6 @@
+import { scalar } from "../../shared/unity-clip"
 import { assignedList, declarationOf, reassignedList, type Declaration } from "./parameters"
-import { blocks, list, mixIds, off, reference, REFERENCE, scalar, toId, type Block, type Reference } from "./unity-yaml"
+import { blocks, list, mixIds, off, reference, REFERENCE, toId, type Block, type Reference } from "./unity-yaml"
 
 const MAX_DEPTH = 8
 const MAX_PIECES = 1024

@@ -36,8 +36,9 @@ function properties(node: FBXNode) {
 	}
 }
 
-function local(node: FBXNode): Mat {
-	const p = properties(node)
+function local(node: FBXNode, moved: (name: string) => Vec | undefined): Mat {
+	const own = properties(node)
+	const p = (name: string, fallback: Vec) => moved(name) ?? own(name, fallback)
 	const zero: Vec = [0, 0, 0]
 	const rp = p("RotationPivot", zero)
 	const sp = p("ScalingPivot", zero)
@@ -110,7 +111,7 @@ function links(
 	return { parentOf: (id: string) => parents.get(id), linked: (id: string) => attached.get(id) ?? [], slots }
 }
 
-export function openFbx(data: Uint8Array): Fbx {
+export function openScene(data: Uint8Array) {
 	const root = parse(data)
 	const top = (name: string) => root.find((n) => n.name === name)
 	const geometries = new Map<string, FBXNode>()
@@ -123,30 +124,51 @@ export function openFbx(data: Uint8Array): Fbx {
 		if (node.name === "Geometry" && node.props[2] === "Mesh") geometries.set(key(node.props[0]), node)
 		if (node.name === "Model") models.set(key(node.props[0]), node)
 	}
-	const { parentOf, linked, slots } = links(top("Connections")?.nodes ?? [], objects, models, materials)
+	const connections = top("Connections")?.nodes ?? []
+	const { parentOf, linked, slots } = links(connections, objects, models, materials)
 	const settings = properties(top("GlobalSettings") ?? { name: "", props: [], nodes: [] })
 	const [upAxis] = settings("UpAxis", [1, 0, 0])
 	const [upSign] = settings("UpAxisSign", [1, 0, 0])
 	const up = upAxis === 2 ? rotation([-90 * upSign, 0, 0]) : upSign < 0 ? rotation([180, 0, 0]) : identity()
 
-	const globals = new Map<string, Mat>()
-	const world = (id: string, depth = 0): Mat => {
-		const cached = globals.get(id)
-		if (cached) return cached
-		const node = models.get(id)
-		if (!node || depth > 256) return up
-		const parent = parentOf(id)
-		const m = multiply(parent === undefined ? up : world(parent, depth + 1), local(node))
-		globals.set(id, m)
-		return m
+	const worlds = (moved: (id: string, name: string) => Vec | undefined = () => undefined) => {
+		const globals = new Map<string, Mat>()
+		return function world(id: string, depth = 0): Mat {
+			const cached = globals.get(id)
+			if (cached) return cached
+			const node = models.get(id)
+			if (!node || depth > 256) return up
+			const parent = parentOf(id)
+			const above = parent === undefined ? up : world(parent, depth + 1)
+			const m = multiply(
+				above,
+				local(node, (name) => moved(id, name)),
+			)
+			globals.set(id, m)
+			return m
+		}
 	}
+	const { order, seats } = seatBones([...models.keys()], parentOf)
+	return { models, geometries, objects, connections, settings, up, worlds, order, seats, parentOf, linked, slots }
+}
+
+export const bonesOf = ({ order, seats, models, parentOf }: ReturnType<typeof openScene>, world: (id: string) => Mat) =>
+	order.map((id): FbxBone => ({
+		name: nameOf(models.get(id)!, "Model"),
+		parent: seats.get(parentOf(id) ?? "") ?? -1,
+		position: transform(world(id), 0, 0, 0),
+	}))
+
+export function openFbx(data: Uint8Array): Fbx {
+	const scene = openScene(data)
+	const { models, geometries, settings, up, seats, parentOf, linked, slots } = scene
+	const world = scene.worlds()
 	const pathOf = (id: string | undefined) => {
 		const path: string[] = []
 		for (let at = id; at !== undefined && path.length <= 256; at = parentOf(at))
 			path.unshift(nameOf(models.get(at)!, "Model"))
 		return path
 	}
-	const { order, seats } = seatBones([...models.keys()], parentOf)
 	const [unit] = settings("UnitScaleFactor", [1, 0, 0])
 	return {
 		meshes: [...geometries].map(([id, geometry]) => {
@@ -162,11 +184,7 @@ export function openFbx(data: Uint8Array): Fbx {
 				order: [...new Set(assignments(geometry))],
 			}
 		}),
-		bones: order.map((id) => ({
-			name: nameOf(models.get(id)!, "Model"),
-			parent: seats.get(parentOf(id) ?? "") ?? -1,
-			position: transform(world(id), 0, 0, 0),
-		})),
+		bones: bonesOf(scene, world),
 		collapsed: [...models.keys()].filter((id) => parentOf(id) === undefined).length === 1,
 		unit: unit > 0 ? unit : 1,
 	}
