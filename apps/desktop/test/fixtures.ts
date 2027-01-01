@@ -315,7 +315,11 @@ export function omochi({ names = ["Hat"], version = 1 } = {}): Buffer {
 		uv_layers: [{ name: "UV", data: view("float32", 2, [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1]) }],
 		materials: [{ name: "布" }, { name: "金具" }],
 		vertex_groups: [
-			{ name: "Head", vertex_indices: view("uint32", 1, [0, 1, 2]), weights: view("float32", 1, [1, 1, 0.5]) },
+			{
+				name: "Head_MFBase",
+				vertex_indices: view("uint32", 1, [0, 1, 2]),
+				weights: view("float32", 1, [1, 1, 0.5]),
+			},
 			{ name: "Unknown", vertex_indices: view("uint32", 1, [3]), weights: view("float32", 1, [1]) },
 		],
 		shape_keys: [
@@ -346,8 +350,8 @@ export function omochi({ names = ["Hat"], version = 1 } = {}): Buffer {
 			armatures: [
 				{
 					bones: [
-						{ name: "Hips", parent_index: null, head: [0, 0, 1] },
-						{ name: "Head", parent_index: 0, head: [0, 1, 2] },
+						{ name: "Hips_MFBase", parent_index: null, head: [0, 0, 1] },
+						{ name: "Head_MFBase", parent_index: 0, head: [0, 1, 2] },
 					],
 				},
 			],

@@ -6,6 +6,7 @@ const MAGIC = 0x0053524f
 const VERSION = 1
 const HEADER = 16
 const CENTIMETERS = 100
+const ADDED_SUFFIX = /_MFBase$/
 const BROKEN = "この .omochi ファイルは読み取れません。"
 
 interface BufferView {
@@ -93,7 +94,7 @@ function readBones({ file }: Reader, up: Mat) {
 		for (const bone of armature.bones) {
 			if (!seats.has(bone.name)) seats.set(bone.name, bones.length)
 			bones.push({
-				name: bone.name,
+				name: bone.name.replace(ADDED_SUFFIX, ""),
 				parent: root + 1 + (bone.parent_index ?? -1),
 				position: transform(matrix, ...bone.head),
 			})
