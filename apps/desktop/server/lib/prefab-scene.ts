@@ -3,10 +3,9 @@ import { mixIds, type Reference } from "../../shared/unity-yaml"
 import { liftComponent, type Component } from "./modular/components"
 import { countOf } from "./modular/fields"
 import type { Declaration } from "./parameters"
+import type { LookLimits } from "./prefab-limits"
 import type { Frame } from "./transforms"
 
-export const MAX_PIECES = 1024
-export const MAX_ENTRIES = 200_000
 export const MAX_COMPONENTS = 4096
 const MAPS = ["shown", "materials", "names", "weights", "gone", "moves", "swaps"] as const
 
@@ -35,6 +34,7 @@ export interface PrefabScene {
 	declarations: Declaration[]
 	components: Component[]
 	list?: string
+	spawns: bigint[]
 	missing: number
 }
 
@@ -50,6 +50,7 @@ export const emptyScene = (): PrefabScene => ({
 	pieces: [],
 	declarations: [],
 	components: [],
+	spawns: [],
 	missing: 0,
 })
 
@@ -80,6 +81,7 @@ export function liftScene(
 		declarations: scene.declarations.map((d) => ({ ...d, parents: [...d.parents.map(up), ...parents] })),
 		components: scene.components.map((component) => liftComponent(component, up, resolve)),
 		list: scene.list,
+		spawns: scene.spawns.map(up),
 		missing: scene.missing,
 		pieces: scene.pieces.map((piece) => ({
 			...piece,
@@ -98,24 +100,30 @@ function addAll<T>(into: Map<bigint, T>, from: Map<bigint, T>) {
 	for (const [id, value] of from) into.set(id, value)
 }
 
-export function mergeScene(into: PrefabScene, from: PrefabScene) {
+export function mergeScene(into: PrefabScene, from: PrefabScene, { pieces }: LookLimits) {
 	for (const key of MAPS) addAll<unknown>(into[key], from[key])
 	addAll(into.frames, from.frames)
 	for (const declaration of from.declarations) into.declarations.push(declaration)
 	into.components.push(...from.components.slice(0, MAX_COMPONENTS - into.components.length))
 	into.list ??= from.list
+	into.spawns.push(...from.spawns)
 	into.missing += from.missing
-	const room = MAX_PIECES - into.pieces.length
+	const room = pieces - into.pieces.length
 	into.missing += Math.max(from.pieces.length - room, 0)
 	into.pieces.push(...from.pieces.slice(0, room))
 }
 
-export const isFull = (scene: PrefabScene) =>
-	scene.pieces.length >= MAX_PIECES ||
+export const isFull = (scene: PrefabScene, { pieces, entries }: LookLimits) =>
+	scene.pieces.length >= pieces ||
 	MAPS.reduce((sum, key) => sum + scene[key].size, scene.frames.size) +
 		scene.declarations.length +
 		scene.components.reduce((sum, { fields }) => sum + countOf(fields), 0) >=
-		MAX_ENTRIES
+		entries
 
 export const isBare = (scene: PrefabScene) =>
-	!scene.pieces.length && !scene.declarations.length && !scene.components.length && !scene.list && !scene.missing
+	!scene.pieces.length &&
+	!scene.declarations.length &&
+	!scene.components.length &&
+	!scene.spawns.length &&
+	!scene.list &&
+	!scene.missing

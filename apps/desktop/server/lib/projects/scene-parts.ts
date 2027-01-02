@@ -2,7 +2,7 @@ import { createReadStream } from "node:fs"
 import { readFile, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { Readable } from "node:stream"
-import { MESH, MODEL, PREFAB } from "../../../shared/types"
+import { BUILTIN, MESH, MODEL, PREFAB } from "../../../shared/types"
 import { MATERIAL, MATERIAL_SIZE, TEXTURE } from "../looks"
 import { each } from "../pool"
 import { META_SIZE, NESTED_SIZE } from "../prefab-look"
@@ -68,12 +68,14 @@ export async function readParts(
 	project: string,
 	guids: Map<string, string>,
 	root: { path: string; text: string },
+	builtin = false,
 ): Promise<Parts> {
 	const files = await gather(project, guids, root.text)
 	return async (handle) => {
 		const text = (value: string) => [Readable.from([Buffer.from(value)]), Buffer.byteLength(value)] as const
 		await handle(ROOT, "pathname", ...text(root.path))
 		await handle(ROOT, "asset", ...text(root.text))
+		if (builtin) await handle(BUILTIN.guid, "pathname", ...text(BUILTIN.path))
 		for (const [guid, path] of files) {
 			await handle(guid, "pathname", ...text(path))
 			if (MODEL.test(path)) await pass(handle, guid, "asset.meta", join(project, `${path}.meta`))

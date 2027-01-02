@@ -2,6 +2,7 @@ import { scalar } from "../../shared/unity-clip"
 import { list, off, reference, REFERENCE, splitBlocks, toId, type Block, type Reference } from "../../shared/unity-yaml"
 import { changeComponents, componentOf } from "./modular/components"
 import { assignedList, declarationOf, reassignedList } from "./parameters"
+import { PREFAB_LIMITS, type LookLimits } from "./prefab-limits"
 import {
 	copyScene,
 	emptyScene,
@@ -9,7 +10,6 @@ import {
 	isFull,
 	liftScene,
 	MAX_COMPONENTS,
-	MAX_PIECES,
 	mergeScene,
 	type PrefabScene,
 } from "./prefab-scene"
@@ -62,6 +62,7 @@ function addRenderers(
 	found: Block[],
 	{ around, transformOf }: Hierarchy,
 	resolve: (id: bigint) => bigint,
+	{ pieces }: LookLimits,
 ) {
 	const filters = new Map<bigint, { id: bigint; mesh?: Reference }>()
 	for (const { type, id, body } of found)
@@ -78,7 +79,7 @@ function addRenderers(
 		const filter = filters.get(object)
 		const mesh = reference(body, "m_Mesh") ?? filter?.mesh
 		if (!mesh) continue
-		if (scene.pieces.length >= MAX_PIECES) {
+		if (scene.pieces.length >= pieces) {
 			scene.missing++
 			continue
 		}
@@ -106,10 +107,28 @@ function addRenderers(
 	}
 }
 
+export const isWorld = (text: string) => /^ {2}RespawnHeightY: /m.test(text)
+
+function spawnOf(
+	body: string,
+	resolve: (id: bigint) => bigint,
+	transformOf: Hierarchy["transformOf"],
+): bigint | undefined {
+	if (!isWorld(body)) return undefined
+	const placed = list(body, "spawns").find(({ id }) => id)
+	return placed ? resolve(placed.id) : transformOf(reference(body, "m_GameObject")?.id ?? 0n)
+}
+
+const RESPAWNED = new RegExp(
+	String.raw`^ *propertyPath: '?spawns\.Array\.data\[0\]'?\r?\n +value:.*\r?\n +objectReference: ${REFERENCE}`,
+	"m",
+)
+const respawnedIn = (body: string) => toId(body.match(RESPAWNED)?.[1] ?? 0n)
+
 function addBehaviours(
 	scene: PrefabScene,
 	found: Block[],
-	around: (object: bigint) => bigint[],
+	{ around, transformOf }: Hierarchy,
 	resolve: (id: bigint) => bigint,
 ) {
 	for (const block of found) {
@@ -118,6 +137,8 @@ function addBehaviours(
 		const component = scene.components.length < MAX_COMPONENTS ? componentOf(block, resolve) : null
 		if (component) scene.components.push(component)
 		scene.list ??= assignedList(body)
+		const spawn = spawnOf(body, resolve, transformOf)
+		if (spawn) scene.spawns.push(spawn)
 		const declared = declarationOf(body)
 		if (declared)
 			scene.declarations.push({ ...declared, parents: around(reference(body, "m_GameObject")?.id ?? 0n) })
@@ -128,6 +149,7 @@ export function readPrefab(
 	root: string,
 	textOf: (guid: string) => string | undefined,
 	isModel: (guid: string) => boolean,
+	limits = PREFAB_LIMITS,
 ): PrefabScene {
 	const done = new Map<string, PrefabScene>()
 	const load = (guid: string, trail: string[]): PrefabScene => {
@@ -142,12 +164,12 @@ export function readPrefab(
 		const resolve = newAliases(all)
 		const tree = readHierarchy(found, resolve)
 		const scene = { ...emptyScene(), frames: tree.frames }
-		addRenderers(scene, found, tree, resolve)
-		addBehaviours(scene, found, tree.around, resolve)
+		addRenderers(scene, found, tree, resolve, limits)
+		addBehaviours(scene, found, tree, resolve)
 		for (const { type, id, body } of found) {
 			const source = type === INSTANCE ? reference(body, "m_SourcePrefab")?.guid : undefined
 			if (!source) continue
-			if (isFull(scene)) break
+			if (isFull(scene, limits)) break
 			const base = load(source, [...trail, guid])
 			if (isBare(base)) continue
 			const own = copyScene(base)
@@ -155,7 +177,10 @@ export function readPrefab(
 			if (isModel(source))
 				own.pieces = own.pieces.map((p) => ({ ...p, parents: [...own.names.keys()].slice(0, 1) }))
 			const father = reference(body, "m_TransformParent")?.id ?? 0n
-			mergeScene(scene, liftScene(own, id, tree.above(father), resolve(father), resolve))
+			const lifted = liftScene(own, id, tree.above(father), resolve(father), resolve)
+			const respawned = respawnedIn(body)
+			if (respawned) lifted.spawns = [resolve(respawned)]
+			mergeScene(scene, lifted, limits)
 		}
 		done.set(guid, scene)
 		return scene

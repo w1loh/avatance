@@ -109,6 +109,15 @@ export default (route: Route) => {
 		const { image } = z.object({ image: z.string().nullable() }).parse(await readJson(event))
 		await useApp().projects.setCover(param(event), image)
 	})
+	const Scene = z.object({ scene: z.string().min(1).max(4096) })
+	route("get", "/projects/:id/worlds", (event) => useApp().projects.worlds.scenes(param(event)))
+	route("post", "/projects/:id/worlds", async (event) => {
+		await useApp().projects.worlds.choose(param(event), Scene.parse(await readJson(event)).scene)
+	})
+	route("get", "/projects/:id/worlds/look", (event) => useApp().projects.worlds.look(param(event), pathQuery(event)))
+	route("get", "/projects/:id/worlds/model", async (event) =>
+		sendModel(event, await useApp().projects.worlds.model(param(event), pathQuery(event))),
+	)
 	route("get", "/projects/:id/prefab", (event) => useApp().projects.avatars.look(param(event), pathQuery(event)))
 	route("get", "/projects/:id/model", async (event) =>
 		sendModel(event, await useApp().projects.avatars.model(param(event), pathQuery(event))),

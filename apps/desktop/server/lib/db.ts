@@ -22,6 +22,7 @@ import {
 	addProjectMarks,
 	addSceneAvatars,
 	addSets,
+	addWorldScene,
 	addProjectItems,
 	create,
 } from "./schema"
@@ -50,6 +51,7 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
 	addPictureVersion,
 	addProjectCovers,
 	addMistaken,
+	addWorldScene,
 ]
 const LATEST = BASE + MIGRATIONS.length
 

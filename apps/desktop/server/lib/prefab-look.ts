@@ -1,4 +1,5 @@
 import {
+	BUILTIN,
 	CLIP,
 	MESH,
 	MODEL,
@@ -11,17 +12,17 @@ import {
 } from "../../shared/types"
 import { parseClip } from "./clips"
 import { UserError } from "./errors"
-import { MATERIAL, MATERIAL_SIZE, withTextures } from "./looks"
+import { MATERIAL, MATERIAL_SIZE, parseSurface, withTextures } from "./looks"
 import { parseModelMeta } from "./model-meta"
 import { readModular } from "./modular/reactions"
 import { isParameterList, knownExpressions, mergeParameters, readExpressionParameters } from "./parameters"
 import { readPrefab } from "./prefab"
+import { PREFAB_LIMITS, type LookLimits } from "./prefab-limits"
 import type { PrefabScene } from "./prefab-scene"
 import { isGone, usesOf, type ModelUse } from "./prefab-uses"
 import { newJoints } from "./transforms"
 import { readPathnames, readText, type Part, type Parts } from "./unitypackage"
 
-const MAX_MODELS = 32
 const PREFAB_SIZE = 64 * 1024 * 1024
 export const NESTED_SIZE = 16 * 1024 * 1024
 export const META_SIZE = 4 * 1024 * 1024
@@ -29,16 +30,15 @@ const CLIP_SIZE = 4 * 1024 * 1024
 const MAX_CLIP_KEYS = 1_000_000
 export const LIST = /\.asset$/i
 export const LIST_SIZE = 1024 * 1024
-const SOURCE_TOTAL = 128 * 1024 * 1024
 
-async function readSources(each: Parts, pathnames: Map<string, string>, root: string) {
+async function readSources(each: Parts, pathnames: Map<string, string>, root: string, total: number) {
 	const prefabs = new Map<string, string>()
 	const materials = new Map<string, string>()
 	const metas = new Map<string, string>()
 	const lists = new Map<string, string>()
 	const clips: ModelClip[] = []
 	let keys = 0
-	let left = SOURCE_TOTAL
+	let left = total
 	const target = (guid: string, part: Part): [Map<string, string>, number] | undefined => {
 		const path = pathnames.get(guid) ?? ""
 		if (part === "asset.meta") return MODEL.test(path) ? [metas, META_SIZE] : undefined
@@ -86,17 +86,22 @@ const newTranslator =
 
 const isShown = ({ enabled, off }: ModelUse) => enabled && !off.length
 
-function pickModels(scene: PrefabScene, pathnames: Map<string, string>, metas: Map<string, string>) {
+function pickModels(
+	scene: PrefabScene,
+	pathnames: Map<string, string>,
+	metas: Map<string, string>,
+	limits: LookLimits,
+) {
 	const isReadable = (guid: string | undefined) => {
 		const path = pathnames.get(guid ?? "") ?? ""
-		return MODEL.test(path) || MESH.test(path)
+		return MODEL.test(path) || MESH.test(path) || path === BUILTIN.path
 	}
-	const used = usesOf(scene).filter((use) => use.model)
+	const used = usesOf(scene, limits.entries).filter((use) => use.model)
 	const found = used.filter((use) => isReadable(use.model)).sort((a, b) => Number(isShown(b)) - Number(isShown(a)))
-	if (!found.length) throw new UserError("この prefab が使う FBX などのモデルは見つかりませんでした。")
+	if (!found.length) throw new UserError("表示できる FBX などのモデルが見つかりませんでした。")
 	const swapped = found.flatMap((use) => Object.values(use.swaps).flatMap(({ guid }) => guid ?? []))
 	const guids = [...new Set([...found.map((use) => use.model), ...swapped.filter(isReadable)])]
-	const models = new Map(guids.slice(0, MAX_MODELS).map((guid) => [guid, parseModelMeta(metas.get(guid) ?? "")]))
+	const models = new Map(guids.slice(0, limits.models).map((guid) => [guid, parseModelMeta(metas.get(guid) ?? "")]))
 	return {
 		models,
 		uses: found.filter((use) => models.has(use.model)),
@@ -138,17 +143,19 @@ export async function readPrefabLook(
 	each: Parts,
 	pathname: string,
 	dir: string,
-): Promise<{ look: Omit<PrefabLook, "id">; textures: string[] }> {
+	limits = PREFAB_LIMITS,
+): Promise<{ look: Omit<PrefabLook, "id">; textures: string[]; spawn: number | null }> {
 	const pathnames = await readPathnames(each)
 	const root = [...pathnames].find(([, path]) => path === pathname)?.[0]
 	if (!root) throw new UserError("unitypackage の中に見つかりません。", 404)
-	const sources = await readSources(each, pathnames, root)
+	const sources = await readSources(each, pathnames, root, limits.sources)
 	const scene = readPrefab(
 		root,
 		(guid) => sources.prefabs.get(guid),
 		(guid) => MODEL.test(pathnames.get(guid) ?? ""),
+		limits,
 	)
-	const { models, uses, missing } = pickModels(scene, pathnames, sources.metas)
+	const { models, uses, missing } = pickModels(scene, pathnames, sources.metas, limits)
 	const { reactions, grafts, synced, dynamic } = readDeclared(scene, sources.lists)
 	const needed = new Set<string | null | undefined>([
 		...materialsIn(reactions),
@@ -160,12 +167,14 @@ export async function readPrefabLook(
 	const chosen = [...sources.materials]
 		.filter((material) => guessing || !rank(material))
 		.sort((a, b) => rank(a) - rank(b))
-	const { materials, textures } = await withTextures(each, dir, pathnames, chosen)
+	const { materials, textures } = await withTextures(each, dir, pathnames, chosen, limits.textures)
 	const order = new Map(chosen.map(([guid], index) => [guid, index]))
 	const indexOf = (guid: string | null | undefined) => order.get(guid ?? "") ?? null
 	const seats = new Map([...models.keys()].map((guid, index) => [guid, index]))
 	const { joints, seat, seatObject } = newJoints(scene)
 	const toUse = newTranslator(seats, seat, indexOf)
+	const [spawned] = scene.spawns
+	const spawn = spawned ? seat(spawned) : null
 	return {
 		look: {
 			synced,
@@ -176,7 +185,9 @@ export async function readPrefabLook(
 			})),
 			grafts: grafts.map(({ host, ...graft }) => ({ ...graft, joint: seatObject(host) })),
 			missing: scene.missing + missing,
-			materials,
+			materials: scene.spawns.length
+				? materials.map((material, i) => ({ ...material, ...parseSurface(chosen[i]![1]) }))
+				: materials,
 			clips: sources.clips.sort((a, b) => a.path.localeCompare(b.path, "ja")),
 			models: [...models].map(([guid, { scale, ids, remap }]) => ({
 				path: pathnames.get(guid)!,
@@ -188,5 +199,6 @@ export async function readPrefabLook(
 			joints,
 		},
 		textures,
+		spawn,
 	}
 }
