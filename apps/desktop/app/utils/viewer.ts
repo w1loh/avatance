@@ -5,7 +5,7 @@ import type { Look } from "./looks"
 import { restPose, type Vec } from "./matrix"
 import type { Model } from "./mesh"
 import { FOV, framing, pan, reachOf, type Camera, type Extent, type Projection } from "./orbit-camera"
-import { programs, type Program } from "./shaders"
+import { contextOf, programs, type Program } from "./shaders"
 
 export type ViewMode = "color" | "wire"
 function layerOf(gl: WebGL2RenderingContext, model: Model) {
@@ -64,8 +64,7 @@ export interface Closeup extends View {
 const ANGLED: View = { yaw: -0.5, pitch: 0.3 }
 
 export function viewer(canvas: HTMLCanvasElement) {
-	const gl = canvas.getContext("webgl2", { antialias: true })
-	if (!gl) throw new Error("WebGL2 を利用できません")
+	const gl = contextOf(canvas)
 	const { line, surface } = programs(gl)
 	const layers: Layer[] = []
 	const camera: Camera = { ...ANGLED, distance: 1, target: [0, 0, 0] }

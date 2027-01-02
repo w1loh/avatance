@@ -13,7 +13,7 @@ const items = computed(
 			label: a.active ? a.name : `${a.name}（非表示）`,
 			value: a.key,
 			description: a.scene,
-		})) ?? [],
+		})) ?? null,
 )
 const request = computed(() => ({
 	base: `/api/projects/${props.projectId}`,
@@ -31,41 +31,25 @@ onMounted(async () => {
 </script>
 
 <template>
-	<BaseModal :title="`${name} のアバター`" :width="800" @close="emit('close')">
-		<p v-if="!avatars" class="empty" role="status">シーンからアバターを探しています。</p>
-		<p v-else-if="!avatar" class="empty">
-			保存済みのシーンにアバターが見つかりませんでした。Unity でアバターをシーンに配置し、保存してください。
-		</p>
-		<div v-else class="avatar">
-			<FieldRow v-if="avatars.length > 1" label="アバター"
-				><USelectMenu
-					v-model="key"
-					class="w-full"
-					:items="items"
-					value-key="value"
-					:filter-fields="['label', 'description']"
-					:search-input="{ placeholder: 'アバターを検索' }"
-					aria-label="アバター"
-			/></FieldRow>
+	<SceneModal
+		v-model="key"
+		:title="`${name} のアバター`"
+		kind="アバター"
+		:width="800"
+		:choices="items"
+		@close="emit('close')"
+	>
+		<template #empty
+			>保存済みのシーンにアバターが見つかりませんでした。Unity
+			でアバターをシーンに配置し、保存してください。</template
+		>
+		<template v-if="avatar">
 			<ModelView :key="key" v-slot="{ stage, settled }" :request="request" :name="avatar.name">
 				<CoverShoot :project-id="projectId" :snapshot="stage.snapshot" :disabled="!settled" />
 			</ModelView>
 			<p class="note">
 				最後に保存した {{ avatar.scene }} の内容です。Unity で変更した場合は、保存してから開き直してください。
 			</p>
-		</div>
-	</BaseModal>
+		</template>
+	</SceneModal>
 </template>
-
-<style scoped>
-.avatar {
-	display: grid;
-	gap: 12px;
-}
-.avatar :deep(.model) {
-	height: 45vh;
-	overflow: hidden;
-	border: 1px solid var(--line);
-	border-radius: 2px;
-}
-</style>

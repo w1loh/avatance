@@ -13,11 +13,12 @@ const TEXTURE_TOTAL = 512 * 1024 * 1024
 const TILE =
 	/^ *- _MainTex:\s+m_Texture: .*\s+m_Scale: \{x: ([^,}]+), y: ([^,}]+)\}\s+m_Offset: \{x: ([^,}]+), y: ([^,}]+)\}/m
 
+const queueOf = (text: string) => Number(text.match(/^ *m_CustomRenderQueue: (-?\d+)/m)?.[1] ?? -1)
+
 export function parseSurface(text: string): Pick<LookMaterial, "clear" | "tile"> {
 	const tile = text.match(TILE)?.slice(1).map(Number)
-	const queue = Number(text.match(/^ *m_CustomRenderQueue: (-?\d+)/m)?.[1] ?? -1)
 	return {
-		clear: queue >= 3000 || /^ *RenderType: Transparent/m.test(text),
+		clear: queueOf(text) >= 3000 || /^ *RenderType: Transparent/m.test(text),
 		...(tile?.every(Number.isFinite) ? { tile: tile as LookMaterial["tile"] } : {}),
 	}
 }
@@ -32,12 +33,11 @@ export function parseMaterial(name: string, text: string): Omit<LookMaterial, "t
 		Number.isFinite(v) ? Math.min(Math.max(v, 0), 1) : 1,
 	) as LookMaterial["color"]
 	const cutoff = number("_Cutoff", 0.5)
-	const queue = Number(text.match(/^ *m_CustomRenderQueue: (-?\d+)/m)?.[1] ?? -1)
 	return {
 		name,
 		color,
 		cutoff,
-		alpha: cutoff !== 0.5 || queue >= 2450,
+		alpha: cutoff !== 0.5 || queueOf(text) >= 2450,
 		guid: text.match(/- _MainTex:\s+m_Texture: \{fileID: \d+, guid: ([0-9a-f]{32})/)?.[1],
 	}
 }

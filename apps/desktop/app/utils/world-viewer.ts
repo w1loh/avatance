@@ -1,8 +1,9 @@
 import { mipmapped } from "./gpu-model"
 import { depthOf, orthographic, perspective, type Vec } from "./matrix"
 import { centerOf, FOV, pan, reachOf, viewOf, type Camera, type Projection } from "./orbit-camera"
-import { compile } from "./shaders"
+import { compile, contextOf } from "./shaders"
 import type { World, WorldDraw } from "./world"
+import type { Outlook } from "./world-outlook"
 
 const SKY = [0.62, 0.76, 0.9] as const
 const WALL = [0.8, 0.8, 0.79, 1]
@@ -56,61 +57,71 @@ void main() {
 	result = vec4(min(c.rgb * light, 1.0) * a, a);
 }`
 
-function contextOf(canvas: HTMLCanvasElement): WebGL2RenderingContext {
-	const gl = canvas.getContext("webgl2", { antialias: true })
-	if (!gl) throw new Error("WebGL2 を利用できません")
-	return gl
+interface Shown {
+	draw: WorldDraw
+	vao: WebGLVertexArrayObject
 }
 
-export function worldViewer(canvas: HTMLCanvasElement) {
-	const gl = contextOf(canvas)
-	const { program, at } = compile(gl, VERTEX, FRAGMENT, ["position", "uv", "place"])
+function uploadWorld(gl: WebGL2RenderingContext, { geometries, draws }: World) {
 	const buffers: WebGLBuffer[] = []
-	const textures: (WebGLTexture | null)[] = []
-	const camera: Camera = { yaw: 0, pitch: PITCH, distance: 1, target: [0, 0, 0] }
-	let pivot: Vec = [0, 0, 0]
-	let reach = reachOf([{ min: [0, 0, 0], max: [1, 1, 1] }])
-	let shown: { draw: WorldDraw; vao: WebGLVertexArrayObject }[] = []
-	let projection: Projection = "persp"
-	let cut: number | null = null
-	let sky = true
-
-	function buffer(data: Float32Array) {
+	const buffer = (data: Float32Array) => {
 		const made = gl.createBuffer()
 		gl.bindBuffer(gl.ARRAY_BUFFER, made)
 		gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
 		buffers.push(made)
 		return made
 	}
-	function attribute(index: number, size: number, stride = 0, offset = 0, divisor = 0) {
+	const attribute = (index: number, size: number, stride = 0, offset = 0, divisor = 0) => {
 		gl.enableVertexAttribArray(index)
 		gl.vertexAttribPointer(index, size, gl.FLOAT, false, stride, offset)
 		gl.vertexAttribDivisor(index, divisor)
 	}
-	function show({ geometries, draws, min, max, outlook }: World) {
-		const held = geometries.map(({ positions, uvs }) => [buffer(positions), buffer(uvs)] as const)
-		shown = draws.map((draw) => {
-			const vao = gl.createVertexArray()
-			gl.bindVertexArray(vao)
-			const [positions, uvs] = held[draw.geometry]!
-			gl.bindBuffer(gl.ARRAY_BUFFER, positions)
-			attribute(0, 3)
-			gl.bindBuffer(gl.ARRAY_BUFFER, uvs)
-			attribute(1, 2)
-			buffer(draw.places)
-			for (let column = 0; column < 4; column++) attribute(PLACE + column, 4, 64, column * 16, 1)
-			return { draw, vao }
-		})
-		gl.bindVertexArray(null)
-		reach = reachOf([{ min, max }])
-		pivot = outlook.eye
-		const [x, , z] = outlook.ahead
-		Object.assign(camera, {
-			yaw: (Math.hypot(x, z) > 1e-3 ? Math.atan2(x, -z) : 0) + SIDEWAYS,
-			pitch: PITCH,
-			distance: outlook.room / Math.tan(FOV / 2),
-			target: [0, 0, 0],
-		})
+	const held = geometries.map(({ positions, uvs }) => [buffer(positions), buffer(uvs)] as const)
+	const shown = draws.map((draw): Shown => {
+		const vao = gl.createVertexArray()
+		gl.bindVertexArray(vao)
+		const [positions, uvs] = held[draw.geometry]!
+		gl.bindBuffer(gl.ARRAY_BUFFER, positions)
+		attribute(0, 3)
+		gl.bindBuffer(gl.ARRAY_BUFFER, uvs)
+		attribute(1, 2)
+		buffer(draw.places)
+		for (let column = 0; column < 4; column++) attribute(PLACE + column, 4, 64, column * 16, 1)
+		return { draw, vao }
+	})
+	gl.bindVertexArray(null)
+	return { buffers, shown }
+}
+
+const facing = ({ ahead: [x, , z], room }: Outlook): Camera => ({
+	yaw: (Math.hypot(x, z) > 1e-3 ? Math.atan2(x, -z) : 0) + SIDEWAYS,
+	pitch: PITCH,
+	distance: room / Math.tan(FOV / 2),
+	target: [0, 0, 0],
+})
+
+export function worldViewer(canvas: HTMLCanvasElement) {
+	const gl = contextOf(canvas)
+	const { program, at } = compile(gl, VERTEX, FRAGMENT, ["position", "uv", "place"])
+	const textures: (WebGLTexture | null)[] = []
+	const camera: Camera = { yaw: 0, pitch: PITCH, distance: 1, target: [0, 0, 0] }
+	let pivot: Vec = [0, 0, 0]
+	let reach = reachOf([{ min: [0, 0, 0], max: [1, 1, 1] }])
+	let buffers: WebGLBuffer[] = []
+	let solid: Shown[] = []
+	let clear: Shown[] = []
+	let projection: Projection = "persp"
+	let cut: number | null = null
+	let sky = true
+
+	function show(world: World) {
+		const uploaded = uploadWorld(gl, world)
+		buffers = uploaded.buffers
+		solid = uploaded.shown.filter(({ draw }) => !draw.look?.clear)
+		clear = uploaded.shown.filter(({ draw }) => draw.look?.clear)
+		reach = reachOf([world])
+		pivot = world.outlook.eye
+		Object.assign(camera, facing(world.outlook))
 	}
 	function project(view: Float32Array, aspect: number) {
 		const depth = depthOf(view, reach.center)
@@ -119,7 +130,7 @@ export function worldViewer(canvas: HTMLCanvasElement) {
 		const near = Math.max(camera.distance * NEAR.share, NEAR.least)
 		return perspective(FOV, aspect, near, Math.max(depth + reach.radius, near * 2))
 	}
-	function paint({ look, start, count, places }: WorldDraw, vao: WebGLVertexArrayObject) {
+	function paint({ draw: { look, start, count, places }, vao }: Shown) {
 		const texture = look?.texture == null ? null : (textures[look.texture] ?? null)
 		gl.bindTexture(gl.TEXTURE_2D, texture)
 		gl.uniform1i(at("textured"), texture ? 1 : 0)
@@ -145,13 +156,12 @@ export function worldViewer(canvas: HTMLCanvasElement) {
 		gl.uniform1f(at("top"), cut ?? 1e9)
 		gl.uniform1i(at("image"), 0)
 		gl.activeTexture(gl.TEXTURE0)
-		for (const one of shown) if (!one.draw.look?.clear) paint(one.draw, one.vao)
-		const clear = shown.filter((one) => one.draw.look?.clear)
+		solid.forEach(paint)
 		clear.sort((a, b) => depthOf(view, b.draw.center) - depthOf(view, a.draw.center))
 		gl.enable(gl.BLEND)
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 		gl.depthMask(false)
-		for (const one of clear) paint(one.draw, one.vao)
+		clear.forEach(paint)
 		gl.depthMask(true)
 		gl.disable(gl.BLEND)
 		gl.bindVertexArray(null)
@@ -177,7 +187,7 @@ export function worldViewer(canvas: HTMLCanvasElement) {
 		},
 		dispose() {
 			for (const b of buffers) gl.deleteBuffer(b)
-			for (const { vao } of shown) gl.deleteVertexArray(vao)
+			for (const { vao } of [...solid, ...clear]) gl.deleteVertexArray(vao)
 			for (const t of textures) if (t) gl.deleteTexture(t)
 			gl.deleteProgram(program)
 			gl.getExtension("WEBGL_lose_context")?.loseContext()

@@ -14,6 +14,7 @@ const SCENE = /^Assets\/.*\.unity$/i
 export const SCENE_SIZE = 64 * 1024 * 1024
 const MAX_SCENES = 40
 const MAX_DEPTH = 8
+const MAX_KEPT = 2
 
 export interface Place {
 	id: string
@@ -26,15 +27,14 @@ interface SceneFile {
 }
 export interface Found extends Pick<ProjectAvatar, "key" | "name" | "scene" | "active" | "saved"> {}
 export interface Source {
-	project: string
 	path: string
 	guids: Map<string, string>
 	paths: Set<string>
 }
 
-export async function readSource({ id, path }: Place): Promise<Source> {
+export async function readSource({ path }: Place): Promise<Source> {
 	const guids = await readGuids(path, () => () => {})
-	return { project: id, path, guids, paths: new Set(guids.values()) }
+	return { path, guids, paths: new Set(guids.values()) }
 }
 
 export async function scenesOf({ path, guids }: Source): Promise<SceneFile[]> {
@@ -76,14 +76,20 @@ export function newDescriber({ path, guids }: Source, isDescribed: (text: string
 }
 
 export abstract class SceneShots<Kept extends Source> {
-	protected kept: Kept | null = null
+	private readonly kept = new Map<string, Kept>()
+	private readonly reading = new Map<string, Promise<Kept>>()
 
 	constructor(
 		protected readonly lib: Library,
 		protected readonly find: (id: string) => Promise<Place>,
 	) {}
 
-	abstract list(id: string): Promise<ProjectAvatar[]>
+	protected abstract read(place: Place): Promise<{ kept: Kept; found: Found[] }>
+
+	async list(id: string): Promise<ProjectAvatar[]> {
+		await this.refresh(id)
+		return this.stored(id)
+	}
 
 	stored(id: string): ProjectAvatar[] {
 		return this.lib
@@ -115,7 +121,7 @@ export abstract class SceneShots<Kept extends Source> {
 		return row ? [row.picture, row.face] : []
 	}
 
-	protected store({ id, path }: Place, found: Found[]): void {
+	private store({ id, path }: Place, found: Found[]): void {
 		transaction(this.lib.db, () => {
 			this.lib.run("INSERT INTO projects (id, path) VALUES (?, ?) ON CONFLICT(id) DO NOTHING", id, path)
 			const keys = new Set(found.map(({ key }) => key))
@@ -163,9 +169,22 @@ export abstract class SceneShots<Kept extends Source> {
 		}
 	}
 
-	protected async open(id: string): Promise<Kept> {
-		if (this.kept?.project !== id) await this.list(id)
-		return this.kept!
+	protected async refresh(id: string): Promise<Kept> {
+		const place = await this.find(id)
+		const { kept, found } = await this.read(place)
+		this.store(place, found)
+		this.kept.delete(id)
+		this.kept.set(id, kept)
+		for (const old of this.kept.keys()) if (this.kept.size > MAX_KEPT) this.kept.delete(old)
+		return kept
+	}
+
+	protected open(id: string): Promise<Kept> {
+		const kept = this.kept.get(id)
+		if (kept) return Promise.resolve(kept)
+		const reading = this.reading.get(id) ?? this.refresh(id).finally(() => this.reading.delete(id))
+		this.reading.set(id, reading)
+		return reading
 	}
 
 	async model(id: string, path: string): Promise<string> {

@@ -1,12 +1,21 @@
 import { stat } from "node:fs/promises"
 import { join } from "node:path"
-import type { PrefabLook, ProjectAvatar } from "../../../shared/types"
+import type { PrefabLook } from "../../../shared/types"
 import { UserError } from "../errors"
 import { readPrefabLook } from "../prefab-look"
 import { inTempDir, keepLook } from "../unity-assets"
 import { isDescribed, sceneRoots, type SceneRoot } from "./scene"
 import { readParts, readSmall } from "./scene-parts"
-import { newDescriber, readSource, SCENE_SIZE, scenesOf, SceneShots, type Found, type Source } from "./scene-shots"
+import {
+	newDescriber,
+	readSource,
+	SCENE_SIZE,
+	scenesOf,
+	SceneShots,
+	type Found,
+	type Place,
+	type Source,
+} from "./scene-shots"
 
 interface Kept extends Source {
 	roots: Map<string, SceneRoot>
@@ -25,17 +34,16 @@ export class ProjectAvatars extends SceneShots<Kept> {
 		return Math.floor(Math.max(scene, ...times))
 	}
 
-	async list(id: string): Promise<ProjectAvatar[]> {
-		const place = await this.find(id)
+	protected async read(place: Place) {
 		const kept: Kept = { ...(await readSource(place)), roots: new Map() }
 		const isAvatar = newDescriber(kept, isDescribed)
-		const avatars: Found[] = []
+		const found: Found[] = []
 		for (const { scene, at } of await scenesOf(kept)) {
 			for (const root of sceneRoots(await readSmall(join(kept.path, scene), SCENE_SIZE))) {
 				if (!(await isAvatar(root.described, root.sources))) continue
 				const key = `${scene}#${root.id}`
 				kept.roots.set(key, root)
-				avatars.push({
+				found.push({
 					key,
 					name: root.name || "アバター",
 					scene,
@@ -44,12 +52,7 @@ export class ProjectAvatars extends SceneShots<Kept> {
 				})
 			}
 		}
-		this.kept = kept
-		this.store(
-			place,
-			avatars.sort((a, b) => Number(b.active) - Number(a.active)),
-		)
-		return this.stored(id)
+		return { kept, found: found.sort((a, b) => Number(b.active) - Number(a.active)) }
 	}
 
 	async look(id: string, key: string): Promise<PrefabLook> {

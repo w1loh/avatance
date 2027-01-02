@@ -6,7 +6,8 @@ import { viewOf } from "../app/utils/orbit-camera"
 import { packModel, unpackModel } from "../app/utils/packed-model"
 import { coverage } from "../app/utils/portrait"
 import { openBuiltin } from "../app/utils/primitives"
-import { isBelow, readWorld } from "../app/utils/world"
+import { readWorld } from "../app/utils/world"
+import { isBelow } from "../app/utils/world-outlook"
 import { Library } from "../server/lib/library"
 import { NO_PROGRESS } from "../server/lib/progress"
 import { ProjectAvatars } from "../server/lib/projects/avatars"
@@ -174,6 +175,33 @@ it("prefab のスポーン地点をシーンで差し替えた場合に従う", 
 	)
 	const { outlook } = open(await worlds.look("p", "Assets/A.unity"))
 	expect(outlook.eye[0]).toBeCloseTo(-7)
+})
+
+it("2つのプロジェクトを交互に読んでも、一覧を読み直さない", async () => {
+	write("Assets/A.unity", room(spot(10, "Box", 0), shaped(10, cube)))
+	write(MODEL, fbx())
+	let reads = 0
+	const shared = new ProjectWorlds(lib, async (id) => {
+		reads++
+		return { id, path: project }
+	})
+	const model = (id: string) => shared.model(id, MODEL)
+	await Promise.all([model("p"), model("q"), model("p"), model("q")])
+	await model("p")
+	await model("q")
+	expect(reads).toBe(2)
+})
+
+it("読み取れない形を数える", async () => {
+	write(MODEL, fbx())
+	write(
+		"Assets/A.unity",
+		room(spot(10, "Box", 0), shaped(10, cube), instance(700, MODEL, change(400000, MODEL, "m_LocalPosition.y", 6))),
+	)
+	const look = await worlds.look("p", "Assets/A.unity")
+	const files = look.models.map(({ path }) => (path === BUILTIN.path ? openBuiltin() : null))
+	expect(readWorld(look, files).missing).toBe(1)
+	expect(open(look).missing).toBe(0)
 })
 
 it("何も置いていないワールドは断る", async () => {
