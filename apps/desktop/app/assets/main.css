@@ -1689,9 +1689,9 @@
 			display: flex;
 			align-items: center;
 			gap: 6px;
-			button:not([aria-pressed="true"]) {
-				background: var(--chrome);
-			}
+			padding: 4px;
+			background: var(--chrome);
+			border-radius: 2px;
 		}
 		.gizmo {
 			position: absolute;

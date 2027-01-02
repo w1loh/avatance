@@ -81,6 +81,7 @@ export function pathsOf({ bones, collapsed }: Pick<ModelFile, "bones" | "collaps
 export function newPlacer(
 	{ joints, models, grafts }: Pick<PrefabLook, "joints" | "models" | "grafts">,
 	files: (ModelFile | null)[],
+	isScene = false,
 ) {
 	const placed = new Map<number, Anchor | null>()
 	const inside = new Map<PrefabUse, Anchor[]>()
@@ -126,7 +127,7 @@ export function newPlacer(
 			return anchors[bone + 1] ?? null
 		}
 		const local = adjusted(identity(), move)
-		if (parent === null) return { name, above: null, world: upright(local) }
+		if (parent === null) return { name, above: null, world: isScene ? local : upright(local) }
 		const above = jointAt(parent, depth + 1)
 		return above && { name, above, world: chain(above.world, local) }
 	}
@@ -139,7 +140,7 @@ export function newPlacer(
 		const base = use.base === null ? null : jointAt(use.base, depth + 1)
 		const moveOf = (path: string[]) => {
 			const move = use.moves[idOf("Transform", path)]
-			return move && !path.length && use.base === null ? scaleOnly(move) : move
+			return move && !isScene && !path.length && use.base === null ? scaleOnly(move) : move
 		}
 		const above = base?.world ?? identity()
 		const root: Anchor = {

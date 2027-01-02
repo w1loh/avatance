@@ -1,4 +1,5 @@
-import { RIGHT_ANGLE, type Viewer } from "~/utils/viewer"
+import { RIGHT_ANGLE, type Camera } from "~/utils/orbit-camera"
+import type { StageView } from "./useStage"
 
 const ARROWS: Record<string, [number, number]> = {
 	ArrowLeft: [-1, 0],
@@ -11,12 +12,12 @@ const TURN_KEY = 0.15
 const PAN_KEY = 20
 const LEFT = 0
 
-export function useOrbit(viewer: () => Viewer | undefined, paint: () => void) {
-	let start: Viewer["camera"] | undefined
+export function useOrbit(viewer: () => StageView | undefined, paint: () => void, nearest = 0.1) {
+	let start: Camera | undefined
 	let drag: { x: number; y: number; pans: boolean } | null = null
 	const pointed = ref(false)
 
-	const copy = (camera: Viewer["camera"]) => ({ ...camera, target: [...camera.target] as typeof camera.target })
+	const copy = (camera: Camera) => ({ ...camera, target: [...camera.target] as typeof camera.target })
 	function remember() {
 		const view = viewer()
 		if (view) start = copy(view.camera)
@@ -63,7 +64,7 @@ export function useOrbit(viewer: () => Viewer | undefined, paint: () => void) {
 		const view = viewer()
 		if (!view || !start) return
 		const next = view.camera.distance * Math.exp(event.deltaY * 0.001)
-		view.camera.distance = Math.min(start.distance * 4, Math.max(start.distance * 0.1, next))
+		view.camera.distance = Math.min(start.distance * 4, Math.max(start.distance * nearest, next))
 		paint()
 	}
 	function key(event: KeyboardEvent) {

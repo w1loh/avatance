@@ -19,10 +19,16 @@ function keep(avatar: ProjectAvatar, portrait: Portrait | null) {
 </script>
 
 <template>
-	<section aria-label="アバター">
+	<section :aria-label="avatars[0]?.world ? 'ワールド' : 'アバター'">
 		<SideScroll class="avatars">
-			<button v-for="avatar in avatars" :key="avatar.key" type="button" @click="emit('open', avatar.key)">
-				<AvatarShot
+			<button
+				v-for="avatar in avatars"
+				:key="avatar.key"
+				type="button"
+				:class="{ world: avatar.world }"
+				@click="emit('open', avatar.key)"
+			>
+				<ProjectShot
 					v-if="avatar === drawing"
 					:key="stampOf(avatar)"
 					class="picture"
@@ -37,7 +43,9 @@ function keep(avatar: ProjectAvatar, portrait: Portrait | null) {
 					alt=""
 					@error="lost.add(avatar.picture!)"
 				/>
-				<span v-else class="picture blank"><UIcon name="i-lucide-person-standing" /></span>
+				<span v-else class="picture blank"
+					><UIcon :name="avatar.world ? 'i-lucide-globe' : 'i-lucide-person-standing'"
+				/></span>
 				<span class="text">
 					<strong>{{ avatar.name }}</strong>
 					<small>{{ avatar.active ? "" : "非表示・" }}{{ avatar.scene.split("/").pop() }}</small>
@@ -101,6 +109,11 @@ function keep(avatar: ProjectAvatar, portrait: Portrait | null) {
 	margin-inline: -20px -12px;
 	object-fit: contain;
 	overflow: hidden;
+}
+.world .picture {
+	width: 112px;
+	margin-inline: 0 12px;
+	border-radius: 2px;
 }
 .blank {
 	display: grid;

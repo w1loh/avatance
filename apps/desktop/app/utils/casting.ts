@@ -82,12 +82,12 @@ const plain = (mesh: FileMesh): Casting => ({
 
 const isSeen = ({ actor }: Casting) => actor.enabled && !actor.off.length
 
-function gathered(casts: Casting[], placeOf: (use: PrefabUse) => string): Casting[] {
+function gathered(casts: Casting[], placeOf: (use: PrefabUse) => string, limit: number): Casting[] {
 	if (casts.length < 2) return casts
 	const groups = new Map<string, Casting[]>()
 	for (const cast of casts) {
 		const place = `${cast.swap?.model}:${cast.swap?.mesh}:${placeOf(cast.use!)}`
-		const group = groups.get(place) ?? (groups.size < MAX_PLACES ? [] : groups.values().next().value!)
+		const group = groups.get(place) ?? (groups.size < limit ? [] : groups.values().next().value!)
 		if (!group.length) groups.set(place, group)
 		group.push(cast)
 	}
@@ -101,6 +101,7 @@ export function castIn(
 	file: ModelFile,
 	{ ids, uses }: PrefabModel,
 	placeOf: (use: PrefabUse) => string,
+	limit = MAX_PLACES,
 ): { casts: Casting[]; unread: number } {
 	const { meshes } = file
 	if (!uses.length) return { casts: [], unread: 0 }
@@ -111,6 +112,7 @@ export function castIn(
 		gathered(
 			uses.flatMap((use) => castOf(mesh, use, identities[i]!) ?? []),
 			placeOf,
+			limit,
 		),
 	)
 	return { casts, unread: strays.filter((use) => !use.gone).length }

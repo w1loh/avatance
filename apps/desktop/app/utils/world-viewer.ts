@@ -1,0 +1,188 @@
+import { mipmapped } from "./gpu-model"
+import { depthOf, orthographic, perspective, type Vec } from "./matrix"
+import { centerOf, FOV, pan, reachOf, viewOf, type Camera, type Projection } from "./orbit-camera"
+import { compile } from "./shaders"
+import type { World, WorldDraw } from "./world"
+
+const SKY = [0.62, 0.76, 0.9] as const
+const WALL = [0.8, 0.8, 0.79, 1]
+const PLAIN = [1, 1, 0, 0]
+const SIDEWAYS = Math.atan2(0.6, 0.8)
+const PITCH = Math.atan(0.8)
+const NEAR = { share: 0.02, least: 0.05 }
+const PLACE = 2
+
+const VERTEX = `#version 300 es
+uniform mat4 view;
+uniform mat4 projection;
+uniform vec4 tile;
+in vec3 position;
+in vec2 uv;
+in mat4 place;
+out vec3 world;
+out vec3 seen;
+out vec2 coord;
+void main() {
+	vec4 p = place * vec4(position, 1.0);
+	vec4 v = view * p;
+	world = p.xyz;
+	seen = v.xyz;
+	coord = uv * tile.xy + tile.zw;
+	gl_Position = projection * v;
+}`
+
+const FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D image;
+uniform bool textured;
+uniform bool cutout;
+uniform bool clear;
+uniform float cutoff;
+uniform float top;
+uniform vec4 tint;
+in vec3 world;
+in vec3 seen;
+in vec2 coord;
+out vec4 result;
+void main() {
+	if (world.y > top) discard;
+	vec4 p = textured ? texture(image, coord) : vec4(1.0);
+	vec4 c = vec4(p.rgb / max(p.a, 1e-4), p.a) * tint;
+	if (cutout && c.a < cutoff) discard;
+	vec3 n = normalize(cross(dFdx(world), dFdy(world)));
+	if (dot(normalize(cross(dFdx(seen), dFdy(seen))), seen) > 0.0) n = -n;
+	float light = 0.68 + 0.24 * n.y + 0.18 * abs(dot(n, normalize(vec3(0.5, 0.2, 0.8))));
+	float a = clear ? clamp(c.a, 0.0, 1.0) : 1.0;
+	result = vec4(min(c.rgb * light, 1.0) * a, a);
+}`
+
+function contextOf(canvas: HTMLCanvasElement): WebGL2RenderingContext {
+	const gl = canvas.getContext("webgl2", { antialias: true })
+	if (!gl) throw new Error("WebGL2 を利用できません")
+	return gl
+}
+
+export function worldViewer(canvas: HTMLCanvasElement) {
+	const gl = contextOf(canvas)
+	const { program, at } = compile(gl, VERTEX, FRAGMENT, ["position", "uv", "place"])
+	const buffers: WebGLBuffer[] = []
+	const textures: (WebGLTexture | null)[] = []
+	const camera: Camera = { yaw: 0, pitch: PITCH, distance: 1, target: [0, 0, 0] }
+	let pivot: Vec = [0, 0, 0]
+	let reach = reachOf([{ min: [0, 0, 0], max: [1, 1, 1] }])
+	let shown: { draw: WorldDraw; vao: WebGLVertexArrayObject }[] = []
+	let projection: Projection = "persp"
+	let cut: number | null = null
+	let sky = true
+
+	function buffer(data: Float32Array) {
+		const made = gl.createBuffer()
+		gl.bindBuffer(gl.ARRAY_BUFFER, made)
+		gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
+		buffers.push(made)
+		return made
+	}
+	function attribute(index: number, size: number, stride = 0, offset = 0, divisor = 0) {
+		gl.enableVertexAttribArray(index)
+		gl.vertexAttribPointer(index, size, gl.FLOAT, false, stride, offset)
+		gl.vertexAttribDivisor(index, divisor)
+	}
+	function show({ geometries, draws, min, max, outlook }: World) {
+		const held = geometries.map(({ positions, uvs }) => [buffer(positions), buffer(uvs)] as const)
+		shown = draws.map((draw) => {
+			const vao = gl.createVertexArray()
+			gl.bindVertexArray(vao)
+			const [positions, uvs] = held[draw.geometry]!
+			gl.bindBuffer(gl.ARRAY_BUFFER, positions)
+			attribute(0, 3)
+			gl.bindBuffer(gl.ARRAY_BUFFER, uvs)
+			attribute(1, 2)
+			buffer(draw.places)
+			for (let column = 0; column < 4; column++) attribute(PLACE + column, 4, 64, column * 16, 1)
+			return { draw, vao }
+		})
+		gl.bindVertexArray(null)
+		reach = reachOf([{ min, max }])
+		pivot = outlook.eye
+		const [x, , z] = outlook.ahead
+		Object.assign(camera, {
+			yaw: (Math.hypot(x, z) > 1e-3 ? Math.atan2(x, -z) : 0) + SIDEWAYS,
+			pitch: PITCH,
+			distance: outlook.room / Math.tan(FOV / 2),
+			target: [0, 0, 0],
+		})
+	}
+	function project(view: Float32Array, aspect: number) {
+		const depth = depthOf(view, reach.center)
+		if (projection === "iso")
+			return orthographic(camera.distance * Math.tan(FOV / 2), aspect, depth - reach.radius, depth + reach.radius)
+		const near = Math.max(camera.distance * NEAR.share, NEAR.least)
+		return perspective(FOV, aspect, near, Math.max(depth + reach.radius, near * 2))
+	}
+	function paint({ look, start, count, places }: WorldDraw, vao: WebGLVertexArrayObject) {
+		const texture = look?.texture == null ? null : (textures[look.texture] ?? null)
+		gl.bindTexture(gl.TEXTURE_2D, texture)
+		gl.uniform1i(at("textured"), texture ? 1 : 0)
+		gl.uniform1i(at("cutout"), look?.alpha && !look.clear ? 1 : 0)
+		gl.uniform1i(at("clear"), look?.clear ? 1 : 0)
+		gl.uniform1f(at("cutoff"), look?.cutoff ?? 0.5)
+		gl.uniform4fv(at("tint"), look?.color ?? WALL)
+		gl.uniform4fv(at("tile"), look?.tile ?? PLAIN)
+		gl.bindVertexArray(vao)
+		gl.drawArraysInstanced(gl.TRIANGLES, start, count, places.length / 16)
+	}
+	function draw() {
+		const { width, height } = canvas
+		gl.viewport(0, 0, width, height)
+		const [r, g, b] = sky ? SKY : [0, 0, 0]
+		gl.clearColor(r!, g!, b!, sky ? 1 : 0)
+		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+		gl.enable(gl.DEPTH_TEST)
+		gl.useProgram(program)
+		const view = viewOf(camera, centerOf(camera, pivot))
+		gl.uniformMatrix4fv(at("view"), false, view)
+		gl.uniformMatrix4fv(at("projection"), false, project(view, width / height))
+		gl.uniform1f(at("top"), cut ?? 1e9)
+		gl.uniform1i(at("image"), 0)
+		gl.activeTexture(gl.TEXTURE0)
+		for (const one of shown) if (!one.draw.look?.clear) paint(one.draw, one.vao)
+		const clear = shown.filter((one) => one.draw.look?.clear)
+		clear.sort((a, b) => depthOf(view, b.draw.center) - depthOf(view, a.draw.center))
+		gl.enable(gl.BLEND)
+		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+		gl.depthMask(false)
+		for (const one of clear) paint(one.draw, one.vao)
+		gl.depthMask(true)
+		gl.disable(gl.BLEND)
+		gl.bindVertexArray(null)
+	}
+	return {
+		camera,
+		draw,
+		show,
+		pan: (dx: number, dy: number) => pan(camera, canvas, dx, dy),
+		setProjection(next: Projection) {
+			projection = next
+		},
+		setCut(height: number | null) {
+			cut = height
+		},
+		drawBare() {
+			sky = false
+			draw()
+			sky = true
+		},
+		setTexture(index: number, image: ImageBitmap) {
+			textures[index] = mipmapped(gl, image)
+		},
+		dispose() {
+			for (const b of buffers) gl.deleteBuffer(b)
+			for (const { vao } of shown) gl.deleteVertexArray(vao)
+			for (const t of textures) if (t) gl.deleteTexture(t)
+			gl.deleteProgram(program)
+			gl.getExtension("WEBGL_lose_context")?.loseContext()
+		},
+	}
+}
+
+export type WorldViewer = ReturnType<typeof worldViewer>

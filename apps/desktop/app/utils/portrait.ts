@@ -71,6 +71,20 @@ export function drawPortrait(source: HTMLCanvasElement, draw: () => void): strin
 	return box && shrink(whole, box)
 }
 
+const SEEN = 0.08
+
+export function coverage(data: Uint8ClampedArray): number {
+	let seen = 0
+	for (let i = 3; i < data.length; i += 4) if (data[i]) seen++
+	return (seen * 4) / data.length
+}
+
+export function drawScenery(source: HTMLCanvasElement, drawBare: () => void, draw: () => void): string | null {
+	const bare = capture(source, drawBare, draw)
+	if (coverage(bare.getImageData(0, 0, SIZE, SIZE).data) < SEEN) return null
+	return shrink(capture(source, draw, draw))
+}
+
 export function drawSquare(source: HTMLCanvasElement, draw: () => void, restore = draw): string | null {
 	const whole = capture(source, draw, restore)
 	return findBox(whole.getImageData(0, 0, SIZE, SIZE)) && shrink(whole)

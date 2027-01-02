@@ -1,65 +1,13 @@
 import type { Frame } from "./clip"
 import { begin, drawSurfaces, drawWires, type DrawFrame, type Drawn } from "./drawing"
-import { boneTexture, morpher, upload } from "./gpu-model"
+import { boneTexture, mipmapped, morpher, upload } from "./gpu-model"
 import type { Look } from "./looks"
-import { chain, depthOf, orthographic, perspective, restPose, translation, turn, type Vec } from "./matrix"
+import { restPose, type Vec } from "./matrix"
 import type { Model } from "./mesh"
+import { FOV, framing, pan, reachOf, type Camera, type Extent, type Projection } from "./orbit-camera"
 import { programs, type Program } from "./shaders"
 
 export type ViewMode = "color" | "wire"
-export type Projection = "iso" | "persp"
-
-const FOV = 0.7
-const REACH = 1.6
-export const RIGHT_ANGLE = Math.PI / 2
-
-interface Camera {
-	yaw: number
-	pitch: number
-	distance: number
-	target: Vec
-}
-
-interface Extent {
-	center: Vec
-	radius: number
-	corners: Vec[]
-}
-
-const reachOf = (models: Model[]): Extent => {
-	const min = [0, 1, 2].map((axis) => Math.min(...models.map((m) => m.min[axis]!)))
-	const max = [0, 1, 2].map((axis) => Math.max(...models.map((m) => m.max[axis]!)))
-	return {
-		center: min.map((v, i) => (v + max[i]!) / 2) as Vec,
-		radius: Math.max(Math.hypot(...max.map((v, i) => v - min[i]!)) / 2, 1e-6),
-		corners: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [0, 1, 2].map((a) => ((i >> a) & 1 ? max : min)[a]!) as Vec),
-	}
-}
-
-function framing(
-	{ yaw, pitch, distance, target }: Camera,
-	pivot: Vec,
-	extent: Extent,
-	projection: Projection,
-	aspect: number,
-) {
-	const center = pivot.map((v, i) => v + target[i]!) as Vec
-	const view = new Float32Array(
-		chain(translation([0, 0, -distance]), turn(pitch, 1, 2), turn(yaw, 2, 0), translation(center, -1)),
-	)
-	const depth = depthOf(view, extent.center)
-	const depths = extent.corners.map((corner) => depthOf(view, corner))
-	const [near, far] = [depth - extent.radius * REACH, depth + extent.radius * REACH]
-	return {
-		view,
-		depths: [Math.min(...depths), Math.max(...depths)] as [number, number],
-		projection:
-			projection === "iso"
-				? orthographic(distance * Math.tan(FOV / 2), aspect, near, far)
-				: perspective(FOV, aspect, Math.max(near, extent.radius * 0.01), far),
-	}
-}
-
 function layerOf(gl: WebGL2RenderingContext, model: Model) {
 	const { wire, surfaces, buffers, vaos } = upload(gl, model)
 	const textures: (WebGLTexture | null)[] = []
@@ -90,15 +38,8 @@ function layerOf(gl: WebGL2RenderingContext, model: Model) {
 			for (const s of surfaces) s.look = looks.get(s.name) ?? null
 		},
 		setTexture(index: number, image: ImageBitmap) {
-			const texture = gl.createTexture()
-			gl.activeTexture(gl.TEXTURE0)
-			gl.bindTexture(gl.TEXTURE_2D, texture)
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
-			gl.generateMipmap(gl.TEXTURE_2D)
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-			image.close()
 			if (textures[index]) gl.deleteTexture(textures[index])
-			textures[index] = texture
+			textures[index] = mipmapped(gl, image)
 		},
 		release() {
 			for (const b of buffers) gl.deleteBuffer(b)
@@ -191,11 +132,7 @@ export function viewer(canvas: HTMLCanvasElement) {
 			projection = kept.projection
 			mode = kept.mode
 		},
-		pan(dx: number, dy: number) {
-			const scale = (2 * camera.distance * Math.tan(FOV / 2)) / Math.max(canvas.clientHeight, 1)
-			const r = chain(turn(camera.pitch, 1, 2), turn(camera.yaw, 2, 0))
-			for (let i = 0; i < 3; i++) camera.target[i]! += (-r[i * 4]! * dx + r[i * 4 + 1]! * dy) * scale
-		},
+		pan: (dx: number, dy: number) => pan(camera, canvas, dx, dy),
 		setInk(rgb: Vec) {
 			ink = rgb
 		},

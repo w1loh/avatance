@@ -73,7 +73,7 @@ async function remove(project: ProjectSummary) {
 					/>
 					<LayoutSwitch v-model="layout" />
 				</template>
-				<UTooltip text="一覧のすべてのプロジェクトを順に照合し、アバターの画像も作成します。"
+				<UTooltip text="一覧のすべてのプロジェクトを順に照合し、アバターとワールドの画像も作成します。"
 					><UButton
 						icon="i-lucide-refresh-cw"
 						:loading="scanning || !!rush"

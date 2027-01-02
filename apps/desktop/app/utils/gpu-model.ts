@@ -135,3 +135,14 @@ export function morpher(gl: WebGL2RenderingContext, model: Model, wire: Wire, su
 		}
 	}
 }
+
+export function mipmapped(gl: WebGL2RenderingContext, image: ImageBitmap): WebGLTexture {
+	const texture = gl.createTexture()
+	gl.activeTexture(gl.TEXTURE0)
+	gl.bindTexture(gl.TEXTURE_2D, texture)
+	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
+	gl.generateMipmap(gl.TEXTURE_2D)
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+	image.close()
+	return texture
+}

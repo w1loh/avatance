@@ -6,6 +6,9 @@ import { openUrl } from "../utils/open-url"
 import { readPrefabScene, type PrefabScene } from "../utils/prefab"
 import type { Rule } from "../utils/reaction"
 import type { ModelStats } from "../utils/stats"
+import { download, sendTextures, type TextureMessage } from "./transfer"
+
+const TEXTURE = 1024
 
 export interface ModelRequest {
 	base: string
@@ -19,34 +22,11 @@ export type ModelMessage =
 	| { type: "parsing" }
 	| { type: "model"; model: Model; stats: ModelStats; actors: Actor[]; clips: BoundClip[]; rules: Rule[] }
 	| { type: "looks"; looks: [string, Look][] }
-	| { type: "textures"; done: number; total: number }
-	| { type: "texture"; index: number; image: ImageBitmap }
+	| TextureMessage
 	| { type: "end" }
 	| { type: "error"; message: string }
 
 const send = (message: ModelMessage, transfer: Transferable[] = []) => postMessage(message, transfer)
-
-async function download(url: string, progress?: (loaded: number, total: number) => void) {
-	const response = await openUrl(url)
-	const total = Number(response.headers.get("content-length")) || 0
-	const chunks: Uint8Array[] = []
-	let loaded = 0
-	const reader = response.body!.getReader()
-	for (;;) {
-		const { done, value } = await reader.read()
-		if (done) break
-		chunks.push(value)
-		loaded += value.length
-		progress?.(loaded, total)
-	}
-	const data = new Uint8Array(loaded)
-	let at = 0
-	for (const chunk of chunks) {
-		data.set(chunk, at)
-		at += chunk.length
-	}
-	return data
-}
 
 const sendModel = (
 	model: Model,
@@ -56,23 +36,12 @@ const sendModel = (
 
 async function sendLooks(id: string, looks: [string, Look][]) {
 	send({ type: "looks", looks })
-	const used = new Set(looks.flatMap(([, m]) => (m.texture === null ? [] : [m.texture])))
-	let done = 0
-	for (const index of used) {
-		send({ type: "textures", done: done++, total: used.size })
-		try {
-			const blob = new Blob([await download(`/api/model/looks/${id}/${index}`)])
-			const image = await createImageBitmap(blob, {
-				resizeWidth: 1024,
-				resizeHeight: 1024,
-				resizeQuality: "medium",
-				imageOrientation: "flipY",
-				premultiplyAlpha: "premultiply",
-			})
-			send({ type: "texture", index, image }, [image])
-		} catch {}
-	}
-	send({ type: "textures", done, total: used.size })
+	await sendTextures(
+		id,
+		looks.map(([, look]) => look),
+		TEXTURE,
+		send,
+	)
 }
 
 type Address = (route: string, path: string) => string
