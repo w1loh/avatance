@@ -169,10 +169,11 @@ export class Projects {
 	private counts(): Map<string, number> {
 		return new Map(
 			this.lib
-				.all(`SELECT i.project_id, COUNT(*) n FROM project_items i WHERE
+				.all(`SELECT i.project_id, COUNT(*) n FROM project_items i JOIN projects pr ON pr.id = i.project_id
+        WHERE NOT (i.place = 'assets' AND EXISTS (SELECT 1 FROM json_each(pr.mistaken) WHERE value = i.package_id)) AND (
         EXISTS (SELECT 1 FROM packages p JOIN products d ON d.id = p.product_id WHERE ${LISTED}
           AND (i.place = 'assets' AND p.id = i.package_id OR i.place = 'packages' AND p.vpm_name = i.package_id))
-        OR EXISTS (SELECT 1 FROM indexes x JOIN products d ON d.id = x.product_id WHERE x.package_id = i.package_id AND ${LISTED})
+        OR EXISTS (SELECT 1 FROM indexes x JOIN products d ON d.id = x.product_id WHERE x.package_id = i.package_id AND ${LISTED}))
         GROUP BY i.project_id`)
 				.map((row) => [row.project_id as string, row.n as number]),
 		)
@@ -253,6 +254,20 @@ export class Projects {
 			this.lib.run("UPDATE projects SET credit_extras = ? WHERE id = ?", JSON.stringify(change.extras), id)
 	}
 
+	setMistaken(id: string, packageIds: string[], on: boolean): void {
+		const row = this.lib.one("SELECT mistaken FROM projects WHERE id = ?", id)
+		if (!row) {
+			if (on) throw new UserError("プロジェクトが見つかりません。", 404)
+			return
+		}
+		const marked = new Set<string>(JSON.parse(row.mistaken))
+		for (const packageId of packageIds)
+			if (on) marked.add(packageId)
+			else marked.delete(packageId)
+		const next = JSON.stringify([...marked])
+		if (next !== row.mistaken) this.lib.run("UPDATE projects SET mistaken = ? WHERE id = ?", next, id)
+	}
+
 	extras(id: string): CreditExtra[] {
 		return JSON.parse(this.lib.one("SELECT credit_extras FROM projects WHERE id = ?", id)?.credit_extras ?? "[]")
 	}
@@ -266,7 +281,7 @@ export class Projects {
 	async detail(id: string): Promise<ProjectDetail> {
 		const place = await this.find(id)
 		const saved = this.saved(id)
-		const items = saved ? this.overview.of(id)!.items : []
+		const overview = this.overview.of(id)
 		const known = new Set(
 			saved?.scan.packages
 				.filter(
@@ -278,11 +293,12 @@ export class Projects {
 		)
 		return {
 			project: await this.summary(place),
-			items,
+			items: overview?.items ?? [],
 			packages: saved?.scan.packages.filter((p) => !known.has(p.name)) ?? [],
 			unknown: saved?.scan.unknown ?? [],
 			placed: saved?.scan.placed ?? [],
 			avatars: this.avatars.stored(id),
+			mistaken: overview?.mistaken.map(({ packageId, name }) => ({ packageId, name })) ?? [],
 			shared: saved?.scan.shared ?? 0,
 			error: this.errors.get(id) ?? null,
 			scanning: this.jobs.has(id),

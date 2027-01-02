@@ -3,10 +3,9 @@ import type { ProjectItem } from "~~/shared/types"
 import type { ItemAction } from "./ProjectItemRow.vue"
 
 const props = defineProps<{ id: string }>()
-const { product } = useSync()
 const { projectId, selected } = useNav()
 const { installRequest } = useRequests()
-const { attempt, toast } = useNotice()
+const { toast } = useNotice()
 const { detail, progress, follow, scan } = useProjectDetail(
 	() => props.id,
 	(error) => {
@@ -21,11 +20,7 @@ const moving = ref<ProjectItem | null>(null)
 const updatable = computed(() => detail.value?.items.filter(isUpdatable) ?? [])
 const copyable = computed(() => !!detail.value?.items.some(isCopyable))
 const blocked = computed(() => !detail.value || detail.value.project.missing)
-const scannedAt = computed(() =>
-	detail.value?.project.scannedAt
-		? `${new Date(detail.value.project.scannedAt).toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" })} に照合`
-		: "",
-)
+const caring = computed(() => detail.value?.items.filter(needsCare) ?? [])
 
 const placed = computed(
 	() => detail.value?.placed.map((p) => ({ key: p.folder, label: p.folder, value: `${p.files}件` })) ?? [],
@@ -36,6 +31,26 @@ const packages = computed(
 const unknown = computed(
 	() => detail.value?.unknown.map((p) => ({ key: p.name, label: p.name, value: `${p.files}件` })) ?? [],
 )
+const others = computed(() => placed.value.length + unknown.value.length)
+const tab = ref("items")
+const tabs = computed(() => {
+	const found = detail.value
+	if (!found) return []
+	const counted = (value: string, label: string, icon: string, count: number) => ({
+		value,
+		label: `${label}（${count}）`,
+		icon,
+		count,
+	})
+	return [
+		counted("items", "商品", "i-lucide-package", found.items.length),
+		counted("care", "要対応", "i-lucide-circle-alert", caring.value.length),
+		counted("packages", "ほかのパッケージ", "i-lucide-blocks", packages.value.length),
+		counted("others", "ほかのファイル", "i-lucide-folder", others.value),
+		counted("mistaken", "誤判定", "i-lucide-circle-off", found.mistaken.length),
+	].filter(({ value, count }) => value === "items" || count)
+})
+const shownTab = computed(() => (tabs.value.some(({ value }) => value === tab.value) ? tab.value : "items"))
 const blank = computed(() => ({ projectId: props.id }))
 const naming = ref(false)
 const crediting = ref(false)
@@ -43,6 +58,18 @@ const inspecting = ref<string | null>(null)
 const actions = useProjectActions()
 const { create } = useSets()
 const more = computed(() => [
+	...(detail.value?.project.kind === "world"
+		? []
+		: [
+				{
+					label: "アバターの負荷",
+					icon: "i-lucide-gauge",
+					disabled: blocked.value,
+					onSelect: () => {
+						inspecting.value = ""
+					},
+				},
+			]),
 	{ label: "構成を複製", icon: "i-lucide-copy", disabled: !copyable.value, onSelect: copy },
 	{
 		label: "セットとして保存",
@@ -68,16 +95,23 @@ function act(item: ProjectItem, kind: ItemAction) {
 	else if (kind === "reinstall") installRequest.value = reinstallRequest(props.id, item)
 	else if (kind === "files") opened.value = item
 	else if (kind === "move") moving.value = item
+	else if (kind === "mistaken") actions.setMistaken(props.id, item, true)
 	else removing.value = item
 }
+const careText = computed(() => {
+	const rest = caring.value.length - updatable.value.length
+	const parts = [
+		updatable.value.length ? `更新できる商品が${updatable.value.length}件` : "",
+		rest ? `確認が必要な商品が${rest}件` : "",
+	]
+	return `${parts.filter(Boolean).join("、")}あります。`
+})
 const updateAll = () => {
 	installRequest.value = updateRequest(props.id, updatable.value)
 }
 function copy() {
 	installRequest.value = copyRequest(detail.value?.items ?? [])
 }
-
-const saveNote = (note: string) => attempt(() => api("PATCH", `/projects/${props.id}`, { note }))
 
 const launching = ref(false)
 async function openUnity() {
@@ -100,7 +134,6 @@ async function openUnity() {
 						selected = null
 					"
 				/>
-				<ProjectCover v-if="detail" :project="detail.project" />
 				<h2><ProjectIcon v-if="detail" :kind="detail.project.kind" />{{ detail?.project.name }}</h2>
 				<ProjectFavorite
 					v-if="detail"
@@ -108,20 +141,12 @@ async function openUnity() {
 					:name="detail.project.name"
 					:favorite="detail.project.favorite"
 				/>
-				<small>{{ detail?.project.unity }}</small
-				><span v-if="detail?.project.running" class="state" data-tone="ok">起動中</span>
+				<span v-if="detail?.project.running" class="state" data-tone="ok">起動中</span>
 				<span class="spacer" />
 				<div class="head-actions">
 					<UTooltip text="プロジェクトのファイルを読み取り、導入済みの商品を再度確認します。"
 						><UButton icon="i-lucide-refresh-cw" :loading="!!progress" :disabled="blocked" @click="scan"
 							>再照合</UButton
-						></UTooltip
-					>
-					<UTooltip
-						v-if="updatable.length"
-						text="更新のある Assets の商品を、手持ちの最新のバージョンでまとめて上書きします。"
-						><UButton icon="i-lucide-circle-arrow-up" :disabled="blocked" @click="updateAll"
-							>すべて更新（{{ updatable.length }}）</UButton
 						></UTooltip
 					>
 					<UTooltip text="Unity Hub でインストールした、プロジェクトと同じバージョンの Unity で開きます。"
@@ -133,13 +158,6 @@ async function openUnity() {
 							>Unity で開く</UButton
 						></UTooltip
 					>
-					<UTooltip
-						v-if="detail && detail.project.kind !== 'world'"
-						text="保存済みのシーンのアバターを表示し、ポリゴン数や同期パラメーターを数えます。"
-						><UButton icon="i-lucide-gauge" :disabled="blocked" @click="inspecting = ''"
-							>アバターの負荷</UButton
-						></UTooltip
-					>
 					<AssetsInstallButton variant="solid" :disabled="blocked" :request="blank" />
 					<UDropdownMenu :items="more"
 						><UButton icon="i-lucide-ellipsis" variant="ghost" aria-label="そのほかの操作"
@@ -148,18 +166,7 @@ async function openUnity() {
 			</header>
 		</PageBar>
 		<template v-if="detail">
-			<p class="note meta">
-				<span>{{ detail.project.path }}</span>
-				<span role="status">{{ progress ? `${progress.label}（${progress.percent}%）` : scannedAt }}</span>
-			</p>
-			<DraftInput
-				:value="detail.project.note"
-				class="page-memo"
-				variant="ghost"
-				placeholder="メモを入力"
-				aria-label="メモ"
-				:on-change="saveNote"
-			/>
+			<ProjectFacts :detail="detail" :progress="progress" />
 			<p v-if="detail.project.missing" class="problem">プロジェクトのフォルダが見つかりません。</p>
 			<p v-if="detail.error" class="problem">{{ detail.error }}</p>
 			<ProjectAvatars
@@ -169,62 +176,80 @@ async function openUnity() {
 				@open="inspecting = $event"
 			/>
 			<template v-if="detail.project.scannedAt">
-				<p v-if="!detail.items.length" class="empty">登録済みの商品と一致する素材はありません。</p>
-				<table v-else v-columns="'project-items'" class="list project-items">
-					<thead>
-						<tr>
-							<th data-grow>商品</th>
-							<th data-width="120">
-								バージョン<HelpTip
-									text="Avatance に登録済みのリリースとの比較結果です。販売者が照合用の情報を公開している場合は、手持ちにないバージョンも判定します。内容の一致が同数の場合は候補を併記します。"
-								/>
-							</th>
-							<th data-width="170">
-								状態<HelpTip
-									text="「変更」は登録済みのファイルと内容が異なる素材の数です。Unity での編集や自動保存でも発生します。画像やモデルの内容も異なる場合は「手持ちのバージョンと不一致」と表示します。"
-								/>
-							</th>
-							<th data-width="130">場所</th>
-							<th class="size" data-width="80">容量</th>
-							<th data-fixed data-width="36"><span class="sr-only">操作</span></th>
-						</tr>
-					</thead>
-					<tbody>
-						<ProjectItemRow
-							v-for="item in detail.items"
-							:key="`${item.place}/${item.packageId}`"
-							:item="item"
-							:product="product(item.productId)"
-							:on="selected === item.productId"
-							:missing="detail.project.missing"
-							@select="selected = item.productId"
-							@action="act(item, $event)"
-						/>
-					</tbody>
-				</table>
-				<p v-if="detail.shared" class="note">
-					ほかに登録済みの素材と一致するファイルが{{ detail.shared }}件あります。
-				</p>
-				<FoldSection
-					v-if="placed.length"
-					:title="`個別に導入したファイル（${placed.length}）`"
-					tip="「ファイル構成」から個別に導入したファイルです。「Assets/Avatance」の内部をフォルダごとに表示します。"
-				>
-					<CountTable columns="project-placed" head="フォルダ" :rows="placed" />
-				</FoldSection>
-				<FoldSection
-					v-if="packages.length"
-					:title="`VCC・ALCOM で管理しているほかのパッケージ（${packages.length}）`"
-				>
+				<div v-if="caring.length" class="care">
+					<UIcon name="i-lucide-circle-alert" />
+					<p>{{ careText }}</p>
+					<UTooltip
+						v-if="updatable.length"
+						text="更新のある Assets の商品を、手持ちの最新のバージョンでまとめて上書きします。"
+						><UButton icon="i-lucide-circle-arrow-up" :disabled="blocked" @click="updateAll"
+							>すべて更新（{{ updatable.length }}）</UButton
+						></UTooltip
+					>
+					<UButton v-if="shownTab !== 'care'" icon="i-lucide-list-filter" @click="tab = 'care'"
+						>対象を表示</UButton
+					>
+				</div>
+				<SideScroll class="tabs"
+					><UTabs
+						:model-value="shownTab"
+						:items="tabs"
+						:content="false"
+						variant="link"
+						aria-label="表示の切り替え"
+						@update:model-value="tab = String($event)"
+				/></SideScroll>
+				<template v-if="shownTab === 'items' || shownTab === 'care'">
+					<p v-if="!detail.items.length" class="empty">登録済みの商品と一致する素材はありません。</p>
+					<ProjectItems
+						v-else
+						:items="shownTab === 'care' ? caring : detail.items"
+						:missing="detail.project.missing"
+						@action="act"
+					/>
+					<p v-if="detail.shared && shownTab === 'items'" class="note">
+						ほかに登録済みの素材と一致するファイルが{{ detail.shared }}件あります。
+					</p>
+				</template>
+				<template v-else-if="shownTab === 'packages'">
+					<p class="note lead">VCC・ALCOM で管理している、登録済みの商品以外のパッケージです。</p>
 					<CountTable columns="project-packages" head="パッケージ" unit="バージョン" :rows="packages" />
-				</FoldSection>
-				<FoldSection
-					v-if="unknown.length"
-					:title="`判別対象外のフォルダ（${unknown.length}）`"
-					tip="Assets 直下のうち、登録済みの商品と一致する素材がないフォルダです。未登録の商品のほか、自作のファイルや Unity が作成したフォルダも含まれています。"
-				>
-					<CountTable columns="project-unknown" head="フォルダ" :rows="unknown" />
-				</FoldSection>
+				</template>
+				<template v-else-if="shownTab === 'others'">
+					<template v-if="placed.length">
+						<h3>
+							個別に導入したファイル<HelpTip
+								text="「ファイル構成」から個別に導入したファイルです。「Assets/Avatance」の内部をフォルダごとに表示します。"
+							/>
+						</h3>
+						<CountTable columns="project-placed" head="フォルダ" :rows="placed" />
+					</template>
+					<template v-if="unknown.length">
+						<h3>
+							判別対象外のフォルダ<HelpTip
+								text="Assets 直下のうち、登録済みの商品と一致する素材がないフォルダです。未登録の商品のほか、自作のファイルや Unity が作成したフォルダも含まれています。"
+							/>
+						</h3>
+						<CountTable columns="project-unknown" head="フォルダ" :rows="unknown" />
+					</template>
+				</template>
+				<template v-else>
+					<p class="note lead">
+						誤判定として外した商品です。件数、更新、商品の「導入先」に含めていません。Avatance
+						から導入すると自動で戻ります。
+					</p>
+					<ul class="pref-items">
+						<li v-for="item in detail.mistaken" :key="item.packageId">
+							<span>{{ item.name }}</span>
+							<UButton
+								icon="i-lucide-undo-2"
+								:aria-label="`「${item.name}」を一覧に戻す`"
+								@click="actions.setMistaken(id, item, false)"
+								>一覧に戻す</UButton
+							>
+						</li>
+					</ul>
+				</template>
 			</template>
 			<p v-else-if="progress" class="empty">
 				初回は登録済みの素材の一覧も作成します。完了まで数分かかる場合があります。
@@ -277,10 +302,6 @@ async function openUnity() {
 </template>
 
 <style scoped>
-.size {
-	text-align: right;
-	white-space: nowrap;
-}
 .project-head {
 	flex-wrap: wrap;
 	row-gap: 6px;
@@ -295,16 +316,35 @@ async function openUnity() {
 	gap: 6px;
 	margin-left: auto;
 }
-.meta {
+.care {
 	display: flex;
-	gap: 16px;
-	justify-content: space-between;
-	span:first-child {
-		min-width: 0;
-		overflow-wrap: anywhere;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: 16px;
+	padding: 8px 12px;
+	border: 1px solid var(--line);
+	border-left: 3px solid var(--warn);
+	border-radius: 2px;
+	p {
+		flex: 1;
+		min-width: 12em;
 	}
-	[role="status"] {
-		flex: none;
+	> .iconify {
+		color: var(--warn);
 	}
+}
+.tabs {
+	margin-block: 16px 8px;
+	border-bottom: 1px solid var(--line);
+}
+.lead {
+	margin-block: 8px;
+}
+h3 {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-block: 16px 4px;
 }
 </style>

@@ -163,9 +163,7 @@ it("データの形式を更新する直前に控えを保存する", () => {
 	lib.close()
 	const db = new DatabaseSync(path)
 	dropRevisionTriggers(db)
-	db.exec(`ALTER TABLE projects DROP COLUMN cover;
-ALTER TABLE project_avatars DROP COLUMN face;
-ALTER TABLE project_avatars DROP COLUMN load; PRAGMA user_version = ${version - 1}`)
+	db.exec(`ALTER TABLE projects DROP COLUMN mistaken; PRAGMA user_version = ${version - 1}`)
 	db.close()
 	lib = new Library(dir)
 	expect(lib.one("PRAGMA user_version")).toEqual({ user_version: version })

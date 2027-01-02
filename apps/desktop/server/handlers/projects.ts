@@ -83,6 +83,12 @@ export default (route: Route) => {
 	route("get", "/projects/:id/files", (event) =>
 		useApp().projects.files(param(event), z.string().min(1).max(300).parse(getQuery(event).package)),
 	)
+	route("post", "/projects/:id/mistaken", async (event) => {
+		const { package: packageId, on } = z
+			.object({ package: z.string().min(1).max(300), on: z.boolean() })
+			.parse(await readJson(event))
+		useApp().projects.setMistaken(param(event), [packageId], on)
+	})
 	route("get", "/projects/:id/references", (event) =>
 		useApp().projects.remover.references(param(event), z.string().min(1).max(300).parse(getQuery(event).package)),
 	)

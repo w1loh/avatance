@@ -33,6 +33,13 @@ export const isReinstallable = (item: ProjectItem) => isCopyable(item) && !item.
 export const isUpdatable = (item: ProjectItem) =>
 	item.place === "assets" && !!item.newer && !item.migrated && !item.duplicate
 
+export const needsCare = (item: ProjectItem) =>
+	!!item.newer ||
+	item.needs.length > 0 ||
+	item.duplicate ||
+	item.migrated ||
+	(item.place === "assets" && item.present < item.total)
+
 export function copyRequest(items: ProjectItem[]): InstallRequest {
 	const picked = items.filter(isCopyable)
 	const ids = new Set(picked.map((i) => i.productId))

@@ -27,7 +27,7 @@ const choose = (file: File) =>
 <template>
 	<UDropdownMenu :items="items">
 		<button type="button" class="cover" aria-label="サムネイルを変更" title="サムネイルを変更">
-			<ProjectThumb class="small" :project="project" />
+			<ProjectThumb :project="project" /><UIcon name="i-lucide-image-up" />
 		</button>
 	</UDropdownMenu>
 	<ImageInput ref="input" class="sr-only" tabindex="-1" @choose="choose" />
@@ -35,11 +35,27 @@ const choose = (file: File) =>
 
 <style scoped>
 .cover {
+	position: relative;
 	flex: none;
+	align-self: start;
+	width: 112px;
 	border: 1px solid var(--line);
 	border-radius: 2px;
-	&:hover {
+	> .iconify {
+		position: absolute;
+		right: 4px;
+		bottom: 4px;
+		padding: 4px;
+		box-sizing: content-box;
+		background: var(--bg);
+		border-radius: 2px;
+		opacity: 0;
+	}
+	&:is(:hover, :focus-visible, [data-state="open"]) {
 		border-color: var(--control);
+		> .iconify {
+			opacity: 1;
+		}
 	}
 }
 </style>

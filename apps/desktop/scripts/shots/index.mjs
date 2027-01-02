@@ -598,8 +598,6 @@ try {
 	await crop("project-credits", "[role=dialog]")
 	await esc()
 	await b.sleep(500)
-	await b.run(`document.querySelectorAll('.page > .fold button')[1].click()`)
-	await b.sleep(500)
 	await press(".project-items .row-name::セーラー服セット")
 	await b.sleep(600)
 	await shot("project")

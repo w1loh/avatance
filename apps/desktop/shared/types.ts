@@ -119,6 +119,7 @@ export interface ProjectDetail {
 	unknown: { name: string; files: number }[]
 	placed: { folder: string; files: number }[]
 	avatars: ProjectAvatar[]
+	mistaken: { packageId: string; name: string }[]
 	shared: number
 	error: string | null
 	scanning: boolean
