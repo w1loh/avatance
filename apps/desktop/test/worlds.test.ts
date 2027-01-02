@@ -2,7 +2,7 @@ import { mkdirSync, utimesSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { afterEach, beforeEach, expect, it } from "vitest"
 import { openModel } from "../app/utils/model-file"
-import { viewOf } from "../app/utils/orbit-camera"
+import { FOV, framing, viewOf } from "../app/utils/orbit-camera"
 import { packModel, unpackModel } from "../app/utils/packed-model"
 import { coverage } from "../app/utils/portrait"
 import { openBuiltin } from "../app/utils/primitives"
@@ -207,6 +207,20 @@ it("読み取れない形を数える", async () => {
 it("何も置いていないワールドは断る", async () => {
 	write("Assets/A.unity", room())
 	await expect(worlds.look("p", "Assets/A.unity")).rejects.toThrow("モデルが見つかりませんでした")
+})
+
+it("視野角を変えても、中心の大きさは変わらない", () => {
+	const camera = { yaw: 0, pitch: 0, distance: 3, target: [0, 0, 0] as [number, number, number] }
+	const extent = { center: [0, 0, 0] as [number, number, number], radius: 1, corners: [] }
+	const height = (y: number, z: number, lens: number, projection: "iso" | "persp" = "persp") => {
+		const { view, projection: lensed } = framing(camera, [0, 0, 0], extent, projection, 1, lens)
+		const depth = view[10]! * z + view[14]!
+		return (lensed[5]! * y) / (projection === "iso" ? 1 : -depth)
+	}
+	const wide = Math.PI / 3
+	expect(height(1, 0, wide)).toBeCloseTo(height(1, 0, FOV))
+	expect(height(1, 1, wide)).toBeGreaterThan(height(1, 1, FOV))
+	expect(height(1, 1, wide, "iso")).toBeCloseTo(height(1, 1, FOV, "iso"))
 })
 
 it("頭上の面と、画像に写った割合を求める", () => {

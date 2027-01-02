@@ -73,6 +73,7 @@ export function viewer(canvas: HTMLCanvasElement) {
 	let ink: Vec = [0, 0, 0]
 	let mode: ViewMode = "color"
 	let projection: Projection = "iso"
+	let lens = FOV
 
 	const measure = () => {
 		if (layers.length) extent = reachOf(layers.map(({ model }) => model))
@@ -84,7 +85,7 @@ export function viewer(canvas: HTMLCanvasElement) {
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 		gl.enable(gl.DEPTH_TEST)
 		gl.depthFunc(gl.LEQUAL)
-		const frame = { gl, ...framing(camera, pivot, extent, projection, width / height) }
+		const frame = { gl, ...framing(camera, pivot, extent, projection, width / height, lens) }
 		if (mode === "wire") {
 			begin(frame, line)
 			for (const layer of layers) layer.drawWires(frame, line, ink)
@@ -140,6 +141,9 @@ export function viewer(canvas: HTMLCanvasElement) {
 		},
 		setProjection(next: Projection) {
 			projection = next
+		},
+		setLens(next: number) {
+			lens = next
 		},
 		dispose() {
 			for (const layer of layers.splice(0)) layer.release()

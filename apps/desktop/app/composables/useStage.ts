@@ -6,6 +6,7 @@ export interface StageView {
 	pan: (dx: number, dy: number) => void
 	draw: () => void
 	setProjection: (projection: Projection) => void
+	setLens: (lens: number) => void
 	dispose: () => void
 }
 
@@ -22,6 +23,7 @@ export function useStage<V extends StageView>(
 	{ projection: first, nearest, prepare, themed }: Options<V>,
 ) {
 	const projection = ref<Projection>(first)
+	const { radians: lens } = useLens()
 	const camera = shallowRef({ yaw: 0, pitch: 0 })
 	let canvas: HTMLCanvasElement | undefined
 	let view: V | undefined
@@ -34,6 +36,7 @@ export function useStage<V extends StageView>(
 			if (!view) return
 			prepare?.(view)
 			view.setProjection(projection.value)
+			view.setLens(lens.value)
 			view.draw()
 			const { yaw, pitch } = view.camera
 			if (camera.value.yaw !== yaw || camera.value.pitch !== pitch) camera.value = { yaw, pitch }
@@ -61,7 +64,7 @@ export function useStage<V extends StageView>(
 		resize.observe(element)
 		themes.observe(document.documentElement, { attributeFilter: ["class"] })
 	}
-	watch(projection, paint)
+	watch([projection, lens], paint)
 	onBeforeUnmount(() => {
 		resize.disconnect()
 		themes.disconnect()

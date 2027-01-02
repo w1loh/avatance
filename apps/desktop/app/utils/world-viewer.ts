@@ -1,6 +1,6 @@
 import { mipmapped } from "./gpu-model"
 import { depthOf, orthographic, perspective, type Vec } from "./matrix"
-import { centerOf, FOV, pan, reachOf, viewOf, type Camera, type Projection } from "./orbit-camera"
+import { centerOf, FOV, pan, reachOf, viewOf, withLens, type Camera, type Projection } from "./orbit-camera"
 import { compile, contextOf } from "./shaders"
 import type { World, WorldDraw } from "./world"
 import type { Outlook } from "./world-outlook"
@@ -111,6 +111,7 @@ export function worldViewer(canvas: HTMLCanvasElement) {
 	let solid: Shown[] = []
 	let clear: Shown[] = []
 	let projection: Projection = "persp"
+	let lens = FOV
 	let cut: number | null = null
 	let sky = true
 
@@ -123,12 +124,12 @@ export function worldViewer(canvas: HTMLCanvasElement) {
 		pivot = world.outlook.eye
 		Object.assign(camera, facing(world.outlook))
 	}
-	function project(view: Float32Array, aspect: number) {
+	function project(view: Float32Array, distance: number, aspect: number) {
 		const depth = depthOf(view, reach.center)
 		if (projection === "iso")
-			return orthographic(camera.distance * Math.tan(FOV / 2), aspect, depth - reach.radius, depth + reach.radius)
-		const near = Math.max(camera.distance * NEAR.share, NEAR.least)
-		return perspective(FOV, aspect, near, Math.max(depth + reach.radius, near * 2))
+			return orthographic(distance * Math.tan(FOV / 2), aspect, depth - reach.radius, depth + reach.radius)
+		const near = Math.max(distance * NEAR.share, NEAR.least)
+		return perspective(lens, aspect, near, Math.max(depth + reach.radius, near * 2))
 	}
 	function paint({ draw: { look, start, count, places }, vao }: Shown) {
 		const texture = look?.texture == null ? null : (textures[look.texture] ?? null)
@@ -150,9 +151,10 @@ export function worldViewer(canvas: HTMLCanvasElement) {
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 		gl.enable(gl.DEPTH_TEST)
 		gl.useProgram(program)
-		const view = viewOf(camera, centerOf(camera, pivot))
+		const seen = withLens(camera, projection, lens)
+		const view = viewOf(seen, centerOf(camera, pivot))
 		gl.uniformMatrix4fv(at("view"), false, view)
-		gl.uniformMatrix4fv(at("projection"), false, project(view, width / height))
+		gl.uniformMatrix4fv(at("projection"), false, project(view, seen.distance, width / height))
 		gl.uniform1f(at("top"), cut ?? 1e9)
 		gl.uniform1i(at("image"), 0)
 		gl.activeTexture(gl.TEXTURE0)
@@ -173,6 +175,9 @@ export function worldViewer(canvas: HTMLCanvasElement) {
 		pan: (dx: number, dy: number) => pan(camera, canvas, dx, dy),
 		setProjection(next: Projection) {
 			projection = next
+		},
+		setLens(next: number) {
+			lens = next
 		},
 		setCut(height: number | null) {
 			cut = height

@@ -34,14 +34,24 @@ export const viewOf = ({ yaw, pitch, distance }: Camera, center: Vec) =>
 
 export const centerOf = ({ target }: Camera, pivot: Vec) => pivot.map((v, i) => v + target[i]!) as Vec
 
+export const withLens = (camera: Camera, projection: Projection, lens: number): Camera =>
+	projection === "iso" ? camera : { ...camera, distance: (camera.distance * Math.tan(FOV / 2)) / Math.tan(lens / 2) }
+
 export function pan(camera: Camera, canvas: HTMLCanvasElement, dx: number, dy: number) {
 	const scale = (2 * camera.distance * Math.tan(FOV / 2)) / Math.max(canvas.clientHeight, 1)
 	const r = chain(turn(camera.pitch, 1, 2), turn(camera.yaw, 2, 0))
 	for (let i = 0; i < 3; i++) camera.target[i]! += (-r[i * 4]! * dx + r[i * 4 + 1]! * dy) * scale
 }
 
-export function framing(camera: Camera, pivot: Vec, extent: Extent, projection: Projection, aspect: number) {
-	const view = viewOf(camera, centerOf(camera, pivot))
+export function framing(
+	camera: Camera,
+	pivot: Vec,
+	extent: Extent,
+	projection: Projection,
+	aspect: number,
+	lens = FOV,
+) {
+	const view = viewOf(withLens(camera, projection, lens), centerOf(camera, pivot))
 	const depth = depthOf(view, extent.center)
 	const depths = extent.corners.map((corner) => depthOf(view, corner))
 	const [near, far] = [depth - extent.radius * REACH, depth + extent.radius * REACH]
@@ -51,6 +61,6 @@ export function framing(camera: Camera, pivot: Vec, extent: Extent, projection: 
 		projection:
 			projection === "iso"
 				? orthographic(camera.distance * Math.tan(FOV / 2), aspect, near, far)
-				: perspective(FOV, aspect, Math.max(near, extent.radius * 0.01), far),
+				: perspective(lens, aspect, Math.max(near, extent.radius * 0.01), far),
 	}
 }

@@ -58,6 +58,7 @@ onMounted(() => props.stage.mount(canvas.value!))
 					>{{ text }}</UButton
 				>
 			</UFieldGroup>
+			<LensMenu v-if="projection === 'persp'" />
 			<ToggleButton
 				v-if="figures"
 				icon="i-lucide-grid-3x3"
