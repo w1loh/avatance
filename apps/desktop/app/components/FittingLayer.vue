@@ -16,7 +16,7 @@ const load = computed(() => {
 	const stats = figure.value?.stats
 	if (!stats) return ""
 	const { triangles, bits, missing, dynamic } = totalStats([{ id: "", stats }])
-	const sync = bits || dynamic ? ` · 同期 ${bits}${dynamic ? "〜" : ""}ビット` : ""
+	const sync = bits || dynamic ? ` · 同期 ${bits}${dynamic ? "〜" : ""} bit` : ""
 	return `${triangles.toLocaleString("ja-JP")}${missing ? "〜" : ""}ポリゴン${sync}`
 })
 const status = computed(() => {

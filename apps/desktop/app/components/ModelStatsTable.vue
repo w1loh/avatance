@@ -54,7 +54,7 @@ const over = computed(() => totals.value.bits > SYNC_LIMIT)
 				<tr v-if="!modelOnly">
 					<th scope="row">同期パラメーター<HelpTip :text="SYNC_TIP" /></th>
 					<td colspan="3" :class="{ over }">
-						{{ countLabel(totals.bits, totals.dynamic) }} / {{ SYNC_LIMIT }} ビット
+						{{ countLabel(totals.bits, totals.dynamic) }} / {{ SYNC_LIMIT }} bit
 					</td>
 				</tr>
 			</tbody>

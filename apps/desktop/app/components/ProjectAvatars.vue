@@ -49,7 +49,7 @@ function keep(avatar: ProjectAvatar, portrait: Portrait | null) {
 							/>
 							{{ countLabel(avatar.load.triangles, avatar.load.missing) }}ポリゴン</small
 						>
-						<small>同期 {{ countLabel(avatar.load.bits, avatar.load.dynamic) }}ビット</small>
+						<small>同期 {{ countLabel(avatar.load.bits, avatar.load.dynamic) }} bit</small>
 					</template>
 				</span>
 			</button>
