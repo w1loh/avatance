@@ -45,24 +45,22 @@ const tabs = computed(() => {
 })
 const shownTab = computed(() => (tabs.value.some(({ value }) => value === tab.value) ? tab.value : "items"))
 const blank = computed(() => ({ projectId: props.id }))
+const isWorld = computed(() => detail.value?.project.kind === "world")
 const naming = ref(false)
 const crediting = ref(false)
 const inspecting = ref<string | null>(null)
 const actions = useProjectActions()
 const { create } = useSets()
 const more = computed(() => [
-	...(detail.value?.project.kind === "world"
-		? []
-		: [
-				{
-					label: "アバターの負荷",
-					icon: "i-lucide-gauge",
-					disabled: blocked.value,
-					onSelect: () => {
-						inspecting.value = ""
-					},
-				},
-			]),
+	{
+		...(isWorld.value
+			? { label: "ワールドのプレビュー", icon: "i-lucide-globe" }
+			: { label: "アバターの負荷", icon: "i-lucide-gauge" }),
+		disabled: blocked.value,
+		onSelect: () => {
+			inspecting.value = ""
+		},
+	},
 	{ label: "構成を複製", icon: "i-lucide-copy", disabled: !copyable.value, onSelect: copy },
 	{
 		label: "セットとして保存",
@@ -238,8 +236,15 @@ async function openUnity() {
 			@close="naming = false"
 		/>
 		<LazyCreditModal v-if="crediting" :project-id="id" @close="crediting = false" />
+		<LazyProjectWorldModal
+			v-if="inspecting !== null && detail && isWorld"
+			:project-id="id"
+			:name="detail.project.name"
+			@chosen="follow()"
+			@close="inspecting = null"
+		/>
 		<LazyProjectAvatarModal
-			v-if="inspecting !== null && detail"
+			v-else-if="inspecting !== null && detail"
 			:project-id="id"
 			:name="detail.project.name"
 			:chosen="inspecting"

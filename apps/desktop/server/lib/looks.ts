@@ -1,14 +1,27 @@
 import { join } from "node:path"
 import type { LookMaterial } from "../../shared/types"
+import { PREFAB_LIMITS } from "./prefab-limits"
 import { firstLine, readText, writeBody, type Parts } from "./unitypackage"
 
 export const MATERIAL_SIZE = 1024 * 1024
 const MATERIAL_TOTAL = 64 * 1024 * 1024
 export const MATERIAL = /\.mat$/i
 export const TEXTURE = /\.(png|jpe?g)$/i
-const MAX_TEXTURES = 64
 const MAX_TEXTURE = 64 * 1024 * 1024
 const TEXTURE_TOTAL = 512 * 1024 * 1024
+
+const TILE =
+	/^ *- _MainTex:\s+m_Texture: .*\s+m_Scale: \{x: ([^,}]+), y: ([^,}]+)\}\s+m_Offset: \{x: ([^,}]+), y: ([^,}]+)\}/m
+
+const queueOf = (text: string) => Number(text.match(/^ *m_CustomRenderQueue: (-?\d+)/m)?.[1] ?? -1)
+
+export function parseSurface(text: string): Pick<LookMaterial, "clear" | "tile"> {
+	const tile = text.match(TILE)?.slice(1).map(Number)
+	return {
+		clear: queueOf(text) >= 3000 || /^ *RenderType: Transparent/m.test(text),
+		...(tile?.every(Number.isFinite) ? { tile: tile as LookMaterial["tile"] } : {}),
+	}
+}
 
 export function parseMaterial(name: string, text: string): Omit<LookMaterial, "texture"> & { guid?: string } {
 	const number = (key: string, fallback: number) => {
@@ -20,12 +33,11 @@ export function parseMaterial(name: string, text: string): Omit<LookMaterial, "t
 		Number.isFinite(v) ? Math.min(Math.max(v, 0), 1) : 1,
 	) as LookMaterial["color"]
 	const cutoff = number("_Cutoff", 0.5)
-	const queue = Number(text.match(/^ *m_CustomRenderQueue: (-?\d+)/m)?.[1] ?? -1)
 	return {
 		name,
 		color,
 		cutoff,
-		alpha: cutoff !== 0.5 || queue >= 2450,
+		alpha: cutoff !== 0.5 || queueOf(text) >= 2450,
 		guid: text.match(/- _MainTex:\s+m_Texture: \{fileID: \d+, guid: ([0-9a-f]{32})/)?.[1],
 	}
 }
@@ -39,11 +51,12 @@ export async function withTextures(
 	dir: string,
 	pathnames: Map<string, string>,
 	bodies: [guid: string, text: string][],
+	limit = PREFAB_LIMITS.textures,
 ): Promise<Textured> {
 	const found = bodies.map(([guid, text]) => parseMaterial(materialName(pathnames.get(guid)!), text))
 	const wanted = new Map<string, number>()
 	for (const { guid } of found)
-		if (guid && TEXTURE.test(pathnames.get(guid) ?? "") && !wanted.has(guid) && wanted.size < MAX_TEXTURES)
+		if (guid && TEXTURE.test(pathnames.get(guid) ?? "") && !wanted.has(guid) && wanted.size < limit)
 			wanted.set(guid, wanted.size)
 	const textures: string[] = []
 	let written = 0

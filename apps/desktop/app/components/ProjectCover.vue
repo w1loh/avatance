@@ -12,7 +12,7 @@ const items = computed(() => [
 		onSelect: () => (input.value!.$el as HTMLInputElement).click(),
 	},
 	{
-		label: props.project.kind === "world" ? "画像を外す" : "先頭のアバターの顔に戻す",
+		label: props.project.kind === "world" ? "ワールドの画像に戻す" : "先頭のアバターの顔に戻す",
 		icon: "i-lucide-rotate-ccw",
 		disabled: !props.project.covered,
 		onSelect: () => setCover(props.project.id, null),

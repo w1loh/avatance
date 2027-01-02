@@ -4,7 +4,7 @@ const { target, finish } = useIdlePortraits()
 
 <template>
 	<div v-if="target" class="idle" aria-hidden="true" inert>
-		<AvatarShot
+		<ProjectShot
 			:key="`${target.projectId} ${target.avatar.key}`"
 			:project-id="target.projectId"
 			:avatar="target.avatar"

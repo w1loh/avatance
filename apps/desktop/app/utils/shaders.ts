@@ -84,7 +84,13 @@ void main() {
 	result = vec4(rgb * c.a, c.a);
 }`
 
-function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string, attributes: string[]) {
+export function contextOf(canvas: HTMLCanvasElement): WebGL2RenderingContext {
+	const gl = canvas.getContext("webgl2", { antialias: true })
+	if (!gl) throw new Error("WebGL2 を利用できません")
+	return gl
+}
+
+export function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string, attributes: string[]) {
 	const program = gl.createProgram()
 	for (const [type, source] of [
 		[gl.VERTEX_SHADER, vertex],

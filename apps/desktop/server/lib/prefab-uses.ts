@@ -1,6 +1,6 @@
 import type { Move } from "../../shared/types"
 import { mixIds, type Reference } from "../../shared/unity-yaml"
-import { MAX_ENTRIES, type PrefabScene } from "./prefab-scene"
+import type { PrefabScene } from "./prefab-scene"
 
 export interface ModelUse {
 	model: string
@@ -24,12 +24,12 @@ export interface ModelUse {
 export const isGone = ({ gone }: PrefabScene, ids: (bigint | undefined)[]) =>
 	ids.some((id) => id !== undefined && gone.get(id))
 
-export function usesOf(scene: PrefabScene): ModelUse[] {
+export function usesOf(scene: PrefabScene, entries: number): ModelUse[] {
 	const { shown, materials, names, weights, gone, moves, swaps, frames, pieces } = scene
 	const visible = (id: bigint) => shown.get(id) !== false
 	const own = new Set(pieces.flatMap((p) => [p.renderer, p.filter, ...p.parents]))
 	const inherited = <T>(map: Map<bigint, T>) => [...map].filter(([id]) => !own.has(id))
-	const share = Math.floor(MAX_ENTRIES / Math.max(pieces.filter((p) => p.mesh === undefined).length, 1))
+	const share = Math.floor(entries / Math.max(pieces.filter((p) => p.mesh === undefined).length, 1))
 	const hidden = inherited(shown)
 		.flatMap(([id, on]) => (on ? [] : [id]))
 		.slice(0, share)

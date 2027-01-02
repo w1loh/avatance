@@ -274,10 +274,10 @@ it("FBX から作った prefab と、その派生の変更を反映する", asyn
 it("表示できない prefab は理由を伝える", async () => {
 	const path = "Assets/A/A.prefab"
 	const loop = yaml(instance("5", path, []))
-	await expect(prefab({ [path]: loop }, path)).rejects.toThrow("この prefab が使う FBX など")
+	await expect(prefab({ [path]: loop }, path)).rejects.toThrow("表示できる FBX など")
 	await expect(prefab({}, MODEL)).rejects.toThrow("表示に対応していない形式です。")
 	const outside = yaml(part(1000, "Body").replaceAll(guidOf(MODEL), "f".repeat(32)))
-	await expect(prefab({ [path]: outside }, path)).rejects.toThrow("この prefab が使う FBX など")
+	await expect(prefab({ [path]: outside }, path)).rejects.toThrow("表示できる FBX など")
 })
 
 it("FBX の設定から番号の表、割り当て、倍率を読む", () => {

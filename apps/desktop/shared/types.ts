@@ -129,6 +129,7 @@ export interface ProjectAvatar {
 	name: string
 	scene: string
 	active: boolean
+	world: boolean
 	saved: number
 	picture: string | null
 	load: AvatarLoad | null
@@ -336,6 +337,8 @@ export interface LookMaterial {
 	alpha: boolean
 	cutoff: number
 	texture: number | null
+	clear?: boolean
+	tile?: [width: number, height: number, x: number, y: number]
 }
 
 export interface ModelLook {
@@ -447,6 +450,15 @@ export interface PrefabLook {
 	grafts: Graft[]
 	clips: ModelClip[]
 }
+
+export interface WorldLook extends PrefabLook {
+	spawn: number | null
+}
+export interface WorldScene {
+	scene: string
+	chosen: boolean
+}
+export const BUILTIN = { guid: "0000000000000000e000000000000000", path: "Library/unity default resources" }
 
 export const IMPORTABLE =
 	/\.(png|jpe?g|tga|psd|psb|tiff?|bmp|gif|exr|hdr|fbx|obj|blend|wav|mp3|ogg|aiff?|mp4|mov|webm|ttf|otf|mat|prefab|anim|controller|overridecontroller|mask|asset|shader|cginc|hlsl)$/i

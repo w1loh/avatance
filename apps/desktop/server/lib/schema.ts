@@ -377,3 +377,9 @@ export function addMistaken(db: DatabaseSync): void {
 	db.exec("ALTER TABLE projects ADD COLUMN mistaken TEXT NOT NULL DEFAULT '[]'")
 	syncRevisionTriggers(db)
 }
+
+export function addWorldScene(db: DatabaseSync): void {
+	dropRevisionTriggers(db)
+	db.exec("ALTER TABLE projects ADD COLUMN scene TEXT")
+	syncRevisionTriggers(db)
+}

@@ -40,7 +40,7 @@ function rushOf({ target, left, scan }: PortraitOffer): Rush | null {
 	images = Math.max(images, left)
 	const done = images - left
 	return {
-		label: `アバターの画像を作成しています（${done} / ${images}）`,
+		label: `画像を作成しています（${done} / ${images}）`,
 		percent: Math.floor(50 + (done / images) * 50),
 	}
 }

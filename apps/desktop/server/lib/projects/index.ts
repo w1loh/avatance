@@ -34,6 +34,7 @@ import type { Entry } from "./programs"
 import { Remover } from "./remover"
 import { Scanner } from "./scanner"
 import { Watcher } from "./watcher"
+import { ProjectWorlds } from "./worlds"
 
 export interface Editors {
 	find: () => Promise<Map<string, string>>
@@ -91,6 +92,7 @@ export class Projects {
 	readonly installer: Installer
 	readonly remover: Remover
 	readonly avatars: ProjectAvatars
+	readonly worlds: ProjectWorlds
 	readonly portraits: Portraits
 	private readonly scanner: Scanner
 	private readonly builder: ItemBuilder
@@ -113,6 +115,7 @@ export class Projects {
 		this.installer = new Installer(lib, this)
 		this.remover = new Remover(lib, this)
 		this.avatars = new ProjectAvatars(lib, (id) => this.find(id))
+		this.worlds = new ProjectWorlds(lib, (id) => this.find(id))
 		this.portraits = new Portraits(this.avatars, this)
 	}
 
@@ -393,9 +396,9 @@ export class Projects {
 		this.errors.delete(id)
 		await this.run(id, async (place, progress) => {
 			await this.scanner.scan(place, progress)
-			if ((await kindOf(place.path)) === "world") return
-			progress.stage("シーンのアバターを確認", 100, 100, 1)
-			await this.avatars.list(id).catch(() => {})
+			const isWorld = (await kindOf(place.path)) === "world"
+			progress.stage(isWorld ? "ワールドのシーンを確認" : "シーンのアバターを確認", 100, 100, 1)
+			await (isWorld ? this.worlds : this.avatars).list(id).catch(() => {})
 		}).catch((error) => {
 			this.errors.set(id, error instanceof UserError ? error.message : "照合に失敗しました。")
 			if (!(error instanceof UserError)) throw error

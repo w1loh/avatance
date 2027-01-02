@@ -1,4 +1,4 @@
-import type { MeshSwap, PrefabLook, PrefabModel } from "../../shared/types"
+import type { LookMaterial, MeshSwap, PrefabLook, PrefabModel } from "../../shared/types"
 import { castIn, meshIdOf, type Casting } from "./casting"
 import { bindClips, type Actor, type BoundClip } from "./clip"
 import { matchLooks, type Look } from "./looks"
@@ -28,9 +28,9 @@ interface Role {
 	seating: Seating
 }
 
-function castAll(look: PrefabLook, files: (ModelFile | null)[]) {
+export function castAll(look: PrefabLook, files: (ModelFile | null)[], isScene = false) {
 	const { models } = look
-	const placer = newPlacer(look, files)
+	const placer = newPlacer(look, files, isScene)
 	const seatings: Seating[][] = models.map(() => [])
 	const roles: Role[] = []
 	let unread = 0
@@ -56,7 +56,7 @@ function castAll(look: PrefabLook, files: (ModelFile | null)[]) {
 			unread += model.uses.filter((use) => !use.gone).length
 			continue
 		}
-		const found = castIn(file, model, (use) => placer.placeOf(use, model, file))
+		const found = castIn(file, model, (use) => placer.placeOf(use, model, file), isScene ? Infinity : undefined)
 		unread += found.unread
 		for (const cast of found.casts)
 			if (cast.swap) swap(cast, cast.swap, model, file)
@@ -65,11 +65,20 @@ function castAll(look: PrefabLook, files: (ModelFile | null)[]) {
 	return { placer, roles, seatings, unread }
 }
 
-function tryOpen(data: Uint8Array): ModelFile | Error {
+export function tryOpen(data: Uint8Array): ModelFile | Error {
 	try {
 		return openModel(data)
 	} catch (error) {
 		return error instanceof Error ? error : new Error(String(error))
+	}
+}
+
+export function newGuesser(materials: LookMaterial[]) {
+	const guessed = new Map<string, number>()
+	return (name: string) => {
+		const index = guessed.get(name) ?? materials.findIndex((m) => m === matchLooks([name], materials).get(name))
+		guessed.set(name, index)
+		return index
 	}
 }
 
@@ -91,12 +100,7 @@ export function readPrefabScene(look: PrefabLook, data: Uint8Array[]): PrefabSce
 	const dye = dyed(actors[0]?.path[0] ?? "", active)
 	const out = newBuilder()
 	const looks = new Map<string, Look>()
-	const guessed = new Map<string, number>()
-	const guess = (name: string) => {
-		const index = guessed.get(name) ?? materials.findIndex((m) => m === matchLooks([name], materials).get(name))
-		guessed.set(name, index)
-		return index
-	}
+	const guess = newGuesser(materials)
 	const sizes = files.map((file, i) => (file?.unit ?? 1) * models[i]!.scale)
 	const settled = new Map(
 		seatings.flatMap((sets, i) =>

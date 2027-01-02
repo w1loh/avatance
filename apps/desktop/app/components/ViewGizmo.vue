@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { chain, turn } from "~/utils/matrix"
-import { RIGHT_ANGLE } from "~/utils/viewer"
+import { RIGHT_ANGLE } from "~/utils/orbit-camera"
 
 const emit = defineEmits<{ look: [yaw: number, pitch: number] }>()
 const { angle } = defineProps<{ angle: { yaw: number; pitch: number } }>()

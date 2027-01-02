@@ -73,7 +73,7 @@ export function addBones(out: Builder, bones: Bone[], size = 1): number {
 const materialReader = (slots: ArrayLike<number>, names: string[]) => (polygon: number) =>
 	names[(slots.length === 1 ? slots[0] : slots[polygon]) ?? 0] ?? names[0]!
 
-function blend(held: [number, number][], moves: Mat[]): Mat {
+export function blend(held: [number, number][], moves: Mat[]): Mat {
 	const out = new Float64Array(16)
 	for (const [joint, weight] of held) {
 		const move = moves[joint] ?? identity()

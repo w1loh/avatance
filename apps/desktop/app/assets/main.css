@@ -1688,10 +1688,12 @@
 			left: 8px;
 			display: flex;
 			align-items: center;
+			flex-wrap: wrap;
 			gap: 6px;
-			button:not([aria-pressed="true"]) {
-				background: var(--chrome);
-			}
+			max-width: calc(100% - 104px);
+			padding: 4px;
+			background: var(--chrome);
+			border-radius: 2px;
 		}
 		.gizmo {
 			position: absolute;
