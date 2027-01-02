@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url"
 import { readMotions } from "../app/utils/motion/read.ts"
 import { MOTIONS } from "../app/utils/motions.ts"
 import { pack } from "../app/utils/recording.ts"
+import { closeArms } from "./arms.ts"
 
 const FILES = ["General", "MovementBasic", "MovementAdvanced", "Simulation"]
 const CLIPS = {
@@ -18,6 +19,7 @@ const CLIPS = {
 	sit: "Sit_Chair_Idle",
 	lie: "Lie_Idle",
 }
+const AS_IS = new Set(["spread", "lie"])
 const STILL = new Set(MOTIONS.filter(({ still }) => still).map(({ id }) => id))
 
 const [folder] = process.argv.slice(2)
@@ -38,7 +40,8 @@ const freeze = (recording) => ({
 const found = Object.entries(CLIPS).map(([id, name]) => {
 	const motion = motions.find(({ label }) => label === name)
 	if (!motion) throw new Error(`${name} がありません。`)
-	return [id, pack(STILL.has(id) ? freeze(motion.recording) : motion.recording)]
+	const recording = AS_IS.has(id) ? motion.recording : closeArms(motion.recording)
+	return [id, pack(STILL.has(id) ? freeze(recording) : recording)]
 })
 const out = fileURLToPath(new URL("../app/assets/kaykit.json", import.meta.url))
 writeFileSync(out, `${JSON.stringify(Object.fromEntries(found))}\n`)

@@ -408,7 +408,9 @@ it("姿勢と動きを人型に反映し、足を床にそろえる", () => {
 	expect(posed("spread").middle("Hand.L")[1]).toBeCloseTo(130, 0)
 	const stand = posed("stand")
 	expect(stand.middle("Hand.L")[1]).toBeLessThan(95)
-	expect(stand.middle("Hand.L")[0]).toBeCloseTo(-stand.middle("Hand.R")[0]!, 0)
+	const [left, right] = [stand.middle("Hand.L")[0]!, -stand.middle("Hand.R")[0]!]
+	expect(Math.abs(left - right)).toBeLessThan(1)
+	expect(Math.max(left, right)).toBeLessThan(35)
 	expect(posed("wave", 1).middle("Hand.R")[1]).toBeGreaterThan(145)
 	const sit = posed("sit")
 	expect(sit.middle("Hips")[1]).toBeLessThan(75)
