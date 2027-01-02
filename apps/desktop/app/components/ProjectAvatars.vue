@@ -38,18 +38,20 @@ function keep(avatar: ProjectAvatar, portrait: Portrait | null) {
 					@error="lost.add(avatar.picture!)"
 				/>
 				<span v-else class="picture blank"><UIcon name="i-lucide-person-standing" /></span>
-				<strong>{{ avatar.name }}</strong>
-				<small>{{ avatar.active ? "" : "非表示・" }}{{ avatar.scene.split("/").pop() }}</small>
-				<template v-if="avatar.load">
-					<small
-						><RankMark
-							v-if="!avatar.load.missing"
-							:rank="rankOf('triangles', 'pc', avatar.load.triangles)"
-						/>
-						{{ countLabel(avatar.load.triangles, avatar.load.missing) }}ポリゴン</small
-					>
-					<small>同期 {{ countLabel(avatar.load.bits, avatar.load.dynamic) }}ビット</small>
-				</template>
+				<span class="text">
+					<strong>{{ avatar.name }}</strong>
+					<small>{{ avatar.active ? "" : "非表示・" }}{{ avatar.scene.split("/").pop() }}</small>
+					<template v-if="avatar.load">
+						<small
+							><RankMark
+								v-if="!avatar.load.missing"
+								:rank="rankOf('triangles', 'pc', avatar.load.triangles)"
+							/>
+							{{ countLabel(avatar.load.triangles, avatar.load.missing) }}ポリゴン</small
+						>
+						<small>同期 {{ countLabel(avatar.load.bits, avatar.load.dynamic) }}ビット</small>
+					</template>
+				</span>
 			</button>
 		</SideScroll>
 	</section>
@@ -63,10 +65,10 @@ function keep(avatar: ProjectAvatar, portrait: Portrait | null) {
 .avatars {
 	margin-top: 16px;
 	button {
-		display: grid;
+		display: flex;
 		flex: none;
-		gap: 2px;
-		width: 168px;
+		width: 256px;
+		overflow: hidden;
 		padding: 8px;
 		text-align: left;
 		border: 1px solid var(--line);
@@ -85,9 +87,18 @@ function keep(avatar: ProjectAvatar, portrait: Portrait | null) {
 		color: var(--muted);
 	}
 }
+.text {
+	display: grid;
+	flex: 1;
+	align-content: center;
+	gap: 2px;
+	min-width: 0;
+}
 .picture {
-	width: 100%;
+	flex: none;
+	width: 152px;
 	aspect-ratio: 1;
+	margin-inline: -20px -12px;
 	object-fit: contain;
 	overflow: hidden;
 }
