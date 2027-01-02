@@ -12,5 +12,6 @@ const sources = computed(() => {
 
 <template>
 	<ModelStage :stage="stage" :name="name" :label="label" :problem="problem" :progress="progress" :notice="coloring" />
+	<slot :stage="stage" :settled="!!figure && !coloring" />
 	<ModelStatsTable v-if="sources.length" :sources="sources" :model-only="!request.prefab" />
 </template>

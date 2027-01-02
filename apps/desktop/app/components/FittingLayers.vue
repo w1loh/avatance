@@ -7,7 +7,6 @@ const { room, garments, leadId } = props.fitting
 
 <template>
 	<div class="layers">
-		<FittingStats :fitting="fitting" />
 		<ul aria-label="着用中の商品">
 			<template v-if="room">
 				<FittingLayer

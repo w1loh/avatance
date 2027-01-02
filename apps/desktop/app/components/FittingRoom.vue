@@ -15,13 +15,16 @@ const problem = computed(
 <template>
 	<div class="room">
 		<FittingRack :fitting="fitting" />
-		<ModelStage
-			:stage="stage"
-			name="試着"
-			:label="lead?.label.value ?? '読み込んでいます'"
-			:problem="problem"
-			:progress="lead?.progress.value"
-		/>
+		<div class="stage">
+			<ModelStage
+				:stage="stage"
+				name="試着"
+				:label="lead?.label.value ?? '読み込んでいます'"
+				:problem="problem"
+				:progress="lead?.progress.value"
+			/>
+			<FittingStats :fitting="fitting" />
+		</div>
 		<FittingLayers :fitting="fitting" />
 	</div>
 </template>

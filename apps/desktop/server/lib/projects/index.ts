@@ -28,6 +28,7 @@ import { ItemBuilder } from "./items"
 import type { Scan } from "./judge"
 import { alcomProjects } from "./listed"
 import { Overview } from "./overview"
+import { Portraits } from "./portraits"
 import { precheck, type ReleaseRef } from "./precheck"
 import type { Entry } from "./programs"
 import { Remover } from "./remover"
@@ -90,6 +91,7 @@ export class Projects {
 	readonly installer: Installer
 	readonly remover: Remover
 	readonly avatars: ProjectAvatars
+	readonly portraits: Portraits
 	private readonly scanner: Scanner
 	private readonly builder: ItemBuilder
 	readonly overview: Overview
@@ -111,6 +113,7 @@ export class Projects {
 		this.installer = new Installer(lib, this)
 		this.remover = new Remover(lib, this)
 		this.avatars = new ProjectAvatars(lib, (id) => this.find(id))
+		this.portraits = new Portraits(this.avatars, this)
 	}
 
 	get busy(): boolean {
@@ -166,10 +169,11 @@ export class Projects {
 	private counts(): Map<string, number> {
 		return new Map(
 			this.lib
-				.all(`SELECT i.project_id, COUNT(*) n FROM project_items i WHERE
+				.all(`SELECT i.project_id, COUNT(*) n FROM project_items i JOIN projects pr ON pr.id = i.project_id
+        WHERE NOT (i.place = 'assets' AND EXISTS (SELECT 1 FROM json_each(pr.mistaken) WHERE value = i.package_id)) AND (
         EXISTS (SELECT 1 FROM packages p JOIN products d ON d.id = p.product_id WHERE ${LISTED}
           AND (i.place = 'assets' AND p.id = i.package_id OR i.place = 'packages' AND p.vpm_name = i.package_id))
-        OR EXISTS (SELECT 1 FROM indexes x JOIN products d ON d.id = x.product_id WHERE x.package_id = i.package_id AND ${LISTED})
+        OR EXISTS (SELECT 1 FROM indexes x JOIN products d ON d.id = x.product_id WHERE x.package_id = i.package_id AND ${LISTED}))
         GROUP BY i.project_id`)
 				.map((row) => [row.project_id as string, row.n as number]),
 		)
@@ -180,7 +184,7 @@ export class Projects {
 			() => "",
 		)
 		const row = this.lib.one(
-			"SELECT scanned_at, scan IS NOT NULL scanned, favorite, note FROM projects WHERE id = ?",
+			"SELECT scanned_at, scan IS NOT NULL scanned, favorite, note, cover FROM projects WHERE id = ?",
 			place.id,
 		)
 		const scannedAt: string | null = row?.scanned ? row.scanned_at : null
@@ -195,6 +199,8 @@ export class Projects {
 			count: scannedAt ? (counts.get(place.id) ?? 0) : null,
 			updates: overview?.updates.length ?? null,
 			avatars: overview?.avatars ?? [],
+			thumbnail: row?.cover ?? this.avatars.face(place.id),
+			covered: !!row?.cover,
 			favorite: !!row?.favorite,
 			note: row?.note ?? "",
 			busy: this.jobs.has(place.id),
@@ -226,14 +232,40 @@ export class Projects {
 		return id
 	}
 
-	async mark(id: string, change: ProjectMarks): Promise<void> {
+	private async ensure(id: string): Promise<void> {
 		const { path } = await this.find(id)
 		this.lib.run("INSERT INTO projects (id, path) VALUES (?, ?) ON CONFLICT(id) DO NOTHING", id, path)
+	}
+
+	async setCover(id: string, image: string | null): Promise<void> {
+		await this.ensure(id)
+		const name = await this.lib.thumbnails.save(image)
+		const before = this.lib.one("SELECT cover FROM projects WHERE id = ?", id)!.cover
+		this.lib.run("UPDATE projects SET cover = ? WHERE id = ?", name, id)
+		await this.lib.thumbnails.discard(before)
+	}
+
+	async mark(id: string, change: ProjectMarks): Promise<void> {
+		await this.ensure(id)
 		if (change.favorite !== undefined)
 			this.lib.run("UPDATE projects SET favorite = ? WHERE id = ?", Number(change.favorite), id)
 		if (change.note !== undefined) this.lib.run("UPDATE projects SET note = ? WHERE id = ?", change.note, id)
 		if (change.extras !== undefined)
 			this.lib.run("UPDATE projects SET credit_extras = ? WHERE id = ?", JSON.stringify(change.extras), id)
+	}
+
+	setMistaken(id: string, packageIds: string[], on: boolean): void {
+		const row = this.lib.one("SELECT mistaken FROM projects WHERE id = ?", id)
+		if (!row) {
+			if (on) throw new UserError("プロジェクトが見つかりません。", 404)
+			return
+		}
+		const marked = new Set<string>(JSON.parse(row.mistaken))
+		for (const packageId of packageIds)
+			if (on) marked.add(packageId)
+			else marked.delete(packageId)
+		const next = JSON.stringify([...marked])
+		if (next !== row.mistaken) this.lib.run("UPDATE projects SET mistaken = ? WHERE id = ?", next, id)
 	}
 
 	extras(id: string): CreditExtra[] {
@@ -249,7 +281,7 @@ export class Projects {
 	async detail(id: string): Promise<ProjectDetail> {
 		const place = await this.find(id)
 		const saved = this.saved(id)
-		const items = saved ? this.overview.of(id)!.items : []
+		const overview = this.overview.of(id)
 		const known = new Set(
 			saved?.scan.packages
 				.filter(
@@ -261,11 +293,12 @@ export class Projects {
 		)
 		return {
 			project: await this.summary(place),
-			items,
+			items: overview?.items ?? [],
 			packages: saved?.scan.packages.filter((p) => !known.has(p.name)) ?? [],
 			unknown: saved?.scan.unknown ?? [],
 			placed: saved?.scan.placed ?? [],
 			avatars: this.avatars.stored(id),
+			mistaken: overview?.mistaken.map(({ packageId, name }) => ({ packageId, name })) ?? [],
 			shared: saved?.scan.shared ?? 0,
 			error: this.errors.get(id) ?? null,
 			scanning: this.jobs.has(id),
@@ -370,16 +403,22 @@ export class Projects {
 	}
 
 	async startAll(): Promise<number> {
+		const ids = await this.present()
+		this.portraits.follow(new Map(ids.map((id) => [id, this.jobs.get(id)?.done ?? this.start(id)])))
+		return ids.length
+	}
+
+	async isResting(): Promise<boolean> {
+		return !this.busy && (await this.refreshRunning())?.length === 0
+	}
+
+	async present(): Promise<string[]> {
 		const { places } = await this.places()
-		const targets = places.filter((p) => existsSync(join(p.path, "Assets")) && !this.jobs.has(p.id))
-		for (const { id } of targets) this.start(id).catch(() => {})
-		return targets.length
+		return places.filter((p) => existsSync(join(p.path, "Assets"))).map((p) => p.id)
 	}
 
 	async startIdle(stale: number): Promise<boolean> {
-		if (this.busy) return false
-		const running = await this.refreshRunning()
-		if (!running || running.length) return false
+		if (!(await this.isResting())) return false
 		const { projects } = await this.list()
 		const next = projects
 			.filter((p) => !p.missing && (!p.scannedAt || Date.now() - Date.parse(p.scannedAt) > stale))

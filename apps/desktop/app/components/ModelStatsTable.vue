@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { rankOf, SYNC_LIMIT, totalStats, type RankedStat, type StatSource } from "~/utils/stats"
+import { countLabel, rankOf, SYNC_LIMIT, totalStats, type RankedStat, type StatSource } from "~/utils/stats"
 
 const props = defineProps<{ sources: StatSource[]; modelOnly?: boolean }>()
 const ROWS: [RankedStat, string][] = [
@@ -13,16 +13,15 @@ const TIP =
 const SYNC_TIP =
 	"VRChat の Expression Parameters と Modular Avatar の設定から数えた目安です。「〜」は、VRCFury など、アップロード時に増える設定があることを示します。"
 const totals = computed(() => totalStats(props.sources))
-const count = (value: number, open: unknown) => `${value.toLocaleString("ja-JP")}${open ? "〜" : ""}`
 const ranks = (key: RankedStat) => {
 	const { missing, [key]: value } = totals.value
-	return missing ? { pc: "—", mobile: "—" } : { pc: rankOf(key, "pc", value), mobile: rankOf(key, "mobile", value) }
+	return missing ? { pc: null, mobile: null } : { pc: rankOf(key, "pc", value), mobile: rankOf(key, "mobile", value) }
 }
 const rows = computed(() =>
 	ROWS.map(([key, label]) => ({
 		key,
 		label,
-		value: count(totals.value[key], totals.value.missing),
+		value: countLabel(totals.value[key], totals.value.missing),
 		...ranks(key),
 	})),
 )
@@ -47,19 +46,21 @@ const over = computed(() => totals.value.bits > SYNC_LIMIT)
 				<tr v-for="row in rows" :key="row.key">
 					<th scope="row">{{ row.label }}</th>
 					<td>{{ row.value }}</td>
-					<td data-on="PC">{{ row.pc }}</td>
-					<td data-on="モバイル">{{ row.mobile }}</td>
+					<td data-on="PC"><RankMark v-if="row.pc" :rank="row.pc" /> {{ row.pc ?? "—" }}</td>
+					<td data-on="モバイル">
+						<RankMark v-if="row.mobile" :rank="row.mobile" /> {{ row.mobile ?? "—" }}
+					</td>
 				</tr>
 				<tr v-if="!modelOnly">
 					<th scope="row">同期パラメーター<HelpTip :text="SYNC_TIP" /></th>
 					<td colspan="3" :class="{ over }">
-						{{ count(totals.bits, totals.dynamic) }} / {{ SYNC_LIMIT }} ビット
+						{{ countLabel(totals.bits, totals.dynamic) }} / {{ SYNC_LIMIT }} bit
 					</td>
 				</tr>
 			</tbody>
 		</table>
 		<p v-if="totals.visible !== totals.triangles" class="note">
-			表示中の部品のみの場合は{{ count(totals.visible, totals.missing) }}ポリゴンです。
+			表示中の部品のみの場合は{{ countLabel(totals.visible, totals.missing) }}ポリゴンです。
 		</p>
 	</div>
 </template>

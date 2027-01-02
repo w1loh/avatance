@@ -47,7 +47,7 @@ onMounted(() =>
 			</p>
 		</div>
 	</div>
-	<BaseModal v-if="shown" :title="`${shown.name} ${shown.version}`" width="max-w-200" @close="shown = null">
+	<BaseModal v-if="shown" :title="`${shown.name} ${shown.version}`" :width="800" @close="shown = null">
 		<p class="note">
 			{{ shown.license }}<template v-if="shown.url"><br /><PageLink :url="shown.url" /></template>
 		</p>

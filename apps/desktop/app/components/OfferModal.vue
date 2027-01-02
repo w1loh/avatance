@@ -70,11 +70,7 @@ async function decline() {
 </script>
 
 <template>
-	<BaseModal
-		:title="offer.before ? '登録内容の変更' : '配布インデックスの登録'"
-		width="max-w-150"
-		@close="offerId = null"
-	>
+	<BaseModal :title="offer.before ? '登録内容の変更' : '配布インデックスの登録'" :width="600" @close="offerId = null">
 		<p v-if="rekeyed" class="banner error">
 			登録済みの「{{
 				offer.name

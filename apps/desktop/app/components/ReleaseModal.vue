@@ -97,7 +97,7 @@ async function cancel(discard: boolean) {
 <template>
 	<BaseModal
 		:title="shared ? '同一ファイルを使用するパッケージがあります' : 'リリースを作成'"
-		:width="shared ? 'max-w-200' : 'max-w-280'"
+		:width="shared ? 800 : 1120"
 		:hold="!!building"
 		@close="cancel(false)"
 	>

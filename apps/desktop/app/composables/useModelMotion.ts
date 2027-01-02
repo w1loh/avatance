@@ -3,6 +3,7 @@ import { isSameFrame, poseOf, type Actor, type BoundClip, type Edits, type Frame
 import { follow, rigOf, type Rig } from "~/utils/humanoid"
 import { restPose } from "~/utils/matrix"
 import type { Model } from "~/utils/mesh"
+import { closeupOfFace } from "~/utils/portrait"
 import { poseAt, spread } from "~/utils/pose"
 import type { Rule } from "~/utils/reaction"
 import { newReactor, type Reactor } from "~/utils/reactor"
@@ -41,7 +42,6 @@ export function useModelMotion(paint: () => void, { listed, recordingOf }: Motio
 	let react: Reactor | null = null
 	let lead: Figure | null = null
 	let recording: Recording | null = null
-	let recorded = Promise.resolve()
 	let time = 0
 	let last = 0
 	let frame = 0
@@ -120,7 +120,7 @@ export function useModelMotion(paint: () => void, { listed, recordingOf }: Motio
 	watch([motion, clip], () => {
 		time = 0
 		const chosen = chosenMotion.value
-		if (chosen && !recording?.takes.has(chosen.id)) recorded = record(chosen)
+		if (chosen && !recording?.takes.has(chosen.id)) void record(chosen)
 		applyMotion()
 		dress()
 		paint()
@@ -140,10 +140,10 @@ export function useModelMotion(paint: () => void, { listed, recordingOf }: Motio
 		rigs.clear()
 	})
 
-	async function settled() {
-		await nextTick()
-		await recorded
+	function face() {
+		const rig = lead && rigs.get(lead)
+		return rig ? closeupOfFace(lead!.model, rig) : null
 	}
 
-	return { add, remove, dress, settled, frames, clips, posable, motion, clip, playing, moving }
+	return { add, remove, dress, face, frames, clips, posable, motion, clip, playing, moving }
 }

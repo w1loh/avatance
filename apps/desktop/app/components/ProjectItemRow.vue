@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Product, ProjectItem } from "~~/shared/types"
 
-export type ItemAction = "update" | "files" | "reinstall" | "move" | "remove"
+export type ItemAction = "update" | "files" | "reinstall" | "move" | "mistaken" | "remove"
 
 const props = defineProps<{ item: ProjectItem; product?: Product; on: boolean; missing: boolean }>()
 const emit = defineEmits<{ select: []; action: [kind: ItemAction] }>()
@@ -22,6 +22,7 @@ const actions = computed(() => {
 		assets.value && entry("files", "ファイルの一覧", "i-lucide-files"),
 		isReinstallable(item) && entry("reinstall", "再導入", "i-lucide-rotate-ccw", { disabled: missing }),
 		!item.migrated && entry("move", "導入方法の変更", "i-lucide-arrow-left-right"),
+		assets.value && entry("mistaken", "誤判定として外す", "i-lucide-circle-off"),
 		assets.value &&
 			item.present > 0 &&
 			entry("remove", "削除", "i-lucide-trash-2", { color: "error", disabled: missing }),

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it } from "vitest"
 import { listBackups } from "../server/lib/backups"
 import { Library } from "../server/lib/library"
 import { applyRestore, prepareRestore } from "../server/lib/library-restore"
+import { dropRevisionTriggers } from "../server/lib/revisions"
 import { stream, tempDir, unityPackage, zip } from "./fixtures"
 
 let dir: string
@@ -161,7 +162,8 @@ it("データの形式を更新する直前に控えを保存する", () => {
 	const version = lib.one("PRAGMA user_version")!.user_version as number
 	lib.close()
 	const db = new DatabaseSync(path)
-	db.exec(`ALTER TABLE project_avatars DROP COLUMN drawn_by; PRAGMA user_version = ${version - 1}`)
+	dropRevisionTriggers(db)
+	db.exec(`ALTER TABLE projects DROP COLUMN mistaken; PRAGMA user_version = ${version - 1}`)
 	db.close()
 	lib = new Library(dir)
 	expect(lib.one("PRAGMA user_version")).toEqual({ user_version: version })

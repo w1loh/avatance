@@ -9,9 +9,16 @@ const emit = defineEmits<{ open: []; remove: [] }>()
 	<tr :data-menu="project.id" @click="emit('open')">
 		<td><ProjectFavorite :id="project.id" :name="project.name" :favorite="project.favorite" /></td>
 		<td>
-			<button type="button" class="row-name"><ProjectIcon :kind="project.kind" />{{ project.name }}</button>
-			<p v-if="project.note" class="project-note">{{ project.note }}</p>
-			<p class="note">{{ project.path }}</p>
+			<div class="item">
+				<ProjectThumb class="small" :project="project" />
+				<div>
+					<button type="button" class="row-name">
+						<ProjectIcon :kind="project.kind" />{{ project.name }}
+					</button>
+					<p v-if="project.note" class="project-note">{{ project.note }}</p>
+					<p class="note">{{ project.path }}</p>
+				</div>
+			</div>
 		</td>
 		<td class="date">
 			{{ project.unity }}

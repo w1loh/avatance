@@ -39,7 +39,7 @@ async function send() {
 </script>
 
 <template>
-	<BaseModal title="クレジットを作成" width="max-w-280" @close="emit('close')">
+	<BaseModal title="クレジットを作成" :width="1120" @close="emit('close')">
 		<p v-if="!credits" class="empty">読み込んでいます。</p>
 		<div v-else class="credits">
 			<div class="pick">

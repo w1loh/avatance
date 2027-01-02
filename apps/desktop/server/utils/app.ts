@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import type { AppState, Pulse, Settings } from "../../shared/types"
+import type { AppState, PortraitOffer, Pulse, Settings } from "../../shared/types"
 import { Bundler } from "../lib/bundle"
 import { nameConflicts, takeConflicts } from "../lib/conflicts"
 import { cpuLoad } from "../lib/cpu"
@@ -12,6 +12,7 @@ import { Indexes } from "../lib/indexes"
 import { Library } from "../lib/library"
 import { fillLicenses } from "../lib/library/licenses"
 import { Projects } from "../lib/projects"
+import { NOTHING } from "../lib/projects/portraits"
 import { repositoryNames } from "../lib/repository-names"
 import { Seller } from "../lib/seller"
 import { Subscriptions } from "../lib/subscriptions"
@@ -136,6 +137,14 @@ export async function idleScan(): Promise<void> {
 	} finally {
 		idleScanning = false
 	}
+}
+
+export async function nextPortrait(hurry: boolean): Promise<PortraitOffer> {
+	const app = useApp()
+	const { portraits } = app.projects
+	const isIdle = async () =>
+		readSettings(app).autoScan && (await portraits.hasUndrawn()) && (await cpuLoad()) < IDLE_LOAD
+	return hurry || (await isIdle()) ? portraits.offer(hurry) : NOTHING
 }
 
 export function checkConflicts(): void {

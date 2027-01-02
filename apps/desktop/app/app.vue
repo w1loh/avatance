@@ -145,6 +145,7 @@ watch([view, projectId, settingsTab], scrollMainToTop)
 					<p>{{ view === "seller" ? "バリエーション" : "商品" }}を選択すると、ここに詳細を表示します。</p>
 				</aside>
 			</div>
+			<IdlePortraits v-if="state" />
 			<div id="modals" />
 			<ReleaseModal v-if="state && releaseRequest" />
 			<BatchModal v-if="state && batchHashes" :hashes="batchHashes" />

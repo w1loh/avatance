@@ -14,9 +14,12 @@ function wheel(event: WheelEvent) {
 	const el = body.value!
 	const end = el.scrollWidth - el.clientWidth
 	if (end < 1 || event.ctrlKey) return
-	event.preventDefault()
 	const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
-	goal = Math.max(0, Math.min(end, (goal ?? el.scrollLeft) + delta * (event.deltaMode ? 32 : 1)))
+	const from = goal ?? el.scrollLeft
+	const to = Math.max(0, Math.min(end, from + delta * (event.deltaMode ? 32 : 1)))
+	if (Math.abs(to - from) < 1) return
+	event.preventDefault()
+	goal = to
 	el.scrollTo({ left: goal, behavior: "smooth" })
 }
 function reveal(target: Element | null | undefined) {

@@ -32,6 +32,8 @@ export interface ProjectSummary {
 	count: number | null
 	updates: number | null
 	avatars: string[]
+	thumbnail: string | null
+	covered: boolean
 	favorite: boolean
 	note: string
 	busy: boolean
@@ -117,6 +119,7 @@ export interface ProjectDetail {
 	unknown: { name: string; files: number }[]
 	placed: { folder: string; files: number }[]
 	avatars: ProjectAvatar[]
+	mistaken: { packageId: string; name: string }[]
 	shared: number
 	error: string | null
 	scanning: boolean
@@ -128,7 +131,32 @@ export interface ProjectAvatar {
 	active: boolean
 	saved: number
 	picture: string | null
+	load: AvatarLoad | null
 	fresh: boolean
+}
+export interface AvatarLoad {
+	triangles: number
+	visible: number
+	skinned: number
+	basic: number
+	slots: number
+	bits: number
+	missing: number
+	dynamic: boolean
+}
+export interface Portrait {
+	image: string
+	face: string | null
+	load: AvatarLoad | null
+}
+export interface PortraitTarget {
+	projectId: string
+	avatar: ProjectAvatar
+}
+export interface PortraitOffer {
+	target: PortraitTarget | null
+	left: number
+	scan: { done: number; total: number; percent: number } | null
 }
 export interface CreditProduct {
 	productId: string

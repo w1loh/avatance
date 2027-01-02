@@ -50,7 +50,7 @@ const reminders = [
 			<CheckField
 				:model-value="state!.settings.autoScan"
 				label="使っていないときにプロジェクトを自動で照合"
-				tip="Unity を起動しておらず、パソコンの負荷が低いときに、前回の照合から6時間以上経過したプロジェクトを1件ずつ照合します。"
+				tip="Unity を起動しておらず、パソコンの負荷が低いときに、前回の照合から6時間以上経過したプロジェクトを1件ずつ照合します。アバターの画像も1体ずつ作成します。"
 				@update:model-value="save({ autoScan: $event })"
 			/>
 		</div>

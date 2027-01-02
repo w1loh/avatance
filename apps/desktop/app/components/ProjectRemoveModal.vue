@@ -27,7 +27,7 @@ async function remove() {
 </script>
 
 <template>
-	<BaseModal :title="`「${item.name}」を削除`" width="max-w-160" @close="emit('close')">
+	<BaseModal :title="`「${item.name}」を削除`" :width="640" @close="emit('close')">
 		<div class="form">
 			<dl>
 				<dt>バージョン</dt>

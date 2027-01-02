@@ -91,7 +91,7 @@ defineExpose({
 }
 .credit-board > .model {
 	background: var(--chrome);
-	height: 420px;
+	height: max(420px, 50vh);
 	overflow: hidden;
 	border: 1px solid var(--line);
 	border-radius: 2px;

@@ -28,6 +28,7 @@ interface Draft {
 	id: string
 	projectId: string
 	origins: Origin[]
+	packages: string[]
 	dir: string
 	assets: UnityAsset[]
 	signature: string
@@ -39,6 +40,7 @@ interface Target {
 interface Host {
 	closed: (id: string) => Promise<void>
 	run: <T>(id: string, work: (place: Target, progress: ProgressLog) => Promise<T>) => Promise<T>
+	setMistaken: (id: string, packageIds: string[], on: boolean) => void
 }
 
 const CHANGED = "プロジェクトの内容が変更されました。再度確認してください。"
@@ -213,6 +215,9 @@ export class Installer {
 					id: randomUUID(),
 					projectId: id,
 					origins,
+					packages: inputs.map((i) =>
+						"releaseId" in i ? this.lib.releases.get(i.releaseId).packageId : i.packageId,
+					),
 					dir,
 					assets,
 					signature: signatureOf(items),
@@ -255,6 +260,7 @@ export class Installer {
 					progress.log(item.path)
 				},
 			)
+			this.host.setMistaken(id, draft.packages, false)
 			await this.discard()
 			return { ...result, backup: result.replaced ? backup : null }
 		})

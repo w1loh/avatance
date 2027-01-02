@@ -21,7 +21,7 @@ function install() {
 <template>
 	<BaseModal
 		:title="toPackages ? `「${item.name}」を Packages 導入に移す` : `「${item.name}」を Assets 導入に移す`"
-		width="max-w-160"
+		:width="640"
 		@close="emit('close')"
 	>
 		<div class="form">

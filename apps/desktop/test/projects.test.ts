@@ -14,7 +14,7 @@ import { type Asset, judge } from "../server/lib/projects/judge"
 import { createKey, seal } from "../server/lib/signing"
 import { findEditors } from "../server/lib/unity-editors"
 import type { InstallPlan, UnityProject } from "../shared/types"
-import { guidOf, stream, tempDir, unityPackage, zip } from "./fixtures"
+import { dataUrl, guidOf, stream, tempDir, unityPackage, webp, zip } from "./fixtures"
 
 const asset = (name: string, body: string, entry = ""): Asset => ({ guid: name, entry, size: 1, sha256: body })
 const found = (name: string, body: string) => ({ guid: name, path: `X/${name}`, size: 1, sha256: body })
@@ -306,6 +306,16 @@ it("プロジェクトの素材を、移動と変更の有無を含めて照合�
 	})
 	expect(await projects.uses(pkg.productId)).toHaveLength(2)
 
+	projects.setMistaken(id, [pkg.id], true)
+	const marked = await projects.detail(id)
+	expect(marked.mistaken).toEqual([{ packageId: pkg.id, name: "衣装" }])
+	expect(marked.items).toMatchObject([{ place: "packages", duplicate: false }])
+	expect(marked.project).toMatchObject({ count: 1, updates: 0 })
+	expect(await projects.uses(pkg.productId)).toHaveLength(1)
+	projects.setMistaken(id, [pkg.id], false)
+	expect(await projects.detail(id)).toMatchObject({ mistaken: [], project: { count: 2 } })
+	expect(() => projects.setMistaken("none", [pkg.id], true)).toThrow("見つかりません")
+
 	write("p/Assets/Moved/a.png", "2")
 	await projects.start(id)
 	expect((await projects.detail(id)).items.find((i) => i.place === "assets")!.versions).toEqual(["2.0.0"])
@@ -369,7 +379,27 @@ it("Unity が起動していないときに、照合が古いプロジェクト�
 	expect(await scanned()).toEqual([true, true])
 	expect(await projects.startIdle(60_000)).toBe(false)
 	expect(await projects.startAll()).toBe(2)
-	while (projects.busy) await new Promise((resolve) => setTimeout(resolve, 10))
+	expect(await projects.portraits.offer(true)).toMatchObject({ target: null, scan: { total: 2 } })
+	while ((await projects.portraits.offer(true)).scan) await new Promise((resolve) => setTimeout(resolve, 10))
+	expect(projects.busy).toBe(false)
+	running = [{ name: "p", path: p }]
+	expect(await projects.portraits.offer(false)).toEqual({ target: null, left: 0, scan: null })
+})
+
+it("プロジェクトのサムネイルを設定し、元に戻すと画像を消す", async () => {
+	const root = join(dir, "p")
+	settings([root])
+	const id = projectId(root)
+	const shown = async () => (await projects.detail(id)).project
+	expect(await shown()).toMatchObject({ thumbnail: null, covered: false })
+	await projects.setCover(id, dataUrl(webp("a")))
+	const { thumbnail, covered } = await shown()
+	expect(covered).toBe(true)
+	expect(readFileSync(lib.thumbnails.path(thumbnail!))).toEqual(webp("a"))
+	await projects.setCover(id, null)
+	expect(await shown()).toMatchObject({ thumbnail: null, covered: false })
+	expect(existsSync(lib.thumbnails.path(thumbnail!))).toBe(false)
+	await expect(projects.setCover("none", null)).rejects.toThrow("見つかりません")
 })
 
 it("ALCOM の一覧、起動中、手動の追加を1件にまとめる", async () => {
@@ -451,7 +481,7 @@ async function ready(files: Record<string, string | null>) {
 const kinds = (plan: InstallPlan) => Object.fromEntries(plan.items.map((i) => [i.path, i.kind]))
 
 it("素材を GUID とともに配置する", async () => {
-	const { root, id, input } = await ready({ "Assets/S": null, "Assets/S/a.png": "1", "Assets/S/色/b.mat": "1" })
+	const { root, pkg, id, input } = await ready({ "Assets/S": null, "Assets/S/a.png": "1", "Assets/S/色/b.mat": "1" })
 	const before = tree(root)
 	const plan = await projects.installer.plan(id, [input()])
 	expect(tree(root)).toEqual(before)
@@ -463,6 +493,11 @@ it("素材を GUID とともに配置する", async () => {
 	await expect(projects.installer.install(id, plan.id, "none")).rejects.toThrow("再度確認")
 	await projects.start(id)
 	expect((await projects.detail(id)).items).toMatchObject([{ present: 2, total: 2, changed: 0 }])
+	projects.setMistaken(id, [pkg.id], true)
+	expect((await projects.detail(id)).items).toEqual([])
+	const again = await projects.installer.plan(id, [input()])
+	await projects.installer.install(id, again.id, "none")
+	expect((await projects.detail(id)).items).toMatchObject([{ packageId: pkg.id }])
 })
 
 it("複数の商品をまとめて配置し、重複時は後の商品を優先する", async () => {

@@ -57,7 +57,7 @@ export default defineAppConfig({
 					fullscreen: false,
 					class: {
 						content:
-							"top-[calc(50%+var(--bar)/2)] max-h-[calc(100vh-var(--bar)-40px)] sm:max-h-[calc(100vh-var(--bar)-40px)]",
+							"max-w-(--wide) top-[calc(50%+var(--bar)/2)] max-h-[calc(100vh-var(--bar)-40px)] sm:max-h-[calc(100vh-var(--bar)-40px)]",
 					},
 				},
 			],

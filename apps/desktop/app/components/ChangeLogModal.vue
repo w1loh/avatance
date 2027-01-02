@@ -7,7 +7,7 @@ const shown = shallowRef(props.entries[0]!)
 </script>
 
 <template>
-	<BaseModal title="Change Log" width="max-w-220" @close="emit('close')">
+	<BaseModal title="Change Log" :width="880" @close="emit('close')">
 		<div class="change-history">
 			<nav aria-label="バージョン">
 				<UButton
@@ -37,7 +37,7 @@ const shown = shallowRef(props.entries[0]!)
 	display: grid;
 	grid-template-columns: 260px minmax(0, 1fr);
 	gap: 20px;
-	height: min(560px, calc(100vh - 150px));
+	height: min(max(560px, 72vh), calc(100vh - 150px));
 	> * {
 		overflow: auto;
 	}

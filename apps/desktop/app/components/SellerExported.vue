@@ -31,7 +31,7 @@ async function verify() {
 </script>
 
 <template>
-	<BaseModal title="書き出しの完了" width="max-w-150" @close="emit('close')">
+	<BaseModal title="書き出しの完了" :width="600" @close="emit('close')">
 		<p>
 			{{ result.variants.length }}件に署名し、出力先フォルダに保存しました。{{
 				hosted?.ok ? "" : "公開には次の作業が必要です。"
