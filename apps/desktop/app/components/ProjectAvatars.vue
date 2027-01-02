@@ -19,49 +19,54 @@ function keep(avatar: ProjectAvatar, portrait: Portrait | null) {
 </script>
 
 <template>
-	<section class="avatars" aria-label="アバター">
-		<button v-for="avatar in avatars" :key="avatar.key" type="button" @click="emit('open', avatar.key)">
-			<AvatarShot
-				v-if="avatar === drawing"
-				:key="stampOf(avatar)"
-				class="picture"
-				:project-id="projectId"
-				:avatar="avatar"
-				@done="keep(avatar, $event)"
-			/>
-			<img
-				v-else-if="pictureOf(avatar)"
-				class="picture"
-				:src="pictureOf(avatar)!"
-				alt=""
-				@error="lost.add(avatar.picture!)"
-			/>
-			<span v-else class="picture blank"><UIcon name="i-lucide-person-standing" /></span>
-			<strong>{{ avatar.name }}</strong>
-			<small>{{ avatar.active ? "" : "非表示・" }}{{ avatar.scene.split("/").pop() }}</small>
-			<template v-if="avatar.load">
-				<small
-					><RankMark v-if="!avatar.load.missing" :rank="rankOf('triangles', 'pc', avatar.load.triangles)" />
-					{{ countLabel(avatar.load.triangles, avatar.load.missing) }}ポリゴン</small
-				>
-				<small>同期 {{ countLabel(avatar.load.bits, avatar.load.dynamic) }}ビット</small>
-			</template>
-		</button>
+	<section aria-label="アバター">
+		<SideScroll class="avatars">
+			<button v-for="avatar in avatars" :key="avatar.key" type="button" @click="emit('open', avatar.key)">
+				<AvatarShot
+					v-if="avatar === drawing"
+					:key="stampOf(avatar)"
+					class="picture"
+					:project-id="projectId"
+					:avatar="avatar"
+					@done="keep(avatar, $event)"
+				/>
+				<img
+					v-else-if="pictureOf(avatar)"
+					class="picture"
+					:src="pictureOf(avatar)!"
+					alt=""
+					@error="lost.add(avatar.picture!)"
+				/>
+				<span v-else class="picture blank"><UIcon name="i-lucide-person-standing" /></span>
+				<strong>{{ avatar.name }}</strong>
+				<small>{{ avatar.active ? "" : "非表示・" }}{{ avatar.scene.split("/").pop() }}</small>
+				<template v-if="avatar.load">
+					<small
+						><RankMark
+							v-if="!avatar.load.missing"
+							:rank="rankOf('triangles', 'pc', avatar.load.triangles)"
+						/>
+						{{ countLabel(avatar.load.triangles, avatar.load.missing) }}ポリゴン</small
+					>
+					<small>同期 {{ countLabel(avatar.load.bits, avatar.load.dynamic) }}ビット</small>
+				</template>
+			</button>
+		</SideScroll>
 	</section>
 </template>
 
 <style scoped>
-.avatars {
-	display: grid;
-	grid-auto-flow: column;
-	grid-auto-columns: 168px;
+.avatars :deep(.side-scroll-body > div) {
 	gap: 12px;
+	align-items: stretch;
+}
+.avatars {
 	margin-top: 16px;
-	overflow-x: auto;
 	button {
 		display: grid;
+		flex: none;
 		gap: 2px;
-		min-width: 0;
+		width: 168px;
 		padding: 8px;
 		text-align: left;
 		border: 1px solid var(--line);
