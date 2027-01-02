@@ -1,4 +1,4 @@
-import type { SyncedParameter } from "../../shared/types"
+import type { AvatarLoad, SyncedParameter } from "../../shared/types"
 import type { FileMesh } from "./model-file"
 
 export interface MeshStat {
@@ -30,9 +30,15 @@ export const statOf = ({ order, skin, shapes }: FileMesh, triangles: number, slo
 	copies,
 })
 
+export const countLabel = (value: number, open: unknown) => `${value.toLocaleString("ja-JP")}${open ? "〜" : ""}`
+export const loadLabels = ({ triangles, missing, bits, dynamic }: AvatarLoad) => [
+	`${countLabel(triangles, missing)}ポリゴン`,
+	`同期 ${countLabel(bits, dynamic)}ビット`,
+]
+
 const sum = <T>(list: T[], of: (item: T) => number) => list.reduce((total, item) => total + of(item), 0)
 
-export function totalStats(sources: StatSource[]) {
+export function totalStats(sources: StatSource[]): AvatarLoad {
 	const meshes = sources.flatMap(({ stats, shown }) =>
 		stats.meshes.map((mesh, i) => ({ ...mesh, shown: shown?.[i] !== false })),
 	)
@@ -53,8 +59,6 @@ export function totalStats(sources: StatSource[]) {
 		dynamic: sources.some(({ stats }) => stats.dynamic),
 	}
 }
-
-export type Totals = ReturnType<typeof totalStats>
 
 const RANKS = ["Excellent", "Good", "Medium", "Poor"] as const
 const LIMITS = {

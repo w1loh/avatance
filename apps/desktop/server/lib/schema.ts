@@ -360,3 +360,14 @@ CREATE TABLE project_avatars (
 export function addPictureVersion(db: DatabaseSync): void {
 	db.exec("ALTER TABLE project_avatars ADD COLUMN drawn_by TEXT")
 }
+
+export function addProjectCovers(db: DatabaseSync): void {
+	dropRevisionTriggers(db)
+	db.exec(`
+ALTER TABLE projects ADD COLUMN cover TEXT;
+ALTER TABLE project_avatars ADD COLUMN face TEXT;
+ALTER TABLE project_avatars ADD COLUMN load TEXT;
+UPDATE project_avatars SET drawn_by = NULL;
+`)
+	syncRevisionTriggers(db)
+}

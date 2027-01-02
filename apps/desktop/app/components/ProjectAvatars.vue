@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { ProjectAvatar } from "~~/shared/types"
+import type { Portrait, ProjectAvatar } from "~~/shared/types"
+import { loadLabels } from "~/utils/stats"
 
 const props = defineProps<{ projectId: string; avatars: ProjectAvatar[] }>()
 const emit = defineEmits<{ open: [key: string] }>()
@@ -11,11 +12,9 @@ const drawing = computed(() => props.avatars.find((a) => isLacking(a) && !drawn.
 const pictureOf = (avatar: ProjectAvatar) =>
 	drawn.value.get(stampOf(avatar)) ?? (lost.value.has(avatar.picture!) ? null : thumbUrl(avatar.picture))
 
-async function keep(avatar: ProjectAvatar, image: string | null) {
-	drawn.value.set(stampOf(avatar), image)
-	if (!image) return
-	const { key, saved } = avatar
-	await api("POST", `/projects/${props.projectId}/avatars/picture`, { key, saved, image }).catch(() => {})
+function keep(avatar: ProjectAvatar, portrait: Portrait | null) {
+	drawn.value.set(stampOf(avatar), portrait?.image ?? null)
+	if (portrait) savePortrait(props.projectId, avatar, portrait)
 }
 </script>
 
@@ -40,6 +39,9 @@ async function keep(avatar: ProjectAvatar, image: string | null) {
 			<span v-else class="picture blank"><UIcon name="i-lucide-person-standing" /></span>
 			<strong>{{ avatar.name }}</strong>
 			<small>{{ avatar.active ? "" : "非表示・" }}{{ avatar.scene.split("/").pop() }}</small>
+			<template v-if="avatar.load"
+				><small v-for="text in loadLabels(avatar.load)" :key="text">{{ text }}</small></template
+			>
 		</button>
 	</section>
 </template>

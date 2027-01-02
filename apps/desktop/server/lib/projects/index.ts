@@ -5,6 +5,7 @@ import {
 	type BuildProgress,
 	type CreditExtra,
 	type InstallCheck,
+	type PortraitOffer,
 	type ProjectDetail,
 	type ProjectFile,
 	type ProjectItem,
@@ -97,6 +98,8 @@ export class Projects {
 	private readonly errors = new Map<string, string>()
 	private queue: Promise<unknown> = Promise.resolve()
 	private running: UnityProject[] = []
+	private readonly waiting = new Set<string>()
+	private total = 0
 	readonly watcher = new Watcher((id) => this.start(id).catch(() => {}))
 
 	constructor(
@@ -180,7 +183,7 @@ export class Projects {
 			() => "",
 		)
 		const row = this.lib.one(
-			"SELECT scanned_at, scan IS NOT NULL scanned, favorite, note FROM projects WHERE id = ?",
+			"SELECT scanned_at, scan IS NOT NULL scanned, favorite, note, cover FROM projects WHERE id = ?",
 			place.id,
 		)
 		const scannedAt: string | null = row?.scanned ? row.scanned_at : null
@@ -195,6 +198,8 @@ export class Projects {
 			count: scannedAt ? (counts.get(place.id) ?? 0) : null,
 			updates: overview?.updates.length ?? null,
 			avatars: overview?.avatars ?? [],
+			thumbnail: row?.cover ?? this.avatars.face(place.id),
+			covered: !!row?.cover,
 			favorite: !!row?.favorite,
 			note: row?.note ?? "",
 			busy: this.jobs.has(place.id),
@@ -226,9 +231,21 @@ export class Projects {
 		return id
 	}
 
-	async mark(id: string, change: ProjectMarks): Promise<void> {
+	private async ensure(id: string): Promise<void> {
 		const { path } = await this.find(id)
 		this.lib.run("INSERT INTO projects (id, path) VALUES (?, ?) ON CONFLICT(id) DO NOTHING", id, path)
+	}
+
+	async setCover(id: string, image: string | null): Promise<void> {
+		await this.ensure(id)
+		const name = await this.lib.thumbnails.save(image)
+		const before = this.lib.one("SELECT cover FROM projects WHERE id = ?", id)!.cover
+		this.lib.run("UPDATE projects SET cover = ? WHERE id = ?", name, id)
+		await this.lib.thumbnails.discard(before)
+	}
+
+	async mark(id: string, change: ProjectMarks): Promise<void> {
+		await this.ensure(id)
 		if (change.favorite !== undefined)
 			this.lib.run("UPDATE projects SET favorite = ? WHERE id = ?", Number(change.favorite), id)
 		if (change.note !== undefined) this.lib.run("UPDATE projects SET note = ? WHERE id = ?", change.note, id)
@@ -372,14 +389,45 @@ export class Projects {
 	async startAll(): Promise<number> {
 		const { places } = await this.places()
 		const targets = places.filter((p) => existsSync(join(p.path, "Assets")) && !this.jobs.has(p.id))
-		for (const { id } of targets) this.start(id).catch(() => {})
+		this.avatars.retry()
+		this.waiting.clear()
+		this.total = targets.length
+		for (const { id } of targets) {
+			this.waiting.add(id)
+			this.start(id)
+				.catch(() => {})
+				.finally(() => this.waiting.delete(id))
+		}
 		return targets.length
 	}
 
+	private async isResting(): Promise<boolean> {
+		return !this.busy && (await this.refreshRunning())?.length === 0
+	}
+
+	private async present(): Promise<string[]> {
+		const { places } = await this.places()
+		return places.filter((p) => existsSync(join(p.path, "Assets"))).map((p) => p.id)
+	}
+
+	async hasUndrawn(): Promise<boolean> {
+		return !this.busy && this.avatars.lacks(await this.present())
+	}
+
+	async offerPortrait(hurry: boolean): Promise<PortraitOffer> {
+		const ready = hurry ? !this.busy && !this.waiting.size : await this.isResting()
+		const scan = this.waiting.size ? this.batch() : null
+		return { target: null, left: 0, ...(ready && this.avatars.offer(await this.present())), scan }
+	}
+
+	private batch(): NonNullable<PortraitOffer["scan"]> {
+		const parts = [...this.waiting].map((id) => this.progress(id, 0).percent)
+		const done = this.total - this.waiting.size
+		return { done, total: this.total, percent: (done * 100 + Math.max(0, ...parts)) / this.total }
+	}
+
 	async startIdle(stale: number): Promise<boolean> {
-		if (this.busy) return false
-		const running = await this.refreshRunning()
-		if (!running || running.length) return false
+		if (!(await this.isResting())) return false
 		const { projects } = await this.list()
 		const next = projects
 			.filter((p) => !p.missing && (!p.scannedAt || Date.now() - Date.parse(p.scannedAt) > stale))

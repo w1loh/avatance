@@ -21,6 +21,24 @@ const CreditExtra = z.object({
 	by: z.string().trim().max(CREDIT_EXTRA_LIMITS.text),
 	url: z.string().trim().max(CREDIT_EXTRA_LIMITS.url),
 })
+const Count = z.number().int().min(0)
+const Load = z.object({
+	triangles: Count,
+	visible: Count,
+	skinned: Count,
+	basic: Count,
+	slots: Count,
+	bits: Count,
+	missing: Count,
+	dynamic: z.boolean(),
+})
+const Drawn = z.object({
+	key: z.string().min(1).max(4096),
+	saved: z.number().int(),
+	image: z.string(),
+	face: z.string().nullable(),
+	load: Load.nullable(),
+})
 const OwnRelease = z.object({ releaseId: Id })
 const IndexedRelease = z.object({ packageId: PackageId, version: z.string().min(1).max(100) })
 const ReleaseRef = z.union([OwnRelease, IndexedRelease])
@@ -40,6 +58,9 @@ export default (route: Route) => {
 	route("get", "/projects/usage", () => useApp().projects.usage())
 	route("get", "/projects/updates", () => useApp().projects.updates())
 	route("post", "/projects/scan", async () => ({ count: await useApp().projects.startAll() }))
+	route("post", "/projects/portrait", async (event) =>
+		nextPortrait(z.object({ hurry: z.boolean() }).parse(await readJson(event)).hurry),
+	)
 	route("get", "/projects/:id", (event) => useApp().projects.detail(param(event)))
 	route("delete", "/projects/:id", (event) => useApp().projects.remove(param(event)))
 	route("patch", "/projects/:id", async (event) =>
@@ -75,10 +96,12 @@ export default (route: Route) => {
 	const pathQuery = (event: H3Event) => z.string().min(1).max(4096).parse(getQuery(event).path)
 	route("get", "/projects/:id/avatars", (event) => useApp().projects.avatars.list(param(event)))
 	route("post", "/projects/:id/avatars/picture", async (event) => {
-		const { key, saved, image } = z
-			.object({ key: z.string().min(1).max(4096), saved: z.number().int(), image: z.string() })
-			.parse(await readJson(event))
-		await useApp().projects.avatars.setPicture(param(event), key, saved, image)
+		const { key, saved, ...portrait } = Drawn.parse(await readJson(event))
+		await useApp().projects.avatars.setPicture(param(event), key, saved, portrait)
+	})
+	route("post", "/projects/:id/cover", async (event) => {
+		const { image } = z.object({ image: z.string().nullable() }).parse(await readJson(event))
+		await useApp().projects.setCover(param(event), image)
 	})
 	route("get", "/projects/:id/prefab", (event) => useApp().projects.avatars.look(param(event), pathQuery(event)))
 	route("get", "/projects/:id/model", async (event) =>

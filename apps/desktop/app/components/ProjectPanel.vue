@@ -100,6 +100,7 @@ async function openUnity() {
 						selected = null
 					"
 				/>
+				<ProjectCover v-if="detail" :project="detail.project" />
 				<h2><ProjectIcon v-if="detail" :kind="detail.project.kind" />{{ detail?.project.name }}</h2>
 				<ProjectFavorite
 					v-if="detail"

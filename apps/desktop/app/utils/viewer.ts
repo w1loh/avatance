@@ -116,6 +116,10 @@ export interface View {
 	pitch: number
 	closeness?: number
 }
+export interface Closeup extends View {
+	center: Vec
+	half: number
+}
 const ANGLED: View = { yaw: -0.5, pitch: 0.3 }
 
 export function viewer(canvas: HTMLCanvasElement) {
@@ -175,6 +179,17 @@ export function viewer(canvas: HTMLCanvasElement) {
 			const { center, radius } = reachOf([model])
 			pivot = center
 			Object.assign(camera, { yaw, pitch, distance: radius / Math.sin(FOV / 2) / closeness, target: [0, 0, 0] })
+		},
+		drawCloseup({ center, half, yaw, pitch }: Closeup) {
+			const kept = { camera: { ...camera }, projection, mode }
+			const target = center.map((v, i) => v - pivot[i]!) as Vec
+			Object.assign(camera, { yaw, pitch, target, distance: half / Math.tan(FOV / 2) })
+			projection = "iso"
+			mode = "color"
+			draw()
+			Object.assign(camera, kept.camera)
+			projection = kept.projection
+			mode = kept.mode
 		},
 		pan(dx: number, dy: number) {
 			const scale = (2 * camera.distance * Math.tan(FOV / 2)) / Math.max(canvas.clientHeight, 1)

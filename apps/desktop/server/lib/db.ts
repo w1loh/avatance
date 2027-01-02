@@ -17,6 +17,7 @@ import {
 	addMotions,
 	addPrograms,
 	addProjectAssets,
+	addProjectCovers,
 	addProjectMarks,
 	addSceneAvatars,
 	addSets,
@@ -46,6 +47,7 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
 	addMotions,
 	addSceneAvatars,
 	addPictureVersion,
+	addProjectCovers,
 ]
 const LATEST = BASE + MIGRATIONS.length
 

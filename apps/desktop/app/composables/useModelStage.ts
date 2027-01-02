@@ -1,4 +1,4 @@
-import { drawPortrait } from "~/utils/portrait"
+import { drawPortrait, drawSquare } from "~/utils/portrait"
 import { viewer, type Projection, type View, type Viewer, type ViewMode } from "~/utils/viewer"
 import type { Figure } from "./useModelMotion"
 import type { MotionSource } from "./useMotions"
@@ -27,7 +27,16 @@ export function useModelStage(source?: MotionSource) {
 	}
 	function picture(): string | null {
 		const shown = view
-		return shown && canvas ? drawPortrait(canvas, () => shown.draw()) : null
+		return shown && canvas ? drawPortrait(canvas, shown.draw) : null
+	}
+	function snapshot(): string | null {
+		const shown = view
+		return shown && canvas ? drawSquare(canvas, shown.draw) : null
+	}
+	function face(): string | null {
+		const shown = view
+		const closeup = motion.face()
+		return shown && canvas && closeup ? drawSquare(canvas, () => shown.drawCloseup(closeup), shown.draw) : null
 	}
 	function ink() {
 		if (!view || !canvas) return
@@ -82,7 +91,7 @@ export function useModelStage(source?: MotionSource) {
 	})
 
 	const ready = computed(() => count.value > 0)
-	return { mount, add, remove, dress, paint, picture, ready, camera, mode, projection, orbit, motion }
+	return { mount, add, remove, dress, paint, picture, snapshot, face, ready, camera, mode, projection, orbit, motion }
 }
 
 export type ModelStage = ReturnType<typeof useModelStage>

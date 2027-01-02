@@ -228,14 +228,31 @@ ${instance(800, MODEL).replace("{fileID: 0}", "{fileID: 900}")}`),
 		{ key: "Assets/Main.unity#600", name: "予備", scene: "Assets/Main.unity", active: false },
 	])
 	const [main, spare] = found
-	await avatars.setPicture("p", main!.key, main!.saved, dataUrl(webp("a")))
-	await avatars.setPicture("p", spare!.key, spare!.saved - 1, dataUrl(webp("b")))
+	const load = { triangles: 9, visible: 9, skinned: 1, basic: 0, slots: 1, bits: 8, missing: 0, dynamic: false }
+	const shot = (name: string) => ({ image: dataUrl(webp(name)), face: null, load })
+	const offers = () => avatars.offer(["p"])
+	expect(offers()).toMatchObject({ target: { projectId: "p", avatar: { key: main!.key } }, left: 2 })
+	expect(offers()).toMatchObject({ target: { avatar: { key: spare!.key } }, left: 1 })
+	expect(offers()).toEqual({ target: null, left: 0 })
+	avatars.retry()
+	expect(offers()).toMatchObject({ left: 2 })
+	expect(avatars.face("p")).toBeNull()
+	await avatars.setPicture("p", main!.key, main!.saved, { ...shot("f"), face: dataUrl(webp("g")) })
+	const face = avatars.face("p")!
+	expect(readFileSync(lib.thumbnails.path(face))).toEqual(webp("g"))
+	expect(avatars.stored("p")[0]).toMatchObject({ load, fresh: true })
+	avatars.retry()
+	expect(offers()).toMatchObject({ target: { avatar: { key: spare!.key } }, left: 1 })
+	await avatars.setPicture("p", main!.key, main!.saved, shot("a"))
+	expect(existsSync(lib.thumbnails.path(face))).toBe(false)
+	expect(avatars.face("p")).toBe(avatars.stored("p")[0]!.picture)
+	await avatars.setPicture("p", spare!.key, spare!.saved - 1, shot("b"))
 	const kept = await avatars.list("p")
 	expect(kept.map((a) => [!!a.picture, a.fresh])).toEqual([
 		[true, true],
 		[true, false],
 	])
-	await avatars.setPicture("p", spare!.key, spare!.saved, dataUrl(webp("c")))
+	await avatars.setPicture("p", spare!.key, spare!.saved, shot("c"))
 	expect(existsSync(lib.thumbnails.path(kept[1]!.picture!))).toBe(false)
 	lib.run("UPDATE project_avatars SET drawn_by = '0.0.1' WHERE key = ?", main!.key)
 	const redrawn = async () => (await avatars.list("p")).map((a) => [!!a.picture, a.fresh])
@@ -243,12 +260,12 @@ ${instance(800, MODEL).replace("{fileID: 0}", "{fileID: 900}")}`),
 		[true, false],
 		[true, true],
 	])
-	await avatars.setPicture("p", main!.key, main!.saved, dataUrl(webp("e")))
+	await avatars.setPicture("p", main!.key, main!.saved, shot("e"))
 	expect(await redrawn()).toEqual([
 		[true, true],
 		[true, true],
 	])
-	await expect(avatars.setPicture("p", "none", 0, dataUrl(webp("d")))).rejects.toThrow("見つかりません")
+	await expect(avatars.setPicture("p", "none", 0, shot("d"))).rejects.toThrow("見つかりません")
 	const look = await avatars.look("p", found[0]!.key)
 	expect(look.models.map((m) => m.path)).toEqual([MODEL])
 	expect(readPrefabScene(look, [fbx()]).stats[0]).toMatchObject({ copies: 2 })

@@ -3,7 +3,8 @@ import type { ProjectAvatar } from "~~/shared/types"
 
 const props = defineProps<{ projectId: string; name: string; chosen?: string }>()
 const emit = defineEmits<{ close: [] }>()
-const { tryRead } = useNotice()
+const { tryRead, toast } = useNotice()
+const { setCover } = useProjectActions()
 const avatars = shallowRef<ProjectAvatar[] | null>(null)
 const key = ref("")
 const avatar = computed(() => avatars.value?.find((a) => a.key === key.value))
@@ -21,6 +22,11 @@ const request = computed(() => ({
 	pack: null,
 	prefab: true,
 }))
+
+async function shoot(image: string | null) {
+	if (!image) return toast("アバターが画面に写っていません。", true)
+	if ((await setCover(props.projectId, image)).ok) toast("サムネイルに設定しました。")
+}
 
 onMounted(async () => {
 	const found = await tryRead(() => api<ProjectAvatar[]>("GET", `/projects/${props.projectId}/avatars`))
@@ -47,7 +53,16 @@ onMounted(async () => {
 					:search-input="{ placeholder: 'アバターを検索' }"
 					aria-label="アバター"
 			/></FieldRow>
-			<ModelView :key="key" :request="request" :name="avatar.name" />
+			<ModelView :key="key" v-slot="{ stage, settled }" :request="request" :name="avatar.name">
+				<div class="shoot">
+					<UButton icon="i-lucide-camera" :disabled="!settled" @click="shoot(stage.snapshot())"
+						>この構図をサムネイルに設定</UButton
+					>
+					<HelpTip
+						text="表示中の向きと大きさのまま、中央を正方形に切り取ってプロジェクトのサムネイルにします。"
+					/>
+				</div>
+			</ModelView>
 			<p class="note">
 				最後に保存した {{ avatar.scene }} の内容です。Unity で変更した場合は、保存してから開き直してください。
 			</p>
@@ -59,6 +74,11 @@ onMounted(async () => {
 .avatar {
 	display: grid;
 	gap: 12px;
+}
+.shoot {
+	display: flex;
+	align-items: center;
+	gap: 6px;
 }
 .avatar :deep(.model) {
 	height: min(420px, 45vh);

@@ -32,6 +32,7 @@ const POLL = 2000
 
 export function useProjectList(query: Ref<string>, active: () => boolean) {
 	const { attempt, toast } = useNotice()
+	const { hurry } = usePortraitRush()
 	const projects = shallowRef<ProjectSummary[] | null>(null)
 	const problem = ref<string | null>(null)
 	const sort = ref(localStorage.getItem("projectSort") ?? "name")
@@ -80,7 +81,9 @@ export function useProjectList(query: Ref<string>, active: () => boolean) {
 
 	async function scanAll() {
 		const result = await attempt(() => api<{ count: number }>("POST", "/projects/scan"))
-		if (result.ok && result.value.count) await read()
+		if (!result.ok) return
+		hurry()
+		await read()
 	}
 
 	return { projects, problem, shown, sort, sorts: SORTS, kind, kinds: KINDS, scanning, load, scanAll }

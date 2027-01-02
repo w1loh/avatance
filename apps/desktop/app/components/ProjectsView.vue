@@ -13,6 +13,7 @@ const { projects, problem, shown, sort, sorts, kind, kinds, scanning, load, scan
 	query,
 	() => !projectId.value,
 )
+const { rush } = usePortraitRush()
 const updateCount = computed(() => projects.value?.reduce((n, p) => n + (p.updates ?? 0), 0) ?? 0)
 const tabs = computed(() => [
 	{ label: "一覧", value: "list", icon: "i-lucide-list" },
@@ -76,8 +77,12 @@ async function remove(project: ProjectSummary) {
 					placeholder="プロジェクトを検索"
 					aria-label="プロジェクトを検索"
 				/>
-				<UTooltip text="一覧のすべてのプロジェクトを順に照合します。"
-					><UButton icon="i-lucide-refresh-cw" :loading="scanning" :disabled="scanning" @click="scanAll"
+				<UTooltip text="一覧のすべてのプロジェクトを順に照合し、アバターの画像も作成します。"
+					><UButton
+						icon="i-lucide-refresh-cw"
+						:loading="scanning || !!rush"
+						:disabled="scanning || !!rush"
+						@click="scanAll"
 						>すべて照合</UButton
 					></UTooltip
 				>
@@ -93,6 +98,10 @@ async function remove(project: ProjectSummary) {
 				/></SideScroll>
 			</div>
 		</PageBar>
+		<div v-if="rush" class="rush" role="status">
+			<p><span>{{ rush.label }}</span><span>{{ rush.percent }}%</span></p>
+			<UProgress :model-value="rush.percent" aria-label="すべて照合の進み具合" />
+		</div>
 		<p v-if="problem" class="banner">{{ problem }}</p>
 		<ProjectUpdates v-if="tab === 'updates'" />
 		<p v-else-if="projects && !shown.length" class="empty">
@@ -153,3 +162,17 @@ async function remove(project: ProjectSummary) {
 		</BaseModal>
 	</section>
 </template>
+
+<style scoped>
+.rush {
+	display: grid;
+	gap: 6px;
+	margin-block: 12px;
+	font-variant-numeric: tabular-nums;
+	p {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+	}
+}
+</style>
