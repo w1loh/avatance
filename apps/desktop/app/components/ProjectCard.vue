@@ -1,8 +1,17 @@
 <script setup lang="ts">
 import type { ProjectSummary } from "~~/shared/types"
 
-defineProps<{ project: ProjectSummary }>()
+const { project } = defineProps<{ project: ProjectSummary }>()
 defineEmits<{ open: [] }>()
+
+const facts = computed(() =>
+	[
+		["アバター", project.avatars.join("、")],
+		["商品", project.count === null ? "" : `${project.count}件`],
+		["Unity", project.unity],
+		["最終更新", project.modifiedAt ? formatDate(project.modifiedAt) : ""],
+	].filter(([, value]) => value),
+)
 </script>
 
 <template>
@@ -13,7 +22,10 @@ defineEmits<{ open: [] }>()
 		<button type="button" :title="project.note || undefined" @click="$emit('open')">
 			<ProjectThumb :project="project" />
 			<span class="name"><ProjectIcon :kind="project.kind" />{{ project.name }}</span>
-			<small>{{ project.avatars.join("、") || project.unity }}</small>
+			<span v-if="project.note" class="memo">{{ project.note }}</span>
+			<small v-for="[label, value] in facts" :key="label" class="detail"
+				><span>{{ label }}</span><span>{{ value }}</span></small
+			>
 			<span class="states">
 				<span v-if="project.running" class="state" data-tone="ok">起動中</span>
 				<span v-if="project.missing" class="state" data-tone="warn">見つかりません</span>
@@ -26,6 +38,26 @@ defineEmits<{ open: [] }>()
 </template>
 
 <style scoped>
+li {
+	contain-intrinsic-height: auto calc(160px + 148px * var(--scale, 1));
+}
+.memo,
+.detail > :last-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.cards .detail {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+}
+.detail > :first-child {
+	flex: none;
+}
+.detail > :last-child {
+	color: var(--text);
+}
 .mark {
 	position: absolute;
 	z-index: 1;
