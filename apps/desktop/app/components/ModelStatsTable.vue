@@ -15,7 +15,7 @@ const SYNC_TIP =
 const totals = computed(() => totalStats(props.sources))
 const ranks = (key: RankedStat) => {
 	const { missing, [key]: value } = totals.value
-	return missing ? { pc: "—", mobile: "—" } : { pc: rankOf(key, "pc", value), mobile: rankOf(key, "mobile", value) }
+	return missing ? { pc: null, mobile: null } : { pc: rankOf(key, "pc", value), mobile: rankOf(key, "mobile", value) }
 }
 const rows = computed(() =>
 	ROWS.map(([key, label]) => ({
@@ -46,8 +46,10 @@ const over = computed(() => totals.value.bits > SYNC_LIMIT)
 				<tr v-for="row in rows" :key="row.key">
 					<th scope="row">{{ row.label }}</th>
 					<td>{{ row.value }}</td>
-					<td data-on="PC">{{ row.pc }}</td>
-					<td data-on="モバイル">{{ row.mobile }}</td>
+					<td data-on="PC"><RankMark v-if="row.pc" :rank="row.pc" /> {{ row.pc ?? "—" }}</td>
+					<td data-on="モバイル">
+						<RankMark v-if="row.mobile" :rank="row.mobile" /> {{ row.mobile ?? "—" }}
+					</td>
 				</tr>
 				<tr v-if="!modelOnly">
 					<th scope="row">同期パラメーター<HelpTip :text="SYNC_TIP" /></th>

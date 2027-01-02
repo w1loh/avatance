@@ -31,11 +31,6 @@ export const statOf = ({ order, skin, shapes }: FileMesh, triangles: number, slo
 })
 
 export const countLabel = (value: number, open: unknown) => `${value.toLocaleString("ja-JP")}${open ? "〜" : ""}`
-export const loadLabels = ({ triangles, missing, bits, dynamic }: AvatarLoad) => [
-	`${countLabel(triangles, missing)}ポリゴン`,
-	`同期 ${countLabel(bits, dynamic)}ビット`,
-]
-
 const sum = <T>(list: T[], of: (item: T) => number) => list.reduce((total, item) => total + of(item), 0)
 
 export function totalStats(sources: StatSource[]): AvatarLoad {
@@ -61,6 +56,7 @@ export function totalStats(sources: StatSource[]): AvatarLoad {
 }
 
 const RANKS = ["Excellent", "Good", "Medium", "Poor"] as const
+export type Rank = (typeof RANKS)[number] | "Very Poor"
 const LIMITS = {
 	triangles: { pc: [32_000, 70_000, 70_000, 70_000], mobile: [7500, 10_000, 15_000, 20_000] },
 	skinned: { pc: [1, 2, 8, 16], mobile: [1, 1, 2, 2] },
@@ -69,5 +65,5 @@ const LIMITS = {
 }
 export type RankedStat = keyof typeof LIMITS
 
-export const rankOf = (stat: RankedStat, platform: "pc" | "mobile", value: number) =>
+export const rankOf = (stat: RankedStat, platform: "pc" | "mobile", value: number): Rank =>
 	RANKS[LIMITS[stat][platform].findIndex((limit) => value <= limit)] ?? "Very Poor"

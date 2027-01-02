@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Portrait, ProjectAvatar } from "~~/shared/types"
-import { loadLabels } from "~/utils/stats"
+import { countLabel, rankOf } from "~/utils/stats"
 
 const props = defineProps<{ projectId: string; avatars: ProjectAvatar[] }>()
 const emit = defineEmits<{ open: [key: string] }>()
@@ -39,9 +39,13 @@ function keep(avatar: ProjectAvatar, portrait: Portrait | null) {
 			<span v-else class="picture blank"><UIcon name="i-lucide-person-standing" /></span>
 			<strong>{{ avatar.name }}</strong>
 			<small>{{ avatar.active ? "" : "非表示・" }}{{ avatar.scene.split("/").pop() }}</small>
-			<template v-if="avatar.load"
-				><small v-for="text in loadLabels(avatar.load)" :key="text">{{ text }}</small></template
-			>
+			<template v-if="avatar.load">
+				<small
+					><RankMark v-if="!avatar.load.missing" :rank="rankOf('triangles', 'pc', avatar.load.triangles)" />
+					{{ countLabel(avatar.load.triangles, avatar.load.missing) }}ポリゴン</small
+				>
+				<small>同期 {{ countLabel(avatar.load.bits, avatar.load.dynamic) }}ビット</small>
+			</template>
 		</button>
 	</section>
 </template>
@@ -49,9 +53,11 @@ function keep(avatar: ProjectAvatar, portrait: Portrait | null) {
 <style scoped>
 .avatars {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	grid-auto-flow: column;
+	grid-auto-columns: 168px;
 	gap: 12px;
-	margin-block: 12px;
+	margin-top: 16px;
+	overflow-x: auto;
 	button {
 		display: grid;
 		gap: 2px;
