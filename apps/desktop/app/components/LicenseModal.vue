@@ -20,7 +20,7 @@ const openDocument = () => {
 </script>
 
 <template>
-	<BaseModal title="利用規約" width="max-w-160" @close="emit('close')">
+	<BaseModal title="利用規約" :width="640" @close="emit('close')">
 		<p class="note">
 			{{ summary }}参考の表示のため、利用の前に必ず本文を確認してください。本文の内容が優先されます。
 		</p>

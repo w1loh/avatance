@@ -578,6 +578,9 @@
 		flex-wrap: wrap;
 		gap: 0 10px;
 	}
+	.modal {
+		--wide: max(calc(var(--width) * 1px), calc(var(--width) * (0.3px + 0.7 * 100vw / 1280)));
+	}
 	.item {
 		display: flex;
 		align-items: center;
@@ -1596,7 +1599,7 @@
 		display: grid;
 		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 		gap: 16px;
-		height: min(640px, calc(100vh - 150px));
+		height: min(max(640px, 80vh), calc(100vh - 150px));
 		&.wide {
 			grid-template-columns: minmax(0, 1fr);
 			height: calc(100vh - 150px);

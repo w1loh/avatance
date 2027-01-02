@@ -37,7 +37,7 @@ onMounted(async () => {
 </script>
 
 <template>
-	<BaseModal :title="`${name} のアバター`" width="max-w-200" @close="emit('close')">
+	<BaseModal :title="`${name} のアバター`" :width="800" @close="emit('close')">
 		<p v-if="!avatars" class="empty" role="status">シーンからアバターを探しています。</p>
 		<p v-else-if="!avatar" class="empty">
 			保存済みのシーンにアバターが見つかりませんでした。Unity でアバターをシーンに配置し、保存してください。
@@ -81,7 +81,7 @@ onMounted(async () => {
 	gap: 6px;
 }
 .avatar :deep(.model) {
-	height: min(420px, 45vh);
+	height: 45vh;
 	overflow: hidden;
 	border: 1px solid var(--line);
 	border-radius: 2px;

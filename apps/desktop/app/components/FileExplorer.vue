@@ -56,7 +56,7 @@ onMounted(start)
 </script>
 
 <template>
-	<BaseModal :title="`ファイル構成 - ${title}`" :width="wide ? 'max-w-none' : 'max-w-300'" @close="emit('close')">
+	<BaseModal :title="`ファイル構成 - ${title}`" :width="wide ? 'full' : 1200" @close="emit('close')">
 		<div class="explorer" :class="{ wide }" @keydown.esc="restore">
 			<ListMenu v-slot="{ pick }" :items="menu">
 				<div

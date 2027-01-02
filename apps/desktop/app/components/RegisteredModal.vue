@@ -40,7 +40,7 @@ function install() {
 </script>
 
 <template>
-	<BaseModal v-if="detail && alcom" title="登録の完了" width="max-w-150" @close="close">
+	<BaseModal v-if="detail && alcom" title="登録の完了" :width="600" @close="close">
 		<p>
 			「{{ detail.product.name }}」を登録しました。{{
 				release

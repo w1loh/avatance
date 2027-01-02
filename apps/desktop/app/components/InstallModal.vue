@@ -56,7 +56,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<BaseModal title="Assets 導入" width="max-w-160" :hold="consoleShown" @close="close">
+	<BaseModal title="Assets 導入" :width="640" :hold="consoleShown" @close="close">
 		<div class="form">
 			<template v-if="!plan">
 				<p class="note">

@@ -113,7 +113,7 @@ function close() {
 </script>
 
 <template>
-	<BaseModal title="一括登録" width="max-w-295" :hold="!!building" @close="close">
+	<BaseModal title="一括登録" :width="1180" :hold="!!building" @close="close">
 		<p class="note">
 			ファイル名から生成した候補です。商品とバージョンを確認後に確定してください。ファイル名に表記がない新規の商品は
 			{{ FIRST_VERSION }} として登録します。

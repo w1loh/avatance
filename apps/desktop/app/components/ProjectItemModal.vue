@@ -41,7 +41,7 @@ function revert() {
 </script>
 
 <template>
-	<BaseModal :title="item.name" width="max-w-160" @close="emit('close')">
+	<BaseModal :title="item.name" :width="640" @close="emit('close')">
 		<div class="form">
 			<dl>
 				<dt>バージョン</dt>
