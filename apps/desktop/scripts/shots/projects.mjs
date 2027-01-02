@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { assets, guidOf } from "./model.mjs"
+import { worldFiles } from "./world.mjs"
 
 const write = (path, body) => {
 	mkdirSync(dirname(path), { recursive: true })
@@ -54,6 +55,8 @@ export function makeProjects(root, alcomDir, colors, locked = {}) {
 	install("アバターB 夏祭り", "夏祭りの浴衣", "1.0", true)
 	base("撮影用ワールド", {}, "worlds")
 	install("撮影用ワールド", "天体観測の部屋", "1.0")
+	for (const name of ["天体観測の部屋", "試作"])
+		for (const [path, body] of Object.entries(worldFiles(name))) put("撮影用ワールド", path, body)
 	write(
 		join(alcomDir, "settings.json"),
 		JSON.stringify({
