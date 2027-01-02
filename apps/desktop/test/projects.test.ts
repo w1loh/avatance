@@ -379,11 +379,11 @@ it("Unity が起動していないときに、照合が古いプロジェクト�
 	expect(await scanned()).toEqual([true, true])
 	expect(await projects.startIdle(60_000)).toBe(false)
 	expect(await projects.startAll()).toBe(2)
-	expect(await projects.offerPortrait(true)).toMatchObject({ target: null, scan: { total: 2 } })
-	while ((await projects.offerPortrait(true)).scan) await new Promise((resolve) => setTimeout(resolve, 10))
+	expect(await projects.portraits.offer(true)).toMatchObject({ target: null, scan: { total: 2 } })
+	while ((await projects.portraits.offer(true)).scan) await new Promise((resolve) => setTimeout(resolve, 10))
 	expect(projects.busy).toBe(false)
 	running = [{ name: "p", path: p }]
-	expect(await projects.offerPortrait(false)).toEqual({ target: null, left: 0, scan: null })
+	expect(await projects.portraits.offer(false)).toEqual({ target: null, left: 0, scan: null })
 })
 
 it("プロジェクトのサムネイルを設定し、元に戻すと画像を消す", async () => {

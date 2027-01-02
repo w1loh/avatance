@@ -40,9 +40,15 @@ export class Overview {
 			items,
 			updates: items.filter(hasUpdate),
 			avatars: this.avatars(items),
-			mistaken: listed(
-				this.builder.items({ ...scan, items: scan.items.filter((i) => wrong.has(i.packageId)), packages: [] }),
-			),
+			mistaken: wrong.size
+				? listed(
+						this.builder.items({
+							...scan,
+							items: scan.items.filter((i) => wrong.has(i.packageId)),
+							packages: [],
+						}),
+					)
+				: [],
 		}
 		this.cache.set(id, { key, value })
 		return value

@@ -1,16 +1,7 @@
 import { stat } from "node:fs/promises"
 import { join } from "node:path"
 import { version } from "../../../package.json"
-import {
-	MESH,
-	MODEL,
-	PREFAB,
-	type Portrait,
-	type PortraitOffer,
-	type PortraitTarget,
-	type PrefabLook,
-	type ProjectAvatar,
-} from "../../../shared/types"
+import { MESH, MODEL, PREFAB, type Portrait, type PrefabLook, type ProjectAvatar } from "../../../shared/types"
 import { transaction } from "../db"
 import { UserError } from "../errors"
 import type { Library } from "../library"
@@ -45,7 +36,6 @@ interface Kept {
 
 export class ProjectAvatars {
 	private kept: Kept | null = null
-	private readonly offered = new Set<string>()
 
 	constructor(
 		private readonly lib: Library,
@@ -124,36 +114,6 @@ export class ProjectAvatars {
 				id,
 			)?.image ?? null
 		)
-	}
-
-	private drawables(ids: string[]): (PortraitTarget & { stamp: string })[] {
-		return ids
-			.flatMap((projectId) =>
-				this.stored(projectId).map((avatar, position) => ({
-					projectId,
-					avatar,
-					position,
-					stamp: `${projectId} ${avatar.saved} ${avatar.key}`,
-				})),
-			)
-			.filter(({ avatar, stamp }) => !avatar.fresh && !this.offered.has(stamp))
-			.sort((a, b) => Number(a.position > 0) - Number(b.position > 0))
-	}
-
-	lacks(ids: string[]): boolean {
-		return this.drawables(ids).length > 0
-	}
-
-	offer(ids: string[]): Omit<PortraitOffer, "scan"> {
-		const found = this.drawables(ids)
-		const [next] = found
-		if (!next) return { target: null, left: 0 }
-		this.offered.add(next.stamp)
-		return { target: { projectId: next.projectId, avatar: next.avatar }, left: found.length }
-	}
-
-	retry(): void {
-		this.offered.clear()
 	}
 
 	private images(id: string, key: string): (string | null)[] {

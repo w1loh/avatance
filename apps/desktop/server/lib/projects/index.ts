@@ -5,7 +5,6 @@ import {
 	type BuildProgress,
 	type CreditExtra,
 	type InstallCheck,
-	type PortraitOffer,
 	type ProjectDetail,
 	type ProjectFile,
 	type ProjectItem,
@@ -29,6 +28,7 @@ import { ItemBuilder } from "./items"
 import type { Scan } from "./judge"
 import { alcomProjects } from "./listed"
 import { Overview } from "./overview"
+import { Portraits } from "./portraits"
 import { precheck, type ReleaseRef } from "./precheck"
 import type { Entry } from "./programs"
 import { Remover } from "./remover"
@@ -91,6 +91,7 @@ export class Projects {
 	readonly installer: Installer
 	readonly remover: Remover
 	readonly avatars: ProjectAvatars
+	readonly portraits: Portraits
 	private readonly scanner: Scanner
 	private readonly builder: ItemBuilder
 	readonly overview: Overview
@@ -98,8 +99,6 @@ export class Projects {
 	private readonly errors = new Map<string, string>()
 	private queue: Promise<unknown> = Promise.resolve()
 	private running: UnityProject[] = []
-	private readonly waiting = new Set<string>()
-	private total = 0
 	readonly watcher = new Watcher((id) => this.start(id).catch(() => {}))
 
 	constructor(
@@ -114,6 +113,7 @@ export class Projects {
 		this.installer = new Installer(lib, this)
 		this.remover = new Remover(lib, this)
 		this.avatars = new ProjectAvatars(lib, (id) => this.find(id))
+		this.portraits = new Portraits(this.avatars, this)
 	}
 
 	get busy(): boolean {
@@ -403,43 +403,18 @@ export class Projects {
 	}
 
 	async startAll(): Promise<number> {
-		const { places } = await this.places()
-		const targets = places.filter((p) => existsSync(join(p.path, "Assets")) && !this.jobs.has(p.id))
-		this.avatars.retry()
-		this.waiting.clear()
-		this.total = targets.length
-		for (const { id } of targets) {
-			this.waiting.add(id)
-			this.start(id)
-				.catch(() => {})
-				.finally(() => this.waiting.delete(id))
-		}
-		return targets.length
+		const ids = await this.present()
+		this.portraits.follow(new Map(ids.map((id) => [id, this.jobs.get(id)?.done ?? this.start(id)])))
+		return ids.length
 	}
 
-	private async isResting(): Promise<boolean> {
+	async isResting(): Promise<boolean> {
 		return !this.busy && (await this.refreshRunning())?.length === 0
 	}
 
-	private async present(): Promise<string[]> {
+	async present(): Promise<string[]> {
 		const { places } = await this.places()
 		return places.filter((p) => existsSync(join(p.path, "Assets"))).map((p) => p.id)
-	}
-
-	async hasUndrawn(): Promise<boolean> {
-		return !this.busy && this.avatars.lacks(await this.present())
-	}
-
-	async offerPortrait(hurry: boolean): Promise<PortraitOffer> {
-		const ready = hurry ? !this.busy && !this.waiting.size : await this.isResting()
-		const scan = this.waiting.size ? this.batch() : null
-		return { target: null, left: 0, ...(ready && this.avatars.offer(await this.present())), scan }
-	}
-
-	private batch(): NonNullable<PortraitOffer["scan"]> {
-		const parts = [...this.waiting].map((id) => this.progress(id, 0).percent)
-		const done = this.total - this.waiting.size
-		return { done, total: this.total, percent: (done * 100 + Math.max(0, ...parts)) / this.total }
 	}
 
 	async startIdle(stale: number): Promise<boolean> {
