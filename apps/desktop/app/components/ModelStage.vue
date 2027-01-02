@@ -18,10 +18,6 @@ const { pointed } = orbit
 const canvas = useTemplateRef("canvas")
 const HELP =
 	"ドラッグか矢印キーで回転、右ドラッグか Shift を押しながらの操作で移動、ホイールで拡大縮小、ダブルクリックか Home キーで元に戻します。"
-const PROJECTIONS = [
-	["iso", "平行投影"],
-	["persp", "透視投影"],
-] as const
 onMounted(() => props.stage.mount(canvas.value!))
 </script>
 
@@ -47,18 +43,19 @@ onMounted(() => props.stage.mount(canvas.value!))
 		<div v-if="ready" class="tools">
 			<UFieldGroup size="xs" role="group" aria-label="投影">
 				<UButton
-					v-for="[value, text] in PROJECTIONS"
-					:key="value"
 					color="neutral"
 					variant="outline"
 					active-variant="soft"
-					:active="projection === value"
-					:aria-pressed="projection === value"
-					@click="projection = value"
-					>{{ text }}</UButton
+					:active="projection === 'iso'"
+					:aria-pressed="projection === 'iso'"
+					@click="projection = 'iso'"
+					>平行投影</UButton
 				>
+				<PerspectiveButton
+					:model-value="projection === 'persp'"
+					@update:model-value="projection = $event ? 'persp' : 'iso'"
+				/>
 			</UFieldGroup>
-			<LensMenu v-if="projection === 'persp'" />
 			<ToggleButton
 				v-if="figures"
 				icon="i-lucide-grid-3x3"

@@ -1,11 +1,27 @@
 <script setup lang="ts">
+const active = defineModel<boolean>({ required: true })
 const { degrees, millimeters, isStandard, reset, MIN, MAX, STANDARD } = useLens()
+const open = ref(false)
+
+function press(next: boolean) {
+	if (next && !active.value) active.value = true
+	else open.value = next
+}
+watch(active, (on) => {
+	if (!on) open.value = false
+})
 </script>
 
 <template>
-	<UPopover :content="{ side: 'bottom', align: 'start' }">
-		<UButton size="xs" color="neutral" variant="outline" icon="i-lucide-aperture"
-			>{{ degrees }}°{{ isStandard ? "（VRChat 標準）" : "" }}</UButton
+	<UPopover :open="open" :content="{ side: 'bottom', align: 'start' }" @update:open="press">
+		<UButton
+			color="neutral"
+			variant="outline"
+			active-variant="soft"
+			:active="active"
+			:aria-pressed="active"
+			:trailing-icon="active ? 'i-lucide-chevron-down' : undefined"
+			>透視投影{{ active ? ` ${degrees}°` : "" }}</UButton
 		>
 		<template #content>
 			<div class="lens">
@@ -17,7 +33,8 @@ const { degrees, millimeters, isStandard, reset, MIN, MAX, STANDARD } = useLens(
 					<span>{{ degrees }}°・約{{ millimeters }}mm</span>
 				</div>
 				<USlider v-model="degrees" :min="MIN" :max="MAX" size="xs" aria-label="視野角" />
-				<UButton size="xs" variant="outline" color="neutral" :disabled="isStandard" @click="reset"
+				<span v-if="isStandard" class="standard"><UIcon name="i-lucide-check" />VRChat 標準</span>
+				<UButton v-else size="xs" variant="outline" color="neutral" @click="reset"
 					>VRChat 標準（{{ STANDARD }}°）に戻す</UButton
 				>
 			</div>
@@ -43,5 +60,12 @@ const { degrees, millimeters, isStandard, reset, MIN, MAX, STANDARD } = useLens(
 		color: var(--muted);
 		font-variant-numeric: tabular-nums;
 	}
+}
+.standard {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 24px;
+	color: var(--muted);
 }
 </style>
