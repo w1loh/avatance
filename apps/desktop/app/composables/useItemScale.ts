@@ -1,15 +1,14 @@
 const MIN = 50
 const MAX = 200
 const STEP = 10
+const STANDARD = 100
 
-const clamp = (value: number) => Math.min(MAX, Math.max(MIN, Math.round(value / STEP) * STEP))
-const scale = ref(clamp(Number(localStorage.getItem("itemScale")) || 100))
-watch(scale, (value) => localStorage.setItem("itemScale", String(value)))
+const scale = useSavedNumber("itemScale", { min: MIN, max: MAX, step: STEP, initial: STANDARD })
 
 function zoom(event: WheelEvent) {
 	if (!event.ctrlKey || !event.deltaY) return
 	event.preventDefault()
-	scale.value = clamp(scale.value - Math.sign(event.deltaY) * STEP)
+	scale.value -= Math.sign(event.deltaY) * STEP
 }
 
-export const useItemScale = () => ({ scale, zoom, MIN, MAX, STEP, reset: () => (scale.value = 100) })
+export const useItemScale = () => ({ scale, zoom, MIN, MAX, STEP, reset: () => (scale.value = STANDARD) })

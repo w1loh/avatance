@@ -4,7 +4,7 @@ import { boneTexture, mipmapped, morpher, upload } from "./gpu-model"
 import type { Look } from "./looks"
 import { restPose, type Vec } from "./matrix"
 import type { Model } from "./mesh"
-import { FOV, framing, pan, reachOf, type Camera, type Extent, type Projection } from "./orbit-camera"
+import { FOV, framing, pan, reachOf, type Camera, type Extent, type Lens } from "./orbit-camera"
 import { contextOf, programs, type Program } from "./shaders"
 
 export type ViewMode = "color" | "wire"
@@ -72,8 +72,7 @@ export function viewer(canvas: HTMLCanvasElement) {
 	let extent: Extent = { center: [0, 0, 0], radius: 1, corners: [[0, 0, 0]] }
 	let ink: Vec = [0, 0, 0]
 	let mode: ViewMode = "color"
-	let projection: Projection = "iso"
-	let lens = FOV
+	let lens: Lens = null
 
 	const measure = () => {
 		if (layers.length) extent = reachOf(layers.map(({ model }) => model))
@@ -85,7 +84,7 @@ export function viewer(canvas: HTMLCanvasElement) {
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 		gl.enable(gl.DEPTH_TEST)
 		gl.depthFunc(gl.LEQUAL)
-		const frame = { gl, ...framing(camera, pivot, extent, projection, width / height, lens) }
+		const frame = { gl, ...framing(camera, pivot, extent, lens, width / height) }
 		if (mode === "wire") {
 			begin(frame, line)
 			for (const layer of layers) layer.drawWires(frame, line, ink)
@@ -122,14 +121,14 @@ export function viewer(canvas: HTMLCanvasElement) {
 			Object.assign(camera, { yaw, pitch, distance: radius / Math.sin(FOV / 2) / closeness, target: [0, 0, 0] })
 		},
 		drawCloseup({ center, half, yaw, pitch }: Closeup) {
-			const kept = { camera: { ...camera }, projection, mode }
+			const kept = { camera: { ...camera }, lens, mode }
 			const target = center.map((v, i) => v - pivot[i]!) as Vec
 			Object.assign(camera, { yaw, pitch, target, distance: half / Math.tan(FOV / 2) })
-			projection = "iso"
+			lens = null
 			mode = "color"
 			draw()
 			Object.assign(camera, kept.camera)
-			projection = kept.projection
+			lens = kept.lens
 			mode = kept.mode
 		},
 		pan: (dx: number, dy: number) => pan(camera, canvas, dx, dy),
@@ -139,10 +138,7 @@ export function viewer(canvas: HTMLCanvasElement) {
 		setMode(next: ViewMode) {
 			mode = next
 		},
-		setProjection(next: Projection) {
-			projection = next
-		},
-		setLens(next: number) {
+		setLens(next: Lens) {
 			lens = next
 		},
 		dispose() {

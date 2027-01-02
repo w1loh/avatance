@@ -212,15 +212,16 @@ it("何も置いていないワールドは断る", async () => {
 it("視野角を変えても、中心の大きさは変わらない", () => {
 	const camera = { yaw: 0, pitch: 0, distance: 3, target: [0, 0, 0] as [number, number, number] }
 	const extent = { center: [0, 0, 0] as [number, number, number], radius: 1, corners: [] }
-	const height = (y: number, z: number, lens: number, projection: "iso" | "persp" = "persp") => {
-		const { view, projection: lensed } = framing(camera, [0, 0, 0], extent, projection, 1, lens)
+	const height = (y: number, z: number, lens: number | null) => {
+		const { view, projection: lensed } = framing(camera, [0, 0, 0], extent, lens, 1)
 		const depth = view[10]! * z + view[14]!
-		return (lensed[5]! * y) / (projection === "iso" ? 1 : -depth)
+		return (lensed[5]! * y) / (lens === null ? 1 : -depth)
 	}
 	const wide = Math.PI / 3
 	expect(height(1, 0, wide)).toBeCloseTo(height(1, 0, FOV))
 	expect(height(1, 1, wide)).toBeGreaterThan(height(1, 1, FOV))
-	expect(height(1, 1, wide, "iso")).toBeCloseTo(height(1, 1, FOV, "iso"))
+	expect(height(1, 0, null)).toBeCloseTo(height(1, 0, FOV))
+	expect(height(1, 1, null)).toBeCloseTo(height(1, 0, null))
 })
 
 it("頭上の面と、画像に写った割合を求める", () => {

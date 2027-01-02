@@ -1,6 +1,6 @@
 import { mipmapped } from "./gpu-model"
 import { depthOf, orthographic, perspective, type Vec } from "./matrix"
-import { centerOf, FOV, pan, reachOf, viewOf, withLens, type Camera, type Projection } from "./orbit-camera"
+import { centerOf, FOV, pan, reachOf, viewOf, withLens, type Camera, type Lens } from "./orbit-camera"
 import { compile, contextOf } from "./shaders"
 import type { World, WorldDraw } from "./world"
 import type { Outlook } from "./world-outlook"
@@ -110,8 +110,7 @@ export function worldViewer(canvas: HTMLCanvasElement) {
 	let buffers: WebGLBuffer[] = []
 	let solid: Shown[] = []
 	let clear: Shown[] = []
-	let projection: Projection = "persp"
-	let lens = FOV
+	let lens: Lens = null
 	let cut: number | null = null
 	let sky = true
 
@@ -126,7 +125,7 @@ export function worldViewer(canvas: HTMLCanvasElement) {
 	}
 	function project(view: Float32Array, distance: number, aspect: number) {
 		const depth = depthOf(view, reach.center)
-		if (projection === "iso")
+		if (lens === null)
 			return orthographic(distance * Math.tan(FOV / 2), aspect, depth - reach.radius, depth + reach.radius)
 		const near = Math.max(distance * NEAR.share, NEAR.least)
 		return perspective(lens, aspect, near, Math.max(depth + reach.radius, near * 2))
@@ -151,7 +150,7 @@ export function worldViewer(canvas: HTMLCanvasElement) {
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 		gl.enable(gl.DEPTH_TEST)
 		gl.useProgram(program)
-		const seen = withLens(camera, projection, lens)
+		const seen = withLens(camera, lens)
 		const view = viewOf(seen, centerOf(camera, pivot))
 		gl.uniformMatrix4fv(at("view"), false, view)
 		gl.uniformMatrix4fv(at("projection"), false, project(view, seen.distance, width / height))
@@ -173,10 +172,7 @@ export function worldViewer(canvas: HTMLCanvasElement) {
 		draw,
 		show,
 		pan: (dx: number, dy: number) => pan(camera, canvas, dx, dy),
-		setProjection(next: Projection) {
-			projection = next
-		},
-		setLens(next: number) {
+		setLens(next: Lens) {
 			lens = next
 		},
 		setCut(height: number | null) {

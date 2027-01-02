@@ -1,12 +1,13 @@
-import type { Camera, Projection } from "~/utils/orbit-camera"
+import type { Camera, Lens } from "~/utils/orbit-camera"
 import { drawSquare } from "~/utils/portrait"
+
+type Projection = "iso" | "persp"
 
 export interface StageView {
 	camera: Camera
 	pan: (dx: number, dy: number) => void
 	draw: () => void
-	setProjection: (projection: Projection) => void
-	setLens: (lens: number) => void
+	setLens: (lens: Lens) => void
 	dispose: () => void
 }
 
@@ -23,7 +24,8 @@ export function useStage<V extends StageView>(
 	{ projection: first, nearest, prepare, themed }: Options<V>,
 ) {
 	const projection = ref<Projection>(first)
-	const { radians: lens } = useLens()
+	const { radians } = useLens()
+	const lens = computed<Lens>(() => (projection.value === "persp" ? radians.value : null))
 	const camera = shallowRef({ yaw: 0, pitch: 0 })
 	let canvas: HTMLCanvasElement | undefined
 	let view: V | undefined
@@ -35,7 +37,6 @@ export function useStage<V extends StageView>(
 			frame = 0
 			if (!view) return
 			prepare?.(view)
-			view.setProjection(projection.value)
 			view.setLens(lens.value)
 			view.draw()
 			const { yaw, pitch } = view.camera
@@ -64,7 +65,7 @@ export function useStage<V extends StageView>(
 		resize.observe(element)
 		themes.observe(document.documentElement, { attributeFilter: ["class"] })
 	}
-	watch([projection, lens], paint)
+	watch(lens, paint)
 	onBeforeUnmount(() => {
 		resize.disconnect()
 		themes.disconnect()

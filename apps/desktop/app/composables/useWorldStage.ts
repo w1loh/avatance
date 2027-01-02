@@ -35,7 +35,7 @@ export function useWorldStage(request: WorldRequest) {
 	const picture = () =>
 		shoot((canvas, view) => {
 			aim(view)
-			view.setProjection("iso")
+			view.setLens(null)
 			return drawScenery(canvas, view.drawBare, view.draw)
 		})
 	const load = useWorkerLoading()

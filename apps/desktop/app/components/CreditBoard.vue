@@ -2,7 +2,7 @@
 import type { BoardLayout } from "~~/shared/board"
 import type { Figure } from "~/composables/useModelMotion"
 
-const FRONT = { yaw: 0, pitch: 0.12, closeness: 1.5 }
+const FRONT = { yaw: 0, pitch: 0.12, closeness: 1.3 }
 const props = defineProps<{ title: string; rows: CreditRow[] }>()
 const colors = useBoardColors()
 const stage = useModelStage()
