@@ -8,17 +8,28 @@ const query = ref("")
 const adding = ref(false)
 const path = ref("")
 const busy = ref(false)
-const tab = ref<"list" | "updates">("list")
+const updating = ref(false)
+const layout = useListLayout("projectLayout", "list")
+const { scale, zoom } = useItemScale()
 const { projects, problem, shown, sort, sorts, kind, kinds, scanning, load, scanAll } = useProjectList(
 	query,
 	() => !projectId.value,
 )
 const { rush } = usePortraitRush()
 const updateCount = computed(() => projects.value?.reduce((n, p) => n + (p.updates ?? 0), 0) ?? 0)
+const UPDATES = "updates"
+const tab = computed({
+	get: () => (updating.value ? UPDATES : kind.value),
+	set: (value) => {
+		updating.value = value === UPDATES
+		if (!updating.value) kind.value = value
+	},
+})
 const tabs = computed(() => [
-	{ label: "一覧", value: "list", icon: "i-lucide-list" },
-	{ label: `更新が必要（${updateCount.value}）`, value: "updates", icon: "i-lucide-circle-arrow-up" },
+	...kinds.value,
+	{ label: "更新が必要", value: UPDATES, icon: "i-lucide-circle-arrow-up", count: updateCount.value },
 ])
+watch([tab, sort, layout, query], scrollMainToTop)
 
 async function add() {
 	busy.value = true
@@ -39,7 +50,7 @@ async function remove(project: ProjectSummary) {
 
 <template>
 	<ProjectPanel v-if="projectId" :id="projectId" :key="`${projectId}/${projectVisit}`" />
-	<section v-else class="page">
+	<section v-else class="page" :style="{ '--scale': scale / 100 }" @wheel="zoom">
 		<PageBar>
 			<header class="page-head">
 				<h2>
@@ -50,33 +61,18 @@ async function remove(project: ProjectSummary) {
 				<HelpTip
 					text="Unity のプロジェクトに導入済みの商品とバージョンを確認するための画面です。VCC・ALCOM に登録済みのプロジェクトと、Unity で起動中のプロジェクトを表示します。選択すると内容を照合します。プロジェクトの作成とパッケージの管理は VCC または ALCOM で行ってください。"
 				/><span class="spacer" />
-				<SelectField
-					v-if="tab === 'list'"
-					v-model="kind"
-					:items="kinds"
-					icon="i-lucide-filter"
-					variant="ghost"
-					class="w-36"
-					aria-label="種類"
-				/>
-				<SelectField
-					v-if="tab === 'list'"
-					v-model="sort"
-					:items="sorts"
-					icon="i-lucide-arrow-up-down"
-					variant="ghost"
-					class="w-56"
-					aria-label="並び順"
-				/>
-				<UInput
-					v-if="tab === 'list'"
-					v-model="query"
-					icon="i-lucide-search"
-					type="search"
-					class="w-56"
-					placeholder="プロジェクトを検索"
-					aria-label="プロジェクトを検索"
-				/>
+				<template v-if="!updating">
+					<ItemScale />
+					<SelectField
+						v-model="sort"
+						:items="sorts"
+						icon="i-lucide-arrow-up-down"
+						variant="ghost"
+						class="w-56"
+						aria-label="並び順"
+					/>
+					<LayoutSwitch v-model="layout" />
+				</template>
 				<UTooltip text="一覧のすべてのプロジェクトを順に照合し、アバターの画像も作成します。"
 					><UButton
 						icon="i-lucide-refresh-cw"
@@ -87,15 +83,26 @@ async function remove(project: ProjectSummary) {
 					></UTooltip
 				>
 				<UTooltip text="VCC・ALCOM に登録していないプロジェクトをこの一覧に追加します。"
-					><UButton icon="i-lucide-folder-plus" @click="adding = true"
-						>フォルダを指定して追加</UButton
+					><UButton icon="i-lucide-folder-plus" aria-label="フォルダを指定して追加" @click="adding = true"
+						><span><span class="wide">フォルダを指定して</span>追加</span></UButton
 					></UTooltip
 				>
 			</header>
 			<div class="filter-bar">
 				<SideScroll
-					><UTabs v-model="tab" :items="tabs" :content="false" variant="link" aria-label="表示の切り替え"
-				/></SideScroll>
+					><UTabs v-model="tab" :items="tabs" :content="false" variant="link" aria-label="種類"
+						><template #trailing="{ item }"><small>{{ item.count }}</small></template></UTabs
+					></SideScroll
+				>
+				<UInput
+					v-if="!updating"
+					v-model="query"
+					icon="i-lucide-search"
+					type="search"
+					class="w-56"
+					placeholder="プロジェクトを検索"
+					aria-label="プロジェクトを検索"
+				/>
 			</div>
 		</PageBar>
 		<div v-if="rush" class="rush" role="status">
@@ -103,12 +110,15 @@ async function remove(project: ProjectSummary) {
 			<UProgress :model-value="rush.percent" aria-label="すべて照合の進み具合" />
 		</div>
 		<p v-if="problem" class="banner">{{ problem }}</p>
-		<ProjectUpdates v-if="tab === 'updates'" />
+		<ProjectUpdates v-if="updating" />
 		<p v-else-if="projects && !shown.length" class="empty">
-			{{ query || kind !== "all" ? "該当するプロジェクトはありません。" : "プロジェクトはありません。" }}
+			{{ projects.length ? "該当するプロジェクトはありません。" : "プロジェクトはありません。" }}
 		</p>
 		<ProjectMenu v-else-if="projects" v-slot="{ pick }" :projects="shown" @remove="remove">
-			<table v-columns="'projects'" class="list" @contextmenu.capture="pick">
+			<ul v-if="layout === 'card'" class="cards" @contextmenu.capture="pick">
+				<ProjectCard v-for="p in shown" :key="p.id" :project="p" @open="projectId = p.id" />
+			</ul>
+			<table v-else v-columns="'projects'" class="list" @contextmenu.capture="pick">
 				<thead>
 					<tr>
 						<th data-width="44" />
@@ -164,6 +174,15 @@ async function remove(project: ProjectSummary) {
 </template>
 
 <style scoped>
+.filter-bar {
+	grid-template-columns: minmax(0, 1fr) auto;
+}
+@media (max-width: 1020px) {
+	.wide,
+	.page-head :deep(.item-scale) {
+		display: none;
+	}
+}
 .rush {
 	display: grid;
 	gap: 6px;

@@ -8,8 +8,7 @@ const { purge, trash } = useProductActions()
 const { filters, category, period, query, values, matches, isLead, indexStates, categoryNames, clear } = useFilters()
 const { take } = useIntake()
 const { scale, zoom } = useItemScale()
-const layout = ref<"card" | "list">(localStorage.getItem("layout") === "list" ? "list" : "card")
-watch(layout, (value) => localStorage.setItem("layout", value))
+const layout = useListLayout("layout", "card")
 
 const sort = ref(localStorage.getItem("sort") ?? "new")
 watch(sort, (value) => localStorage.setItem("sort", value))
@@ -98,26 +97,7 @@ const stocked = computed(() => !!listed.value.length)
 					class="w-52"
 					aria-label="並び順"
 				/>
-				<div class="flex" role="group" aria-label="表示">
-					<UButton
-						icon="i-lucide-layout-grid"
-						variant="ghost"
-						active-variant="soft"
-						:active="layout === 'card'"
-						aria-label="画像"
-						:aria-pressed="layout === 'card'"
-						@click="layout = 'card'"
-					/>
-					<UButton
-						icon="i-lucide-list"
-						variant="ghost"
-						active-variant="soft"
-						:active="layout === 'list'"
-						aria-label="リスト"
-						:aria-pressed="layout === 'list'"
-						@click="layout = 'list'"
-					/>
-				</div>
+				<LayoutSwitch v-model="layout" />
 				<UTooltip
 					v-if="!trashed"
 					text="素材のファイルとバージョンを登録します。商品が未登録の場合は同時に登録します。"

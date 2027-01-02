@@ -584,7 +584,7 @@ try {
 	await b.sleep(2000)
 	await mask()
 	await shot("project-updates")
-	await b.tab("一覧")
+	await b.tab("すべて")
 	await b.sleep(800)
 	await b.run(`${row("アバターA 学生服")}.click()`)
 	await b.sleep(2500)

@@ -10,12 +10,7 @@ const SORTS = [
 	{ label: "作成日が古い順", value: "oldest" },
 	{ label: "Unity バージョンが新しい順", value: "unity" },
 ]
-const KINDS = [
-	{ label: "すべての種類", value: "all" },
-	{ label: "アバター", value: "avatar" },
-	{ label: "ワールド", value: "world" },
-	{ label: "その他", value: "other" },
-]
+const ALL = "all"
 const text = new Intl.Collator("ja", { numeric: true }).compare
 const ORDERS: Record<string, (a: ProjectSummary, b: ProjectSummary) => number> = {
 	name: (a, b) => text(a.name, b.name),
@@ -27,7 +22,7 @@ const ORDERS: Record<string, (a: ProjectSummary, b: ProjectSummary) => number> =
 	oldest: (a, b) => text(a.createdAt ?? "\uffff", b.createdAt ?? "\uffff"),
 	unity: (a, b) => text(b.unity, a.unity),
 }
-const ofKind = (kind: string) => (p: ProjectSummary) => kind === "all" || (p.kind ?? "other") === kind
+const ofKind = (kind: string) => (p: ProjectSummary) => kind === ALL || (p.kind ?? "none") === kind
 const POLL = 2000
 
 export function useProjectList(query: Ref<string>, active: () => boolean) {
@@ -37,22 +32,37 @@ export function useProjectList(query: Ref<string>, active: () => boolean) {
 	const problem = ref<string | null>(null)
 	const sort = ref(localStorage.getItem("projectSort") ?? "name")
 	watch(sort, (value) => localStorage.setItem("projectSort", value))
-	const kind = ref(localStorage.getItem("projectKind") ?? "all")
-	watch(kind, (value) => localStorage.setItem("projectKind", value))
+	const chosen = ref(localStorage.getItem("projectKind") ?? ALL)
+	watch(chosen, (value) => localStorage.setItem("projectKind", value))
 
-	const shown = computed(() => {
+	const found = computed(() => {
 		const words = query.value.toLowerCase().split(/\s+/).filter(Boolean)
-		const order = ORDERS[sort.value] ?? ORDERS.name!
 		return (
-			projects.value
-				?.filter(ofKind(kind.value))
-				.filter((p) =>
-					words.every((word) =>
-						`${p.name} ${p.path} ${p.note} ${p.avatars.join(" ")}`.toLowerCase().includes(word),
-					),
-				)
-				.sort((a, b) => Number(b.favorite) - Number(a.favorite) || order(a, b) || ORDERS.name!(a, b)) ?? []
+			projects.value?.filter((p) =>
+				words.every((word) =>
+					`${p.name} ${p.path} ${p.note} ${p.avatars.join(" ")}`.toLowerCase().includes(word),
+				),
+			) ?? []
 		)
+	})
+	const kinds = computed(() => [
+		{ value: ALL, label: "すべて", icon: "i-lucide-boxes", count: found.value.length },
+		...PROJECT_KINDS.filter(({ value }) => projects.value?.some(ofKind(value))).map((kind) => ({
+			...kind,
+			count: found.value.filter(ofKind(kind.value)).length,
+		})),
+	])
+	const kind = computed({
+		get: () => (kinds.value.some(({ value }) => value === chosen.value) ? chosen.value : ALL),
+		set: (value) => {
+			chosen.value = value
+		},
+	})
+	const shown = computed(() => {
+		const order = ORDERS[sort.value] ?? ORDERS.name!
+		return found.value
+			.filter(ofKind(kind.value))
+			.sort((a, b) => Number(b.favorite) - Number(a.favorite) || order(a, b) || ORDERS.name!(a, b))
 	})
 
 	async function read(query = "") {
@@ -86,5 +96,5 @@ export function useProjectList(query: Ref<string>, active: () => boolean) {
 		await read()
 	}
 
-	return { projects, problem, shown, sort, sorts: SORTS, kind, kinds: KINDS, scanning, load, scanAll }
+	return { projects, problem, shown, sort, sorts: SORTS, kind, kinds, scanning, load, scanAll }
 }
